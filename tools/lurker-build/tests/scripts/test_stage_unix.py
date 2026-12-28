@@ -339,6 +339,23 @@ Version needs section '.gnu.version_r' contains 2 entries:
         with self.assertRaisesRegex(ValueError, "native mount tool provenance"):
             stager.verify_dragonfly_cryfs(self.root, manifest, source)
 
+    def test_qualification_builds_cannot_enter_a_bsd_release(self):
+        source = mock.Mock()
+        release = json.loads((stager.ROOT / stager.DIRECTORY / "folders.json").read_bytes())
+        source.dependency.return_value = release
+        source.read.side_effect = lambda name: (stager.ROOT / name).read_bytes()
+        for system in ("FreeBSD", "NetBSD"):
+            with self.subTest(system=system), mock.patch.object(stager.platform, "system", return_value=system):
+                patches = {path: release["patch_sha256"][path]
+                           for path in release["cryfs"]["patches"].get(system, [])}
+                with self.assertRaisesRegex(ValueError, "qualification-only"):
+                    self.verify_folder_patches("cryfs", {"patches": patches, "qualification_only": {}}, source)
+                for name in ("tests", "candidate"):
+                    path = release["cryfs"]["rename_qualification"][name]
+                    patches[path] = release["patch_sha256"][path]
+                    with self.assertRaisesRegex(ValueError, "patch provenance"):
+                        self.verify_folder_patches("cryfs", {"patches": patches}, source)
+
     def test_platform_publication_patches_do_not_change_freebsd_inputs(self):
         source = mock.Mock()
         source.dependency.return_value = json.loads((stager.ROOT / stager.DIRECTORY / "folders.json").read_bytes())

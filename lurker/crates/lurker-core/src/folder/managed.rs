@@ -228,7 +228,8 @@ fn poll(fd: RawFd, events: i16, deadline: Instant) -> AppResult<()> {
 }
 
 #[cfg(any(target_os = "freebsd", all(test, target_os = "linux")))]
-fn connect(path: &Path, deadline: Instant) -> AppResult<OwnedFd> {
+// Only ECONNREFUSED positively identifies a stopped listener.
+fn connect(path: &Path, deadline: Instant) -> AppResult<Option<OwnedFd>> {
     let bytes = path.as_os_str().as_bytes();
     let mut address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
     if bytes.is_empty() || bytes.contains(&0) || bytes.len() >= address.sun_path.len() {
@@ -264,6 +265,9 @@ fn connect(path: &Path, deadline: Instant) -> AppResult<OwnedFd> {
     };
     if result != 0 {
         let error = std::io::Error::last_os_error();
+        if error.raw_os_error() == Some(libc::ECONNREFUSED) {
+            return Ok(None);
+        }
         if error.raw_os_error() != Some(libc::EINPROGRESS) {
             return Err(failure());
         }
@@ -280,17 +284,30 @@ fn connect(path: &Path, deadline: Instant) -> AppResult<OwnedFd> {
             )
         } != 0
             || size as usize != std::mem::size_of_val(&error)
-            || error != 0
         {
+            return Err(failure());
+        }
+        if error == libc::ECONNREFUSED {
+            return Ok(None);
+        }
+        if error != 0 {
             return Err(failure());
         }
     }
     before(deadline)?;
-    Ok(fd)
+    Ok(Some(fd))
+}
+
+#[cfg(any(target_os = "freebsd", all(test, target_os = "linux")))]
+pub(super) fn endpoint_refused(dir: &Path) -> AppResult<bool> {
+    let endpoint = Endpoint::open(dir)?;
+    let socket = connect(&dir.join("control.sock"), Instant::now() + LIMITS.connect)?;
+    endpoint.validate(dir)?;
+    Ok(socket.is_none())
 }
 
 #[cfg(not(any(target_os = "freebsd", all(test, target_os = "linux"))))]
-fn connect(_: &Path, _: Instant) -> AppResult<OwnedFd> {
+fn connect(_: &Path, _: Instant) -> AppResult<Option<OwnedFd>> {
     Err(failure())
 }
 
@@ -459,7 +476,8 @@ fn request_with_limits(
     let socket = connect(
         &dir.join("control.sock"),
         (start + limits.connect).min(total),
-    )?;
+    )?
+    .ok_or_else(failure)?;
     endpoint.validate(dir)?;
     if peer_uid(socket.as_raw_fd(), process.pid)? != endpoint.uid {
         return Err(failure());

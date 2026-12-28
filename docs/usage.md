@@ -252,12 +252,26 @@ Choose `gocryptfs`, `cryfs`, `cryptomator` or FreeBSD `pefs` where
 [supported](../DIRECTIVES/SPECS/CATALOGS/README.md#folder-encryption).
 Omit the size, cipher and replacement options.
 
+On FreeBSD and NetBSD, save and close a file in every application before
+moving it between directories inside a CryFS mount. A move can succeed
+while an open handle still points to the old directory. If the new name
+appears missing, close the open handles and verify the destination before
+retrying the move or removing the old directory.
+
 | Platform | Directory requirements |
 | --- | --- |
 | macOS | Install FUSE-T with FSKit support and enable File System Extensions in System Settings. |
 | FreeBSD | Run CryFS and Cryptomator as the login user. Cryptomator includes Java and needs native FUSE3 and `fusefs`. Keep the desktop and helper together. |
 | OpenBSD | Authorize CryFS through the CLI or desktop helper. Use base FUSE and private parent directories owned by your account for the vault and mountpoint. |
 | NetBSD | Run CryFS as your login user. See [NetBSD CryFS access](#netbsd-cryfs-access). |
+
+### FreeBSD CryFS
+
+If CryFS stops unexpectedly, a new directory can be missing when you reopen
+the vault, even after a successful sync. Avoid CryFS on FreeBSD for workloads
+that require synced writes to survive a crash. Keep a separate backup and
+wait for `lurker close` or **Close** to succeed before shutting down. After
+an unexpected exit, verify recent changes before writing again.
 
 ### NetBSD CryFS access
 
@@ -329,6 +343,19 @@ Existing volumes keep their geometry.
 DragonFly BSD uses the stock `dm_target_linear` module for
 [LUKS1](../DIRECTIVES/SPECS/CATALOGS/VAULTS.md#native-bsd-create-profiles).
 Keep the entire original container. Each session uses a private metadata copy.
+
+### Renaming open files on OpenBSD
+
+On some FUSE mounts, an application can rename an open file and read it
+by its new name, then get “No such file or directory” (`ENOENT`) when it
+checks the original file descriptor with `fstat`. This affects exFAT and
+NTFS inside softraid CRYPTO and VeraCrypt file vaults, and files in a
+CryFS mount with NTFS backing.
+
+Close files before renaming them on these mounts. If your application
+keeps files open across renames, choose FFSv1 or FFSv2 inside a new
+OpenBSD file vault. Lurker cannot repair an application's open descriptor.
+Opening the new name again could select a different file.
 
 ### DragonFly BSD VeraCrypt file containers
 

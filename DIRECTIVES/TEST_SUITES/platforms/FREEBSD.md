@@ -39,6 +39,15 @@ Use `--suite bsd-file-storage` for XFS and Btrfs on GELI and VeraCrypt files. Pr
 
 Use `--suite bsd-file-storage` for GELI and VeraCrypt on exFAT and NTFS. The GELI test checks the original image, MD backing and GELI mapping on every open. It reads the volume serial with the original 4096-byte provider sector size. The VeraCrypt test checks the installed session and its exact native provider before each boot sector read. It verifies both original VeraCrypt header digests after the final close. All four cases run the fixed file and namespace sequence and check both accounts.
 
+## V02 CryFS moves
+
+Check cross-parent moves with an open descriptor on exFAT, ext4, NTFS,
+UFS1, UFS2 and ZFS. Keep destination access and the original descriptor
+checks separate. Preserve [namespace failure evidence](../MOUNTED_NAMESPACE.md)
+even when the move itself succeeds. Run the
+[engine comparison](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#cryfs-rename-qualification)
+separately from V02.
+
 ## V02 ZFS backing
 
 Use `--suite bsd-directory-storage` for CryFS, gocryptfs, Cryptomator, and PEFS on ZFS. The suite creates a separate pool with one owned memory disk and one legacy root dataset. It checks the pool GUID, dataset GUID, and original device. It keeps the pool out of the system cache file. Normal cleanup unmounts the dataset, exports the pool, and detaches the memory disk. For PEFS, use a work root on a compatible filesystem such as UFS2 for the plaintext mountpoint.

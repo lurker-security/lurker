@@ -1,4 +1,5 @@
 from datetime import timedelta
+import hashlib
 import os
 from pathlib import Path
 import platform
@@ -9,11 +10,13 @@ import time
 import unittest
 from unittest.mock import patch
 
-from lurker_lab.common.records import atomic_json, read_json
+from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.commands import utc_now, utc_text
+from lurker_lab.suites.interfaces import terminal, terminal_worker
 from lurker_lab.suites.interfaces.terminal import execute_terminal, retained_guardians
 from lurker_lab.suites.interfaces.terminal_credentials import PASSPHRASE_ENTRY
+from lurker_lab.suites.schema import timestamp
 from lurker_lab.suites.storage.tcrypt_header import expected_tcrypt_header, tcrypt_header_profile
 
 
@@ -242,33 +245,149 @@ pathlib.Path(sys.argv[1]).write_text('input' if select.select([tty],[],[],0)[0] 
         self.assertEqual((result["status"], result["exit"], result["protocol_valid"], result["retained"]), ("completed", 7, True, False))
         self.assert_private()
 
-    def test_guardian_exit_can_use_the_remaining_operation_budget(self):
-        def publish_result():
+    def observe_refusal(self, *, publication=21.287, exit_delay=0, exit_code=0, round_limit=60, corrupt=None):
+        """Advance only the launcher's clock while a synthetic guardian publishes its original files."""
+        self.root = Path(tempfile.mkdtemp(dir=self.base)) / "operation"
+        started, elapsed = utc_now(), 0.0
+        child = {"pid": 1235, "signature": "child-start", "signature_tz": "UTC"}
+        log = self.root / "terminal.log"
+
+        def advance(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+
+        def prepare():
+            atomic_json(self.root / "guardian.json", read_json(self.root / "launcher.json"))
+            atomic_json(self.root / "child.json", child)
+
+        def poll():
+            if publication is None or elapsed < publication:
+                return None
             intent = read_json(self.root / "intent.json")
-            log = self.root / "terminal.log"
-            log.write_bytes(b"native authentication failed\n")
-            atomic_json(self.root / "result.json", {
-                "schema": 1, "status": "completed", "exit": 1, "protocol_valid": True,
-                "retained": False, "guardian": read_json(self.root / "launcher.json"),
-                "deadline": intent["deadline"], "log": str(log),
-            })
+            atomic_bytes(log, terminal_worker.WITHHELD_LOG)
+            receipt = {
+                "schema": 1, "status": "completed", "exit": 1, "protocol_valid": True, "protocol_error": None,
+                "prompts": 0, "retained": False, "terminal_eof": True, "captured_native_bytes": 42,
+                "guardian": read_json(self.root / "guardian.json"), "process": child,
+                "started": intent["started"], "ended": utc_text(started + timedelta(seconds=7.322)),
+                "duration_ms": 7322, "deadline": intent["deadline"], "log": str(log),
+                "terminal_log_sha256": hashlib.sha256(log.read_bytes()).hexdigest(),
+                "output_policy": "withhold", "diagnostics": {"refusal": True},
+            }
+            atomic_json(self.root / "result.json", receipt)
+            if corrupt:
+                corrupt(receipt)
+            return None
 
         def wait_for_exit(timeout):
-            if timeout < 4:
+            advance(min(exit_delay, timeout))
+            if timeout < exit_delay:
                 raise subprocess.TimeoutExpired("terminal guardian", timeout)
-            return 0
+            return exit_code
 
-        with patch("lurker_lab.suites.interfaces.terminal.subprocess.Popen") as launch, \
-             patch("lurker_lab.suites.interfaces.terminal.birth_signature", return_value="guardian-start"), \
-             patch("lurker_lab.suites.interfaces.terminal._guardians", {}) as guardians:
+        with patch.object(terminal.subprocess, "Popen") as launch, patch.object(terminal, "time") as clock, \
+             patch.object(terminal, "utc_now", side_effect=lambda: started + timedelta(seconds=elapsed)), \
+             patch.object(terminal, "birth_signature", return_value="guardian-start"), \
+             patch.object(terminal, "_guardians", {}) as guardians:
+            clock.monotonic = lambda: elapsed
+            clock.sleep = advance
             guardian = launch.return_value
             guardian.pid = 1234
-            guardian.stdin.close.side_effect = publish_result
+            guardian.stdin.close.side_effect = prepare
+            guardian.poll = poll
             guardian.wait.side_effect = wait_for_exit
-            result = self.execute("raise SystemExit(1)", timeout=12)
-            self.assertEqual((result["status"], result["exit"], result["protocol_valid"], result["retained"]),
-                             ("completed", 1, True, False))
-            self.assertEqual(guardians, {})
+            result = execute_terminal([sys.executable, "-c", "raise SystemExit(1)"], self.base,
+                                      {"HOME": str(self.base), "PATH": "/usr/bin:/bin"}, self.root, 15,
+                                      utc_text(started + timedelta(seconds=round_limit)), managed=True,
+                                      prompts=[], credentials=[], python=sys.executable, tools_archive=self.archive,
+                                      tools_sha256=self.packaged["sha256"], withhold_output=True, diagnostics={"refusal": "exists"})
+            launch.assert_called_once()
+            guardian.send_signal.assert_not_called()
+            guardian.kill.assert_not_called()
+            guardian.terminate.assert_not_called()
+            self.assertEqual(read_json(self.root / "observation.json"), result)
+            self.assertEqual(Path(result["log"]).read_bytes(), terminal_worker.WITHHELD_LOG)
+            return result, elapsed, guardians
+
+    def test_guardian_exit_can_use_the_remaining_operation_budget(self):
+        result, elapsed, guardians = self.observe_refusal(publication=8, exit_delay=4)
+        self.assertEqual((result["status"], result["exit"], result["protocol_valid"], result["retained"]),
+                         ("completed", 1, True, False))
+        self.assertAlmostEqual(elapsed, 12, delta=0.02)
+        self.assertEqual(guardians, {})
+
+    def test_guardian_freezes_completion_before_the_log_sync(self):
+        self.root.mkdir(mode=0o700)
+        deadline = utc_text(utc_now() + timedelta(seconds=10))
+        atomic_json(self.root / "intent.json", {"argv": [sys.executable, "-c", "pass"], "cwd": str(self.base),
+                    "environment": {"PATH": "/usr/bin:/bin"}, "prompts": [], "deadline": deadline})
+
+        def now():
+            # Model a slow terminal.log sync without sleeping or delaying the command.
+            return utc_now() + timedelta(seconds=30 if (self.root / "terminal.log").exists() else 0)
+
+        with patch.object(terminal_worker, "utc_now", side_effect=now):
+            terminal_worker.serve(self.root, [])
+        result = read_json(self.root / "result.json")
+        self.assertEqual((result["status"], result["exit"]), ("completed", 0))
+        self.assertLess(timestamp(result["ended"]), timestamp(deadline))
+        self.assertGreater(now(), timestamp(deadline))
+
+    def test_late_publication_allows_an_independent_exit_wait_without_extending_the_command(self):
+        result, elapsed, guardians = self.observe_refusal(exit_delay=4.5)
+        self.assertAlmostEqual(elapsed, 25.787, delta=0.02)
+        self.assertEqual(guardians, {})
+        self.assertEqual((result["status"], result["exit"], result["retained"]), ("completed", 1, False))
+        self.assertEqual((result["duration_ms"], result["diagnostics"]), (7322, {"refusal": True}))
+        frozen = read_json(self.root / "result.json")
+        self.assertEqual(frozen | {"log": result["log"], "argv": result["argv"]}, result)
+        self.assertEqual(timestamp(result["deadline"]) - timestamp(result["started"]), timedelta(seconds=15))
+
+    def test_missing_publication_stops_within_the_observer_and_round_limits(self):
+        for limit, expected in ((60, 24), (19, 19)):
+            with self.subTest(limit=limit):
+                result, elapsed, guardians = self.observe_refusal(publication=None, round_limit=limit)
+                self.assertAlmostEqual(elapsed, expected, delta=0.01)
+                self.assertEqual((result["status"], result["retained"]), ("observer-timeout", True))
+                self.assertEqual(result["process"], read_json(self.root / "child.json"))
+                self.assertIn(1234, guardians)
+                self.assertFalse((self.root / "result.json").exists())
+
+    def test_unconfirmed_guardian_exit_keeps_the_original_receipt_and_ownership(self):
+        for delay, code, limit, error in ((30, 0, 60, "guardian-exit-unconfirmed"),
+                                          (4, 0, 23, "guardian-exit-unconfirmed"),
+                                          (0, 2, 60, "guardian-exit-failed")):
+            with self.subTest(error=error, limit=limit):
+                result, elapsed, guardians = self.observe_refusal(exit_delay=delay, exit_code=code, round_limit=limit)
+                self.assertEqual((result["protocol_valid"], result["protocol_error"], result["retained"]), (False, error, True))
+                self.assertEqual(read_json(self.root / "result.json")["status"], "completed")
+                self.assertAlmostEqual(elapsed, min(limit, 21.287 + min(delay, 5)), delta=0.02)
+                self.assertEqual(1234 in guardians, bool(delay))
+
+    def test_a_late_receipt_must_match_the_launch_log_and_actual_completion(self):
+        changes = {
+            "child": lambda r: atomic_json(self.root / "child.json", r["process"] | {"signature": "reused"}),
+            "guardian": lambda r: atomic_json(self.root / "guardian.json", r["guardian"] | {"signature": "reused"}),
+            "launcher": lambda r: atomic_json(self.root / "launcher.json", r["guardian"] | {"signature": "reused"}),
+            "bad-json": lambda _: (self.root / "result.json").write_bytes(b"{"),
+            "missing-log": lambda _: (self.root / "terminal.log").unlink(),
+            "altered-log": lambda _: (self.root / "terminal.log").write_bytes(b"unverified"),
+        }
+        for name, value in (("ended", "late"), ("deadline", "late"), ("exit", False), ("terminal_eof", False),
+                            ("duration_ms", 15001), ("log", "/wrong/log"), ("terminal_log_sha256", "0" * 64),
+                            ("protocol_valid", False), ("diagnostics", {"refusal": 1})):
+            def change(r, field=name, replacement=value):
+                if replacement == "late":
+                    replacement = utc_text(timestamp(r["deadline"]) + timedelta(seconds=1))
+                atomic_json(self.root / "result.json", r | {field: replacement})
+            changes[name] = change
+        for name, corrupt in changes.items():
+            with self.subTest(name=name):
+                result, _, guardians = self.observe_refusal(corrupt=corrupt)
+                self.assertEqual((result["status"], result["protocol_valid"], result["retained"]), ("observer-timeout", False, True))
+                self.assertIsNone(result["diagnostics"]["refusal"])
+                self.assertIn(1234, guardians)
+                self.assertTrue((self.root / "result.json").exists())
 
     def test_private_passphrase_entry_supplies_utf8_and_empty_lines(self):
         secret = '  Example 密碼 with spaces  '.encode()

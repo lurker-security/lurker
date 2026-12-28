@@ -8,7 +8,8 @@ from .macos_guard import trusted_path
 from .macos_guardian_evidence import mount_record, private_session, registry_sessions, session_path
 from .macos_image_case import DISKUTIL, image_identity
 from lurker_lab.common.formats.macos_images import WHOLE, native_plist
-from .macos_plain_zfs import macos_zfs_disk_identity, macos_zfs_inventory, macos_zfs_mount_source, verify_macos_zfs_dataset_device
+from .macos_plain_zfs import (macos_zfs_disk_identity, macos_zfs_inventory, macos_zfs_mount_source,
+                              verified_zpool_creator, verify_macos_zfs_dataset_device)
 from lurker_lab.common.recipes.pkg_inputs import administrator_file
 
 
@@ -36,6 +37,7 @@ class MacZFSVault:
                                            '/Library/Filesystems/zfs.fs/Contents/Resources/mount_zfs') if Path(path).is_file())
             paths = {name: '/usr/local/zfs/bin/' + name for name in ('zfs', 'zpool', 'zdb')}
             self.tools = {name: administrator_file(path) for name, path in (paths | {'mount_zfs': mount}).items()}
+            self.tools['creator'] = verified_zpool_creator(lifecycle, self.tools['zpool'])
             pools = self.pools('zfs-before-pools')
         except (OSError, StopIteration, ValueError) as error:
             if lifecycle.case.retained:
@@ -77,6 +79,8 @@ class MacZFSVault:
                     'mount_dev': mount['root']['device'], 'auxiliary_mount': auxiliary or ''}
         if any(record.get(name) != value for name, value in expected.items()):
             raise ValueError('OpenZFS session does not match the original encrypted image and mount')
+        if record.get('zfs_create') is not None:
+            raise ValueError('OpenZFS session still has an unresolved creation intent')
         pool = record['zfs_pool']
         if not isinstance(pool, dict) or set(pool) != {'name', 'guid', 'vdev_guid'} or pool['name'] in pools:
             raise ValueError('OpenZFS session does not identify one new private pool')

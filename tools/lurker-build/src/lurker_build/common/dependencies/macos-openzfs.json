@@ -1,0 +1,23 @@
+{
+  "url": "https://codeload.github.com/openzfsonosx/openzfs-fork/tar.gz/c4d92402765f6ea9dd19d295f276db80fac87065",
+  "sha256": "9e634ba87112897cccf920805221cfe4b36119bb125329b672039a3c5a141a05",
+  "bytes": 36391025,
+  "version": "2.4.1-p3",
+  "patches": {
+    "diskutil.patch": "a59c795ed2a8a1744f9f708c9a0e2cb27ee56549a5dac56a8d7c45b0505f0030",
+    "lurker_create.c": "86b5c150a4f78a63facf9ac1d1b3aa019882a5d317d265d5150ddc129b33ebec",
+    "lurker_diskutil.h": "be050828d0227af16344e8d160bc3881c673b8503d4c7e044cb6eb42810d2a92",
+    "supervisor.h": "50abf22e1e5151c0bd5a0cd2e67fea264be2e3998da96f72b0a724642278fd94",
+    "zpool.patch": "b829cfca09b681050bf20437e5d48dd0d6b0c6a4d40027e614b6f652b245c882"
+  },
+  "openssl": {
+    "url": "https://codeload.github.com/openssl/openssl/tar.gz/938b2b47eb2a7c2d12fd0f23aa14b560249883ca",
+    "sha256": "d02b6e969838d102887af8f3956e2710472dae2a070b4d943f5c76d1885a5672",
+    "bytes": 53524465
+  },
+  "gettext": {
+    "url": "https://ftp.gnu.org/gnu/gettext/gettext-1.0.tar.gz",
+    "sha256": "85d99b79c981a404874c02e0342176cf75c7698e2b51fe41031cf6526d974f1a",
+    "bytes": 32694085
+  }
+}

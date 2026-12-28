@@ -149,7 +149,8 @@ def check_provenance(manifest, rust, engine, notices, inventory):
             or rust['files'] != {name: {'sha256': inventory['bin/' + name]['sha256']} for name in PRODUCTS}):
         raise ValueError('NetBSD Rust product provenance differs from the package')
     native = engine['native_build']
-    if (engine['backend'] != 'cryfs' or engine['target'] != {'os': 'NetBSD', 'machine': 'amd64'}
+    if ('qualification_only' in engine or engine['backend'] != 'cryfs'
+            or engine['target'] != {'os': 'NetBSD', 'machine': 'amd64'}
             or engine['sha256'] != inventory[CRYFS]['sha256'] or native['fuse_api'] != 29
             or native['fuse_provider'] != 'NetBSD base ReFUSE' or native['fuse_entrypoint'] != '__fuse_main'):
         raise ValueError('NetBSD CryFS provenance differs from the required engine')

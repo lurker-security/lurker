@@ -1,0 +1,91 @@
+--- a/lib/librefuse/fuse_internal.h
++++ b/lib/librefuse/fuse_internal.h
+@@ -55,0 +56 @@
++	int			cryfs_sync;
+--- a/lib/librefuse/refuse.c
++++ b/lib/librefuse/refuse.c
+@@ -884,0 +885,4 @@
++	/* create() left a released, temporary handle in this node. */
++	if (fuse->cryfs_sync)
++		memset(fi, 0, sizeof(*fi));
++
+@@ -919,0 +924,10 @@
++
++	/* ReFUSE shares one open handle across all opens of this node. */
++	if (fuse->cryfs_sync) {
++		if (!(rn->flags & RN_OPEN) || rn->opencount <= 0)
++			return EBADF;
++		if (rn->opencount > 1) {
++			rn->opencount--;
++			return 0;
++		}
++	}
+@@ -929,0 +944,4 @@
++	if (fuse->cryfs_sync) {
++		memset(fi, 0, sizeof(*fi));
++		return ret > 0 || ret < -ELAST ? EIO : -ret;
++	}
+@@ -931,0 +950,36 @@
++}
++
++/* CryFS requires a path even for file I/O, and dereferences fi->fh.
++ * API 29 has no range operation. Sync the entire open node. */
++static int
++puffs_fuse_node_fsync(struct puffs_usermount *pu, void *opc,
++    const struct puffs_cred *pcr, int flags, off_t low, off_t high)
++{
++	struct fuse *fuse = puffs_getspecific(pu);
++	struct puffs_node *pn = opc;
++	struct refusenode *rn;
++	const char *path;
++	int ret, data = !!(flags & PUFFS_FSYNC_DATAONLY);
++
++	(void)low;
++	(void)high;
++	if (pcr == NULL || fuse == NULL || fuse_get_context()->fuse != fuse ||
++	    set_fuse_context_uid_gid(pcr) != 0)
++		return EACCES;
++	if (pn == NULL || pn->pn_data == NULL)
++		return EBADF;
++	rn = pn->pn_data;
++	/* A zero fh can be valid. Only a successful open establishes it. */
++	if (!(rn->flags & RN_OPEN) || rn->opencount <= 0)
++		return EBADF;
++	path = PNPATH(pn);
++	if (path == NULL || path[0] != '/')
++		return ESTALE;
++	if (pn->pn_va.va_type == VDIR)
++		ret = fuse_fs_fsyncdir(fuse->fs, path, data, &rn->file_info);
++	else if (pn->pn_va.va_type == VREG)
++		ret = fuse_fs_fsync(fuse->fs, path, data, &rn->file_info);
++	else
++		return EOPNOTSUPP;
++	/* FUSE errors are negative. PUFFS expects a native errno. */
++	return ret > 0 || ret < -ELAST ? EIO : -ret;
+@@ -1293,0 +1348,13 @@
++	const char		*program = getprogname();
++	bool			cryfs = program && strcmp(program, "cryfs") == 0;
++
++	/* The private library also serves mount.exfat-fuse. Keep its
++	 * existing operations and handle lifetime completely separate. */
++	if (cryfs) {
++		const struct fuse_operations_v29 *ops = op;
++		if (op_version != 29 || ops == NULL || !ops->open ||
++		    !ops->opendir || !ops->fsync || !ops->fsyncdir) {
++			errno = EOPNOTSUPP;
++			return NULL;
++		}
++	}
+@@ -1307,0 +1375 @@
++	fuse->cryfs_sync = cryfs;
+@@ -1356,0 +1425,2 @@
++	if (fuse->cryfs_sync)
++		PUFFSOP_SET(pops, puffs_fuse, node, fsync);
+@@ -1514,0 +1585,7 @@
++
++unsigned int refuse_cryfs_sync_version(void);
++unsigned int
++refuse_cryfs_sync_version(void)
++{
++	return 1;
++}

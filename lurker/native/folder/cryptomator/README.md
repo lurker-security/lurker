@@ -13,7 +13,10 @@ The FreeBSD candidate instead requires private `--managed-close SESSION_DIR`.
 A second stdin line supplies a random 256-bit token; it never appears in argv
 or diagnostics. `LFMC1` uses a caller-owned mode-0600 Unix socket in the existing
 mode-0700 session directory, native peer credentials, fresh request nonces and
-PID-bound replies. Failed startup/close retains the builder, adapter, CryptoFS,
+PID-bound replies. Before a mount attempt, a failed unlock or provider setup
+emits a single `unlock-failed` or `prepare-failed` status only after the helper
+releases any CryptoFS instance and stops its listener. The helper exits with
+code 1. A failed mount attempt or close retains the builder, adapter, CryptoFS,
 listener and JVM. Only a provider-proven terminal busy refusal permits a later
 explicit retry. Successful close disposes the provider before CryptoFS, delivers
 the bound socket acknowledgment, then emits stdout's close acknowledgment and

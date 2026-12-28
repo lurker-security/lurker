@@ -22,8 +22,9 @@ lurker unmount --type apple mountpoint
 
 Foreign-filesystem images require at least 384 MiB and password authentication.
 The fixed AES-256 profile is unchanged. Filesystem tools and drivers are separate
-host prerequisites, discovered through administrator-installed host locations;
-they are never bundled or elevated from a private Lurker package.
+host prerequisites. ZFS creation also requires the separately installed,
+administrator-controlled Lurker OpenZFS creator. Existing pools use the
+host tools. No user-writable helper is elevated.
 
 See the [native filesystem prerequisites](../../../DIRECTIVES/ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 

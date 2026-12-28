@@ -67,8 +67,12 @@ Keep archived version 1 records readable. Version any record whose fields change
 ## Round archive
 
 Use the report presentation version saved with the round. Version 3 adds
-details for failed mount checks, rename checks and session checks. Replay
-version 2 without these details so the host reports stay byte-identical.
+details for failed mount checks, rename checks and session checks. Version 4
+includes BSD VeraCrypt namespace receipts and distinguishes a failed
+destination check from a successful read followed by a failed `fstat` on
+the original descriptor. Name the destination operation only when the
+receipt identifies it. Replay earlier versions with their original wording
+and evidence selection so the host reports stay byte-identical.
 
 Write the worker's current observations to `evidence/preflight.json`.
 In the version 1 host record, `setup_sha256` now contains the digest of that file.
@@ -230,6 +234,19 @@ more second. Each signal requires a direct child that has not exited.
 The guardian discards late output. It verifies the exit status and the
 end of terminal output. An open terminal or an unverified process keeps
 the resource active.
+
+The terminal guardian records command completion before syncing the log
+and receipt. The observer allows publication up to nine seconds after the
+command deadline. For a released terminal it then allows five seconds
+from receipt discovery for the original guardian to exit zero. Both waits
+stop at the round deadline. Neither extends command execution.
+
+Match the launch intent, guardian and child UTC birth records, original
+deadline, log path and digest. A completed command requires an on-time
+end, valid protocol and verified child exit. Preserve a real timeout or
+prompt failure. Missing or invalid receipts and unconfirmed guardian
+exits are observation errors. Retain ownership and the original evidence
+without repeating the command.
 
 For Linux R03, record the original session and worker identities, the
 SQLite commit sizes and the exit of the writer. Record the worker signal,

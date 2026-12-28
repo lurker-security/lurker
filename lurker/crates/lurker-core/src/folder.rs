@@ -16,13 +16,19 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod detect;
+pub(crate) use detect::{detect_type, PEFS_PROFILE};
 #[path = "folder_supervisor.rs"]
 mod supervisor;
 #[cfg(any(target_os = "freebsd", test))]
 #[path = "folder/managed.rs"]
 mod managed;
+#[cfg(any(target_os = "freebsd", test))]
+mod managed_crash;
 #[path = "folder/fence.rs"]
 mod fence;
+#[cfg(any(target_os = "freebsd", all(test, target_os = "linux")))]
+mod managed_startup;
 #[cfg(target_os = "netbsd")]
 mod netbsd_process;
 #[cfg(target_os = "openbsd")]
@@ -61,6 +67,8 @@ const SCHEMA: u32 = 1;
 #[cfg(target_os = "freebsd")]
 const MANAGED_SCHEMA: u32 = 2;
 
+/// Only the portable engines use this lifecycle. FreeBSD PEFS is a directory
+/// format but always goes through the privileged native adapter.
 pub(crate) fn is_folder(kind: VolumeType) -> bool {
     matches!(
         kind,
@@ -74,6 +82,25 @@ pub(crate) fn requires_fence_protocol(kind: VolumeType, macos: bool) -> bool {
 
 pub(crate) fn requires_managed_protocol(kind: VolumeType, freebsd: bool) -> bool {
     freebsd && matches!(kind, VolumeType::Auto | VolumeType::Cryptomator)
+}
+
+fn resolve_close_target(target: &Path, _sessions: &[(PathBuf, Session)]) -> std::io::Result<PathBuf> {
+    // An exact managed mountpoint can identify the session even when
+    // realpath would have to enter a disconnected FUSE root. The cached
+    // FSID checks in managed_crash still have to authorize any release.
+    #[cfg(target_os = "freebsd")]
+    for (_, session) in _sessions {
+        if session.managed.is_some() && session.mount_identity.is_some()
+            && session.mountpoint.as_os_str() == target.as_os_str()
+        {
+            if let Some(worker) = &session.process {
+                if process_snapshot(worker.pid).map_err(std::io::Error::other)?.is_none() {
+                    return Ok(target.to_owned());
+                }
+            }
+        }
+    }
+    fs::canonicalize(target)
 }
 
 pub(crate) fn handles(command: &CommandAction) -> AppResult<bool> {
@@ -91,7 +118,7 @@ pub(crate) fn handles(command: &CommandAction) -> AppResult<bool> {
             if sessions.is_empty() {
                 return Ok(false);
             }
-            let target = match fs::canonicalize(&c.target) {
+            let target = match resolve_close_target(&c.target, &sessions) {
                 Ok(target) => target,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
                 Err(error) => return Err(AppError::io("Cannot resolve unmount target", error)),
@@ -104,27 +131,6 @@ pub(crate) fn handles(command: &CommandAction) -> AppResult<bool> {
                 .any(|(_, s)| s.source == target || s.mountpoint == target))
         }
         _ => Ok(false),
-    }
-}
-
-pub(crate) fn detect_type(path: &Path) -> AppResult<VolumeType> {
-    let candidates = [
-        (VolumeType::Gocryptfs, "gocryptfs.conf"),
-        (VolumeType::Cryfs, "cryfs.config"),
-        (VolumeType::Cryptomator, "vault.cryptomator"),
-    ];
-    let found: Vec<_> = candidates
-        .into_iter()
-        .filter(|(_, file)| path.join(file).is_file())
-        .collect();
-    match found.as_slice() {
-        [(kind, _)] => Ok(*kind),
-        [] => Err(AppError::new(
-            "Directory has no recognized encrypted-vault configuration.",
-        )),
-        _ => Err(AppError::new(
-            "Directory contains conflicting encrypted-vault configurations; select --method explicitly.",
-        )),
     }
 }
 
@@ -822,8 +828,11 @@ fn backend_command(kind: VolumeType, executable: &Path) -> Command {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     if kind == VolumeType::Cryfs {
+        // Private ReFUSE selects its API 29 sync callbacks by program name.
         #[cfg(target_os = "netbsd")]
-        command.env("LD_LIBRARY_PATH", crate::bsd::netbsd_access::PROVIDERS);
+        command
+            .arg0("cryfs")
+            .env("LD_LIBRARY_PATH", crate::bsd::netbsd_access::PROVIDERS);
         command
             .env("CRYFS_FRONTEND", "noninteractive")
             .env("CRYFS_NO_UPDATE_CHECK", "1");
@@ -1421,6 +1430,10 @@ fn mount_inner(
     #[cfg(not(any(target_os = "netbsd", target_os = "openbsd")))]
     { session.supervisor = process_identity(child.id()); }
     save(&dir, &session)?;
+    #[cfg(target_os = "freebsd")]
+    let mut managed_start = session.managed.as_ref().map(|lease| {
+        managed_startup::Startup::new(&dir, lease, session.managed_underlay.as_ref())
+    }).transpose()?;
     send(&mut child, &secret)?;
     let started = Instant::now();
     loop {
@@ -1431,17 +1444,18 @@ fn mount_inner(
             }
         }
         #[cfg(target_os = "freebsd")]
-        if let (Some(lease), Some(process)) = (&session.managed, &session.process) {
-            if managed::endpoint_published(&dir)?
-                && managed::request(&dir, lease, process, managed::Command::Status)? == managed::State::Retained {
-                return Err(AppError::new("Cryptomator startup retained its resources; explicitly close this source before retrying."));
-            }
-        }
+        let inspect_mount = match &mut managed_start {
+            Some(start) => start.ready(session.process.as_ref())?,
+            None => true,
+        };
+        #[cfg(not(target_os = "freebsd"))]
+        let inspect_mount = true;
         #[cfg(target_os = "dragonfly")]
         if let Some(row) = dragonfly::observation(&dir, &session)? {
             session.mountpoint = row.target;
         }
-        if let Some(identity) = session_mount_observation(&dir, &session)? {
+        let mount = if inspect_mount { session_mount_observation(&dir, &session)? } else { None };
+        if let Some(identity) = mount {
             if session.process.is_none() {
                 return Err(AppError::new("Mounted backend identity unavailable; session retained."));
             }
@@ -1491,6 +1505,15 @@ fn mount_inner(
             .try_wait()
             .map_err(|e| AppError::io("Cannot monitor directory backend", e))?
         {
+            #[cfg(target_os = "freebsd")]
+            if let Some(start) = managed_start {
+                return start.failed(&session, child.id(), status, || session_mount_observation(&dir, &session));
+            }
+            #[cfg(target_os = "openbsd")]
+            let status = format!("supervisor {status}");
+            #[cfg(target_os = "openbsd")]
+            let diagnostic = supervisor::openbsd_startup::message(&dir);
+            #[cfg(not(target_os = "openbsd"))]
             let diagnostic = supervisor::check_close(&dir, session.backend).err()
                 .map(|error| error.message).unwrap_or_default();
             #[cfg(target_os = "dragonfly")]
@@ -1591,9 +1614,9 @@ fn unmount_generic(runtime: &Runtime, c: UnmountCommand, output: Output, source_
             "Directory unmount does not accept mapper tags.",
         ));
     }
-    let target = fs::canonicalize(&c.target)
-        .map_err(|e| AppError::io("Cannot resolve session target", e))?;
     let sessions = runtime.sessions()?;
+    let target = resolve_close_target(&c.target, &sessions)
+        .map_err(|e| AppError::io("Cannot resolve session target", e))?;
     let matches: Vec<_> = sessions
         .into_iter()
         .filter(|(_, s)| s.source == target || (!source_only && s.mountpoint == target))
@@ -1714,7 +1737,11 @@ fn finish_close(runtime: &Runtime, dir: PathBuf, mut session: Session, output: O
         }
     }
     let close_result = if session.supervisor.is_some() {
-        supervisor::check_close(&dir, session.backend)
+        supervisor::check_session_close(
+            &dir,
+            session.backend,
+            cfg!(target_os = "freebsd") && !session.readonly,
+        )
     } else {
         Err(AppError::new("Legacy backend session has no recorded exit result; a clean close cannot be confirmed."))
     };
@@ -1741,6 +1768,11 @@ fn unmount_managed(dir: &Path, session: &Session, output: Output) -> AppResult<(
             .ok_or_else(|| AppError::new("Managed backend identity unavailable; session retained."))?;
         &recovered_process
     };
+    // Only a previously mounted, now absent JVM is a crash candidate.
+    // A live peer's busy, failed or missing reply never authorizes a detach.
+    if session.mount_identity.is_some() && process_snapshot(process.pid)?.is_none() {
+        return managed_crash::close(dir, session);
+    }
     let mut state = managed::request(dir, lease, process, managed::Command::Close)?;
     let started = Instant::now();
     while state == managed::State::Closing && started.elapsed() < WAIT {
@@ -1990,7 +2022,7 @@ mod tests {
         assert!(child.wait().unwrap().success());
         result.unwrap();
     }
-    fn snapshot_record() -> Session {
+    pub(super) fn snapshot_record() -> Session {
         Session {
             schema: SCHEMA,
             backend: VolumeType::Gocryptfs,

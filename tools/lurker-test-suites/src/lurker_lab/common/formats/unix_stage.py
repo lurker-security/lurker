@@ -100,10 +100,11 @@ def check_netbsd_providers(manifest, record):
             or record.get("architecture") != manifest["architecture"] or set(record["libraries"]) != NETBSD_LIBS
             or NETBSD_NOTICE not in files or files[NETBSD_NOTICE].get("executable") is not False
             or record.get("features") != {"puffs_access_abi_version": 1, "perfuse_access_cache_version": 1,
-                                          "refuse_access_policy_version": 2}):
+                                          "refuse_access_policy_version": 2, "refuse_cryfs_sync_version": 1}):
         raise ValueError("invalid private NetBSD FUSE provider metadata")
     check_sources(files, "netbsd-fuse", record["original_sources"] | record["patched_sources"] | {
-        "fuse-access.patch": record["patch_sha256"], "perfuse-private.patch": record["relay_patch_sha256"]})
+        "fuse-access.patch": record["patch_sha256"], "perfuse-private.patch": record["relay_patch_sha256"],
+        "cryfs-sync.patch": record.get("cryfs_patch_sha256")})
     expected = record["libraries"] | {"perfused": record["perfused_sha256"]}
     for name, sha in expected.items():
         if files.get(NETBSD_PRIVATE + name) != {"sha256": digest(sha), "executable": name == "perfused"}:
@@ -270,8 +271,11 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture, sour
                 executable = "libexec/lurker/backends/" + backend
                 required_private.append(executable)
                 provenance = metadata("share/lurker/provenance/" + backend + ".json")
+                if (system in ("FreeBSD", "NetBSD") and backend == "cryfs"
+                        and (not isinstance(provenance, dict) or "qualification_only" in provenance)):
+                    raise ValueError(system + " CryFS provenance must identify a release build")
                 if system == "FreeBSD" and backend == "cryfs":
-                    if (not isinstance(provenance, dict) or provenance.get("backend") != "cryfs" or provenance.get("patches") != {}
+                    if (provenance.get("backend") != "cryfs" or provenance.get("patches") != {}
                             or provenance.get("sha256") != inventory.get(executable, {}).get("sha256")):
                         raise ValueError("FreeBSD CryFS provenance does not match the unpatched staged executable")
                     backend_evidence[backend] = {"patches": provenance["patches"], "sha256": provenance["sha256"]}

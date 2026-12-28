@@ -1,5 +1,6 @@
 from pathlib import Path
 import stat
+import subprocess
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -37,6 +38,32 @@ class MacFuseBuildInputs(unittest.TestCase):
             self.assertIn(sdk["pkg_sha256"], row["action"])
             digest.return_value = sdk["pkg_sha256"]
             self.assertEqual(fuse.macfuse_sdk_package().name, f"macFUSE {sdk['version']}.pkg")
+            self.assertEqual(fuse.build_capability()["status"], "ready")
+            digest.reset_mock()
+            runtime = fuse.runtime_capability()
+            digest.assert_not_called()
+            self.assertEqual(runtime["status"], "blocked")
+            self.assertEqual(runtime["observed"]["codesign_exit"], 3)
+            self.assertIn(str(fuse.MACFUSE3), runtime["action"])
+            self.assertIn("macFUSE after FUSE-T", runtime["action"])
+
+    def test_runtime_verifies_the_installed_library_against_the_guardian_requirement(self):
+        requirement = '-R=identifier libfuse3 and anchor apple generic and certificate leaf[subject.OU] = "3T5GSNBU6W"'
+        with patch.object(fuse.subprocess, "run", return_value=self.signature) as verify:
+            runtime = fuse.runtime_capability()
+        verify.assert_called_once_with(["/usr/bin/codesign", "--verify", requirement,
+                                        Path("/usr/local/lib/libfuse3.4.dylib")], capture_output=True, timeout=10)
+        self.assertEqual(runtime["id"], "macos.macfuse3-runtime")
+        self.assertEqual(runtime["status"], "ready")
+        self.assertEqual(runtime["action"], "")
+
+    def test_unavailable_or_timed_out_codesign_blocks_runtime_verification(self):
+        for error in (FileNotFoundError("codesign missing"), subprocess.TimeoutExpired("codesign", 10)):
+            with self.subTest(error=error), patch.object(fuse.subprocess, "run", side_effect=error):
+                runtime = fuse.runtime_capability()
+                self.assertEqual(runtime["status"], "blocked")
+                self.assertEqual(runtime["observed"]["error"], str(error))
+                self.assertIn("codesign", runtime["action"])
 
     def test_missing_native_headers_or_package_metadata_block_before_compilation(self):
         for missing in (fuse.INCLUDE / "fuse3/fuse.h", fuse.LIB / "pkgconfig/fuse-t.pc"):

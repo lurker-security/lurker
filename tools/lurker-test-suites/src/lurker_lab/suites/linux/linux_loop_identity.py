@@ -28,7 +28,8 @@ def decode_loop_status(packet):
             'readonly':bool(flags&1),'autoclear':bool(flags&4),'direct_io':bool(flags&16)}
 
 
-def observe_linux_loop(request, *, live_payload=False, helper_stage=False):
+def observe_linux_loop(request, *, live_payload=False, helper_stage=False, allow_unbound=False):
+    import errno
     import fcntl
     import os
     from pathlib import Path
@@ -38,7 +39,7 @@ def observe_linux_loop(request, *, live_payload=False, helper_stage=False):
     import struct
 
     if (os.geteuid()!=0 or platform.system()!='Linux' or struct.calcsize('P')!=8 or type(live_payload) is not bool or not isinstance(request,dict)
-            or set(request)!={'schema','lock','image','expected_image','loop'}
+            or type(allow_unbound) is not bool or set(request)!={'schema','lock','image','expected_image','loop'}
             or type(request['schema']) is not int or request['schema']!=1):
         raise ValueError('native loop observation requires its fixed administrator request')
     owner=guard_owner(request['lock'])
@@ -67,6 +68,12 @@ def observe_linux_loop(request, *, live_payload=False, helper_stage=False):
         # /dev itself must be a native directory, never a user-selected alias.
         dev=open_mount_directory('/dev')
         try:descriptor=os.open(Path(loop).name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK|os.O_CLOEXEC,dir_fd=dev)
+        except FileNotFoundError:
+            if allow_unbound:
+                # A missing /dev node alone cannot prove that a dynamic loop went away.
+                try:os.lstat(Path('/sys/class/block')/Path(loop).name)
+                except FileNotFoundError:return None
+            raise
         finally:os.close(dev)
         block=os.fstat(descriptor)
         if (not stat.S_ISBLK(block.st_mode) or os.major(block.st_rdev)!=7
@@ -75,7 +82,10 @@ def observe_linux_loop(request, *, live_payload=False, helper_stage=False):
 
         def inspect_loop():
             packet=bytearray(232)
-            fcntl.ioctl(descriptor,0x4c05,packet,True)  # LOOP_GET_STATUS64, read only.
+            try:fcntl.ioctl(descriptor,0x4c05,packet,True)  # LOOP_GET_STATUS64, read only.
+            except OSError as error:
+                if allow_unbound and error.errno in {errno.ENXIO,errno.ENODEV}:return None
+                raise
             status=decode_loop_status(packet)
             size=bytearray(8);readonly=bytearray(4)
             fcntl.ioctl(descriptor,0x80081272,size,True)  # BLKGETSIZE64.
@@ -105,6 +115,7 @@ def observe_linux_loop(request, *, live_payload=False, helper_stage=False):
             if stable(os.stat(Path(image).name,dir_fd=current_parent,follow_symlinks=False))!=stable(before):
                 raise ValueError('native loop source path changed during observation')
         finally:os.close(current_parent)
+        if observed is None:return None
         return {'schema':1,'system':'Linux','boot':boot,'image':image,'source':expected,
                 'loop':loop,**observed}
     finally:

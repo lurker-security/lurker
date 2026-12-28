@@ -290,6 +290,12 @@ Check each request, stage, action result, and replay against its immutable trans
 Preserve the original manual package selection. Retain ownership when a native action is unresolved.
 Use native `procmap` device and inode values to find mapped files, including files with no open descriptor.
 Use native `fstat` to find open descriptors and working directories.
+For package removal and fixture retirement, restart the full process scan
+at most once if `procmap` exits 1 with the exact invalid-address read error.
+Check the PID, start time and command again. Keep the original file identities
+and every reference already found. Check all live processes, including new
+ones, and finish the descriptor and file identity checks. Any unresolved
+mapping or identity change blocks removal and retains the lock.
 Verify the current memory-map settings against the [host requirements](../ENVIRONMENT_SETUP/HOSTS.md).
 Refuse removal while a candidate file or directory is in use.
 After native removal, retire only recorded empty private directories with matching inode identities.

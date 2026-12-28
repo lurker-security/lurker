@@ -119,7 +119,7 @@ pub fn run_observed(command: CommandAction, output: Output, observe: impl FnOnce
 fn run_storage(command: CommandAction, output: Output) -> AppResult<()> {
     validate_platform(&command)?;
     credentials::validate_request(&command)?;
-    if !native_directory_request(&command) && folder::handles(&command)? {
+    if folder::handles(&command)? {
         if matches!(&command, CommandAction::Unmount(c) if c.force) {
             return Err(AppError::new("--force is unavailable for encrypted directories."));
         }
@@ -213,9 +213,6 @@ pub fn request_requires_user_session(command: &CommandAction) -> AppResult<bool>
             }
         }
     }
-    if native_directory_request(command) {
-        return Ok(false);
-    }
     folder::handles(command)
 }
 
@@ -261,28 +258,6 @@ pub fn request_requires_freebsd_native_guardian(command: &CommandAction) -> bool
 pub fn request_requires_macos_native_guardian(command: &CommandAction) -> bool {
     cfg!(target_os = "macos")
         && matches!(command.volume_type(), VolumeType::Auto | VolumeType::Veracrypt)
-}
-
-fn native_directory_request(command: &CommandAction) -> bool {
-    #[cfg(any(
-        target_os = "freebsd",
-        target_os = "dragonfly",
-        target_os = "netbsd",
-        target_os = "openbsd"
-    ))]
-    {
-        bsd::handles_directory(command)
-    }
-    #[cfg(not(any(
-        target_os = "freebsd",
-        target_os = "dragonfly",
-        target_os = "netbsd",
-        target_os = "openbsd"
-    )))]
-    {
-        let _ = command;
-        false
-    }
 }
 
 fn validate_platform(command: &CommandAction) -> AppResult<()> {

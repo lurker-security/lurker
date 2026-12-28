@@ -1,5 +1,6 @@
 """Check the public report boundary with inert host receipts."""
 
+from hashlib import sha256
 import json
 from types import SimpleNamespace
 import unittest
@@ -92,6 +93,25 @@ class PublicEvidenceTests(unittest.TestCase):
             self.assertIn(message, report.replace(", ", " "))
             self.assertNotIn("private-name", report)
         self.assertEqual(error_terms(b"cryfs unmount failed"), [])
+
+    def test_openbsd_cryfs_reports_only_allowlisted_diagnostics_after_monitor_exit(self):
+        from lurker_lab.suites.interfaces.product_errors import error_terms, valid_terms
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        case = SimpleNamespace(first_step="write-exit", observation={"evidence": ["evidence/test-write-terminal.json"]})
+        prefix = "cryfs mount failed (supervisor exit status: 0). OpenBSD CryFS stage "
+        for detail in ("basedirs, backend exit 1, errno 13", "fuse-main, backend exit 26, errno unavailable",
+                       "unknown, backend signal 9, errno unavailable", "unknown, backend exit 0, errno unavailable",
+                       "spawn, backend unavailable, errno 2"):
+            data = f"private-name\r\nerror: {prefix}{detail}.\r\nsecret\r\n".encode()
+            record = dict(protocol_valid=True, error_terms=error_terms(data))
+            self.assertTrue(valid_terms(record["error_terms"]))
+            report = command_diagnosis(case, SimpleNamespace(json=lambda _: record), "test")
+            self.assertEqual(report, f"The command reported cryfs mount failed, OpenBSD CryFS stage {detail}.")
+        for bad in ("private-name, backend exit 1, errno 13", "config, backend exit 256, errno 13",
+                    "device, backend signal 128, errno 2", "basedirs, backend exit 1, errno 01",
+                    "fuse, backend exit 0, errno 256", "fuse-main, backend exit 26, errno 13. secret"):
+            self.assertEqual(error_terms(f"{prefix}{bad}.\r\n".encode()), ["cryfs mount failed"])
+            self.assertFalse(valid_terms(["cryfs mount failed", f"OpenBSD CryFS stage {bad}"]))
 
     def test_auto_reopen_failure_reports_only_the_recognized_format_error(self):
         from lurker_lab.suites.interfaces.product_errors import error_terms
@@ -246,9 +266,9 @@ class PublicEvidenceTests(unittest.TestCase):
         receipt = {"actions": [action]}
         case = SimpleNamespace(first_step="namespace-rename-file", observation={"evidence": []})
 
-        def report(label, record):
+        def report(label, record, version=4):
             case.observation["evidence"] = [f"evidence/test-{label}.json"]
-            return rename_diagnosis(case, SimpleNamespace(json=lambda _: record), "test")
+            return rename_diagnosis(case, SimpleNamespace(json=lambda _: record), "test", presentation_version=version)
 
         self.assertEqual(report("mounted-namespace-observation", {"receipt": receipt}),
                          "The rename check returned errno 2.")
@@ -263,13 +283,66 @@ class PublicEvidenceTests(unittest.TestCase):
                       "rename_completed": True, "old_name_absent": True, "native_errno": 2})
         self.assertIsNone(report("namespace-payload-observation", {"receipt": receipt}))
         case.first_step = "namespace-payload-move-file-between-parents"
-        self.assertEqual(report("namespace-payload-observation", {"receipt": receipt}),
+        self.assertEqual(report("namespace-payload-observation", {"receipt": receipt}, version=3),
                          "Rename succeeded. Reading the new name returned errno 2.")
-        action["observation"]["operation"] = "stat-held-file"
         self.assertEqual(report("namespace-payload-observation", {"receipt": receipt}),
+                         "Rename succeeded. The destination check returned errno 2.")
+        action["observation"]["operation"] = "stat-held-file"
+        self.assertEqual(report("namespace-payload-observation", {"receipt": receipt}, version=3),
                          "Rename succeeded. fstat on the open file returned errno 2.")
         action["observation"]["native_errno"] = "private-name"
         self.assertIsNone(report("namespace-payload-observation", {"receipt": receipt}))
+
+    def test_openbsd_rename_preserves_the_failure_and_archived_diagnosis(self):
+        original = "Rename succeeded. fstat on the open file returned errno 2."
+        for route, label, archived in (
+            ("V01/softraid/ntfs/inner/file", "mounted-namespace-observation", original),
+            ("V01/veracrypt/exfat/inner/file", "veracrypt-namespace", None),
+            ("V02/cryfs/ntfs/backing/file-backed-dir", "namespace-payload-observation", original),
+        ):
+            with self.subTest(label=label):
+                bundle, sample_case = sample()
+                receipt = sample_case.observation
+                folder = route.startswith("V02/")
+                key = f"openbsd/{route}/mixed/cli/passphrase/{'none' if folder else 'aes'}/default"
+                step = "namespace-payload-rename-file" if folder else "namespace-rename-file"
+                receipt["key"] = key
+                receipt["steps"][-1]["id"] = step
+                receipt["evidence"] = [f"evidence/{sha256(key.encode()).hexdigest()}-{label}.json"]
+                case = CaseResult(key, "FAIL", "assertion", "e" * 64, step, receipt)
+                action = dict(id="rename-file", status="FAIL", observation=dict(
+                    operation="stat-held-file", rename_completed=True, old_name_absent=True, native_errno=2))
+                record = {"actions": [action]}
+                bundle.json = lambda _: record if label == "veracrypt-namespace" else {"receipt": record}
+                self.assertIsNone(case_files(case, bundle, {}, presentation_version=2)["diagnosis"])
+                self.assertEqual(case_files(case, bundle, {}, presentation_version=3)["diagnosis"], archived)
+                files = {}
+                row = case_files(case, bundle, files)
+                self.assertEqual((row["status"], row["first_step"]), ("FAIL", step))
+                self.assertEqual(row["diagnosis"], "The rename and destination read succeeded. "
+                                 "fstat on the original file descriptor returned errno 2.")
+                self.assertIn(row["diagnosis"].encode(), files[row["log"]])
+                self.assertEqual(json.loads(files[row["data"]])["diagnosis"], row["diagnosis"])
+
+    def test_destination_failure_only_names_a_recognized_read_stage(self):
+        from lurker_lab.suites.reports.evidence import rename_diagnosis
+        case = SimpleNamespace(first_step="namespace-payload-move-file-between-parents",
+                               observation={"evidence": ["evidence/test-namespace-payload-observation.json"]})
+        observation = dict(operation="read-renamed-file", rename_completed=True, old_name_absent=True, native_errno=2)
+        action = dict(id="move-file-between-parents", status="FAIL", observation=observation)
+        bundle = SimpleNamespace(json=lambda _: {"receipt": {"actions": [action]}})
+        for stage, expected in (
+            ("lookup", "Looking up the new name"), ("open", "Opening the destination"),
+            ("fstat-opened", "fstat on the newly opened destination"), ("pread", "pread on the destination"),
+            ("stat-after-read", "Checking the new name after reading"),
+            ("fstat-after-read", "fstat on the destination descriptor after reading"),
+            ("close", "Closing the destination descriptor"),
+            ("private-path", "The destination check"), ([], "The destination check"),
+        ):
+            with self.subTest(stage=stage):
+                observation["read_stage"] = stage
+                self.assertEqual(rename_diagnosis(case, bundle, "test"),
+                                 f"Rename succeeded. {expected} returned errno 2.")
 
     def test_directory_failure_requires_the_matching_evidence_and_safe_values(self):
         from lurker_lab.suites.reports.evidence import directory_diagnosis

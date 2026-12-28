@@ -164,12 +164,77 @@ class NoticeTests(unittest.TestCase):
 class PlatformPatchTests(unittest.TestCase):
     def test_source_manifest_covers_each_target_patch(self):
         patches = set(BUILD.GO_FUSE["patches"].values())
+        control = BUILD.INPUTS["cryfs"]["rename_qualification"]
+        patches.update((control["tests"], control["candidate"]))
         for backend in ("gocryptfs", "cryfs"):
             for series in BUILD.INPUTS[backend]["patches"].values():
                 patches.update(series)
         self.assertEqual(patches, BUILD.INPUTS["patch_sha256"].keys())
         for path in patches:
             self.assertTrue(BUILD.patch_bytes(path))
+
+    def test_cryfs_rename_backport_is_isolated_from_release_and_durability_patches(self):
+        tests = "native/folder/cryfs/rename-open-file-tests.patch"
+        candidate = "native/folder/cryfs/rename-open-file.patch"
+        for system in ("FreeBSD", "NetBSD", "Linux", "Darwin", "OpenBSD", "DragonFly"):
+            normal = BUILD.selected_patches("cryfs", system)
+            self.assertFalse({tests, candidate}.intersection(normal))
+            if system in ("FreeBSD", "NetBSD"):
+                self.assertEqual(BUILD.selected_patches("cryfs", system, rename_variant="baseline"), normal + [tests])
+                self.assertEqual(BUILD.selected_patches("cryfs", system, rename_variant="candidate"),
+                                 normal + [tests, candidate])
+            else:
+                with self.assertRaises(ValueError):
+                    BUILD.selected_patches("cryfs", system, rename_variant="candidate")
+        with self.assertRaises(ValueError):
+            BUILD.selected_patches("gocryptfs", "FreeBSD", rename_variant="candidate")
+        with self.assertRaises(ValueError):
+            BUILD.selected_patches("cryfs", "FreeBSD", rename_variant="typo")
+        changed = [line[6:] for line in BUILD.patch_bytes(candidate).decode().splitlines() if line.startswith("+++ b/")]
+        self.assertEqual(changed, ["src/cryfs/impl/filesystem/CryOpenFile.cpp", "src/cryfs/impl/filesystem/CryOpenFile.h"])
+
+    def test_cryfs_qualification_build_records_test_binary_license_and_exact_patch_copies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "src"
+            output = root / "output"
+            output.mkdir()
+            test = source / "build/FreeBSD/test/cryfs/cryfs-test"
+            test.parent.mkdir(parents=True)
+            test.write_bytes(b"test fixture")
+            engine = source / "cryfs"
+            engine.write_bytes(b"engine fixture")
+            license = source / "LICENSE.txt"
+            license.write_bytes(b"engine notice")
+            patches = {name: BUILD.sha256(BUILD.ROOT / name) for name in
+                       BUILD.selected_patches("cryfs", "FreeBSD", rename_variant="candidate")}
+            with (patch.object(BUILD.platform, "system", return_value="FreeBSD"),
+                  patch.object(BUILD, "source", return_value=source),
+                  patch.object(BUILD, "patched_source", return_value=(source, patches)) as prepare,
+                  patch.object(BUILD, "build_freebsd_cryfs", return_value=(engine, {"native_build": {}})) as build,
+                  patch.object(BUILD, "freebsd_runtime_packages", return_value=("", [])),
+                  patch.object(BUILD, "run"), patch.object(BUILD, "capture", return_value="fixture")):
+                manifest = BUILD.build("cryfs", root, output, 1, rename_variant="candidate")
+            self.assertEqual(prepare.call_args.kwargs["rename_variant"], "candidate")
+            self.assertTrue(build.call_args.kwargs["rename_tests"])
+            self.assertEqual(manifest["qualification_only"], {
+                "rename_variant": "candidate", "test_sha256": BUILD.sha256(test)})
+            self.assertEqual(manifest["patches"], patches)
+            self.assertEqual(manifest["license_files"], {"LICENSE.txt": BUILD.sha256(license),
+                             **{"patches/" + name: digest for name, digest in patches.items()}})
+
+    def test_only_qualification_compiles_the_cryfs_test_executable(self):
+        for builder in (BUILD.build_freebsd_cryfs, BUILD.build_netbsd_cryfs):
+            for enable in (False, True):
+                with (self.subTest(builder=builder.__name__, enable=enable),
+                      patch.object(BUILD.shutil, "which", return_value="/usr/bin/tool"),
+                      patch.object(BUILD, "netbsd_refuse_environment", return_value=({"LDFLAGS": ""}, {})),
+                      patch.object(BUILD, "capture", return_value=" U __fuse_main"),
+                      patch.object(BUILD, "run") as run):
+                    _, manifest = builder(Path("/source"), 1, None, {}, rename_tests=enable)
+                    options = manifest["native_build"]["configure"]
+                    self.assertIn("-DBUILD_TESTING=" + ("ON" if enable else "OFF"), options)
+                    self.assertEqual("cryfs-test" in run.call_args.args[0], enable)
 
     def test_dragonfly_retains_only_platform_and_block_publication_fixes(self):
         self.assertEqual(BUILD.selected_patches("cryfs", "DragonFly"), [

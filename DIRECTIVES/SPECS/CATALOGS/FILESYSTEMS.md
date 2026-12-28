@@ -47,7 +47,8 @@ The embedded XFS driver cannot mount metadata directories.
 ### macOS
 
 APFS, exFAT and FAT32 use system facilities. NTFS writes require the
-TT NTFS Native FSKit extension. OpenZFS uses its native driver and tools.
+TT NTFS Native FSKit extension. OpenZFS uses its native driver and tools. New pools
+also require the signed [create utility](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md#creating-openzfs-pools).
 See [Apple image prerequisites](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 Apple Encryption uses APFS for devices. The desktop shows only **APFS (Encrypted)** for this target and omits `--filesystem`.
 
@@ -75,6 +76,11 @@ Those routes require 512-byte providers. See the [BSD profiles](VAULTS.md#native
 Use FFSv1, FFSv2, NTFS or exFAT for creation. The automatic ext4 reader
 covers existing VeraCrypt files without the `64bit`, `metadata_csum_seed`
 and `orphan_file` features. See the [import fixtures](../../TEST_SUITES/FIXTURES.md).
+
+On exFAT and NTFS inside softraid CRYPTO and VeraCrypt file vaults,
+[`fstat` on an open file can fail after rename](../../../docs/usage.md#renaming-open-files-on-openbsd)
+even when the new name is readable. Prefer FFSv1 or FFSv2 for applications
+that require this operation.
 
 ### NetBSD
 

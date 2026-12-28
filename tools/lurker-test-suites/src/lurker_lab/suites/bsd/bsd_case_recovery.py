@@ -66,6 +66,12 @@ def recovery_inputs(target):
     if host == 'dragonflybsd' and selected == 'A02':
         from ..dragonfly.dragonfly_cli_recovery import refusal_inputs
         return python, transaction, artifact, work, None, refusal_inputs(case, work, evidence)
+    if host == 'openbsd' and selected == 'V02':
+        from ..directories.retained_backing import backing_retry
+        interpreter, resource, before = backing_retry(target, case, evidence, artifact)
+        if python != interpreter:
+            raise ValueError('The original OpenBSD interpreter changed.')
+        return python, transaction, artifact, work, before, resource
     if host == 'openbsd' and selected in {'V01', 'V05'}:
         from ..openbsd.openbsd_veracrypt_recovery import exchange_inputs
         return python, transaction, artifact, work, *exchange_inputs(target, case, work, evidence)
@@ -194,7 +200,24 @@ def recover_bsd(root, site, host):
                         return run(target, launch['python'], program, request, timeout=180)
 
                     if host == 'openbsd' and isinstance(resource, dict) and not storage:
-                        if 'destination' in resource:
+                        if resource.get('action') == 'resume-ufs2':
+                            from ..directories.retained_backing import verify_retirement_grant
+                            from ..openbsd.openbsd_plain_ffs import administrator_openbsd_plain_ffs_source
+                            from ..openbsd.openbsd_preferences_observer import administrator_preferences_observer_source
+                            underlay = verify_retirement_grant(target, resource)
+                            sessions = dict(schema=1, action='sessions', transaction=resource['transaction'], lock=target.owner)
+                            if run(target, python, administrator_preferences_observer_source(), sessions, admin=True) != dict(
+                                    schema=1, sessions=[]):
+                                raise ValueError('The OpenBSD CryFS session remains.')
+                            proof = run(target, python, administrator_openbsd_plain_ffs_source(),
+                                        resource | dict(underlay=underlay), admin=True, timeout=300)
+                            if (proof['transaction'] != resource['transaction'] or proof['status'] != 'retired'
+                                    or any(proof['release'][key] != 0 for key in
+                                           ('kernel_vnodes', 'kernel_softraid', 'process_references'))):
+                                raise ValueError('The original OpenBSD directory backing is unresolved.')
+                            atomic_json(target.output / 'retired-backing.json', target.binding | proof)
+                            request.update(released=True)
+                        elif 'destination' in resource:
                             program = inspect.getsource(verify_refusal_exit) + '\n' + program
                             request.update(resource)
                         else:
@@ -205,6 +228,8 @@ def recover_bsd(root, site, host):
                 packet = dict(schema=1, transaction=transaction, lock=target.owner, action='restore')
                 if host != 'dragonflybsd':
                     name = resource['row']['id'] if storage else 'V07'
+                    if isinstance(resource, dict) and resource.get('action') == 'resume-ufs2':
+                        name = 'V02'
                     packet['attempt'] = hashlib.sha256(f'{transaction}/{name}/restore'.encode()).hexdigest()[:32]
                 proof = run(target, python, mutation.ROOT_MUTATE, packet, admin=True, timeout=600)
                 if (proof['transaction'] != transaction or proof['action'] != 'restore' or proof['exit'] != 0

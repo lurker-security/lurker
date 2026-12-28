@@ -10,7 +10,7 @@ pub(crate) const PROVIDERS: &str = "/usr/pkg/libexec/lurker/netbsd";
 
 fn prerequisite(detail: &str) -> AppError {
     AppError::new(format!(
-        "NetBSD native FUSE permission support is unavailable ({detail}). Reinstall the NetBSD Lurker package before retrying."
+        "NetBSD private FUSE support is unavailable ({detail}). Reinstall the NetBSD Lurker package before retrying."
     ))
 }
 
@@ -69,7 +69,7 @@ fn probe_marker(canonical: PathBuf, symbol: &CStr, expected: libc::c_uint) -> Ap
     // validates its machine/class. The symbol must also belong to this provider.
     let handle = unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) };
     if handle.is_null() {
-        return Err(prerequisite("cannot load native access capability"));
+        return Err(prerequisite("cannot load the private FUSE provider"));
     }
     let library = Library(handle);
     // SAFETY: the NUL-terminated symbol name is valid for this live handle.
@@ -102,8 +102,12 @@ fn probe_marker(canonical: PathBuf, symbol: &CStr, expected: libc::c_uint) -> Ap
     trusted_library(&provider_canonical)?;
     // These versioned host capability functions have this documented C ABI.
     let version: unsafe extern "C" fn() -> libc::c_uint = unsafe { std::mem::transmute(address) };
-    if unsafe { version() } != expected {
-        return Err(prerequisite("native access capability version differs"));
+    let observed = unsafe { version() };
+    if observed != expected {
+        return Err(prerequisite(&format!(
+            "{} returned {observed}, expected {expected}",
+            symbol.to_string_lossy()
+        )));
     }
     Ok(library)
 }
@@ -132,12 +136,20 @@ pub(crate) fn require_perfuse() -> AppResult<()> {
 }
 
 pub(crate) fn require_refuse() -> AppResult<()> {
+    require_refuse_features(false)
+}
+
+pub(crate) fn require_cryfs_refuse() -> AppResult<()> {
+    require_refuse_features(true)
+}
+
+fn require_refuse_features(cryfs: bool) -> AppResult<()> {
     let _puffs = require_puffs()?;
-    require_marker(
-        &Path::new(PROVIDERS).join("librefuse.so.2"),
-        c"refuse_access_policy_version",
-        2,
-    )?;
+    let path = Path::new(PROVIDERS).join("librefuse.so.2");
+    let _access = require_marker(&path, c"refuse_access_policy_version", 2)?;
+    if cryfs {
+        require_marker(&path, c"refuse_cryfs_sync_version", 1)?;
+    }
     Ok(())
 }
 
@@ -163,6 +175,17 @@ mod tests {
             "{}",
             error.message
         );
+    }
+
+    #[test]
+    fn base_refuse_cannot_supply_the_private_cryfs_sync_contract() {
+        let error = probe_marker(
+            Path::new("/usr/lib/librefuse.so.2").canonicalize().unwrap(),
+            c"refuse_cryfs_sync_version",
+            1,
+        )
+        .unwrap_err();
+        assert!(error.message.contains("lacks refuse_cryfs_sync_version"));
     }
 
     #[test]

@@ -70,14 +70,17 @@ class Hammer2PackageTests(unittest.TestCase):
             self.assertIn(f"NETBSDSRCDIR={work}/usr/src", flags.call_args.args[0])
 
     def test_package_includes_upstream_source_and_build_inputs(self):
-        def create_package(argv, *, check):
+        def pkg_create(argv, *, check):
+            self.assertTrue(check)
+            self.assertEqual(argv[0], "/usr/sbin/pkg_create")
             stage = argv[argv.index("-p") + 1]
+            plist = argv[argv.index("-f") + 1]
             with tarfile.open(argv[-1], "w:gz") as archive:
-                for path in stage.rglob("*"):
-                    if path.is_file():
-                        archive.add(path, arcname=path.relative_to(stage))
+                for name in plist.read_text().splitlines():
+                    if not name.startswith("@"):
+                        archive.add(stage / name, arcname=name)
 
-        with tempfile.TemporaryDirectory() as root, patch.object(builder.subprocess, "run", create_package), \
+        with tempfile.TemporaryDirectory() as root, patch.object(builder.subprocess, "run", side_effect=pkg_create), \
                 patch.object(builder.subprocess, "check_output", side_effect=["20250101", "x86_64"]):
             work = Path(root)
             source = work / "source"

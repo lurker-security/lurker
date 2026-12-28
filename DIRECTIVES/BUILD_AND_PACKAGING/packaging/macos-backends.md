@@ -69,3 +69,34 @@ at 16, 32, 128, 256 and 512 points, each at 1× and 2×. It runs `iconutil` to
 assemble `Contents/Resources/Lurker.icns` and decodes all ten entries to
 check their dimensions before signing. The bundle retains `org.lurker.desktop`.
 Finder displays the bundled icon over the separate `dmg-background.tiff`.
+
+## Separate OpenZFS creator package
+
+Ship the signed, create-only utility alongside the DMG for users who create
+OpenZFS filesystems. Build as the login user on the arm64 Mac with the
+approved OpenZFSonOsX 2.4.1-p3 driver loaded, Xcode tools, GNU sed
+(`gsed`), autoconf, automake, libtool, gettext, gawk and pkg-config.
+Set `CODESIGN_IDENTITY` and `INSTALLER_SIGN_IDENTITY` to the release
+team's Developer ID Application and Installer identities. Pass the same
+team ID to the builder.
+
+```sh
+python tools/lurker-build/src/backends/build-macos-openzfs.py --team "$TEAM_ID" --cache "$CACHE" --output Lurker-OpenZFS.pkg
+```
+
+The builder pins source archives and local changes, builds only the
+userspace zpool target with static OpenZFS, libintl and OpenSSL, and rejects
+external dylibs and runtime search paths. It checks the signed binary against
+the running driver. The package includes the build recipe, corresponding
+source, patches, notices and a receipt binding the binary to its team and
+source. Notarize the package and verify its installer signature and team
+before administrator installation. Keep the native installation intact.
+
+Only the OpenZFS caller can drain both internal diskutil pipes before
+waiting. The local libdiskmgt patch does this for both plist queries.
+The private zpool entry point bounds creation and owns its process group.
+Recheck both changes at each upgrade. Run the POSIX stream and cancellation
+tests, then repeat native Apple and VeraCrypt image creation, export, reopen
+and normal close on disposable fixtures. Check large diskutil output,
+interrupted creation, mismatched driver and signature rejection and a
+clean final process, attachment, mount and pool inventory before release.

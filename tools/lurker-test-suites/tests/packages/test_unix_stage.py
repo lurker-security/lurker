@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.records import json_bytes, sha256_file
 from lurker_lab.common.formats.unix_stage import MANIFEST, PRODUCTS, inspect_archive, main
 
@@ -191,7 +192,13 @@ class UnixStageTests(unittest.TestCase):
             return inspect_archive(archive, sha256_file(archive), COMMIT, "FreeBSD", "amd64")
 
         self.assertEqual(observe(original)["backend_evidence"], {"cryfs": {"patches": {}, "sha256": engine_sha}})
-        for changes in ({"patches": {"altered.patch": "0"*64}}, {"patches": None}, {"sha256": "0"*64},
+        folders = inputs("folders")
+        control = folders["cryfs"]["rename_qualification"]
+        baseline = {control["tests"]: folders["patch_sha256"][control["tests"]]}
+        candidate = baseline | {control["candidate"]: folders["patch_sha256"][control["candidate"]]}
+        for changes in ({"patches": baseline}, {"patches": candidate},
+                        {"qualification_only": {"rename_variant": "candidate"}},
+                        {"patches": {"altered.patch": "0"*64}}, {"patches": None}, {"sha256": "0"*64},
                         {"backend": "gocryptfs"}):
             with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "FreeBSD CryFS provenance"):
                 observe(original | changes)

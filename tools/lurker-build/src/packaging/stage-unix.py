@@ -1067,7 +1067,7 @@ def stage_netbsd_providers(prefix, directory, source):
     builder = "tools/lurker-build/src/backends/build-netbsd-fuse-prerequisite.py"
     recipe = json.loads(source.read("tools/lurker-build/src/lurker_build/common/dependencies/netbsd-fuse.json"))
     original = recipe["sources"] | recipe["relay_sources"]
-    patched = recipe["patched"] | recipe["relay_patched"]
+    patched = recipe["patched"] | recipe["relay_patched"] | recipe["cryfs_patched"]
     if (manifest["kind"] != "netbsd-private-fuse" or manifest["release"] != platform.release()
             or manifest["architecture"] != platform.machine() or manifest["os"] != "NetBSD"
             or manifest["upstream_commit"] != recipe["revision"]
@@ -1077,9 +1077,10 @@ def stage_netbsd_providers(prefix, directory, source):
         fail("NetBSD FUSE providers differ from the package recipe")
     sources = prefix / "share/lurker/sources/netbsd-fuse"
     sources.mkdir(parents=True)
-    for field, patch in (("patch_sha256", "fuse-access.patch"), ("relay_patch_sha256", "perfuse-private.patch")):
+    for field, patch in (("patch_sha256", "fuse-access.patch"), ("relay_patch_sha256", "perfuse-private.patch"),
+                         ("cryfs_patch_sha256", "cryfs-sync.patch")):
         data = source.read("lurker/native/netbsd/" + patch)
-        if manifest[field] != recipe["patches"][patch] or hashlib.sha256(data).hexdigest() != manifest[field]:
+        if manifest.get(field) != recipe["patches"][patch] or hashlib.sha256(data).hexdigest() != manifest[field]:
             fail("NetBSD provider patch differs from source: " + patch)
         (sources / patch).write_bytes(data)
     dest = prefix / NETBSD_PRIVATE

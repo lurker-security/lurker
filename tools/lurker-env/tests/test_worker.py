@@ -173,6 +173,7 @@ class WorkerTests(unittest.TestCase):
             stack.enter_context(patch("lurker_env.common.macos.capabilities", return_value=[]))
             stack.enter_context(patch("lurker_env.common.macos_fuse.require_build_library",
                                       side_effect=RuntimeError("Unsafe FUSE build input /usr/local/include")))
+            stack.enter_context(patch("lurker_env.common.macos_fuse._verify_macfuse3", return_value=0))
             brew = {"state": "ready", "version": "Homebrew 5.0", "path": "/opt/homebrew/bin/brew"}
             stack.enter_context(patch("lurker_env.environment.homebrew_bootstrap.inspect", return_value=brew))
             replacements = {
@@ -195,6 +196,7 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(observed["macos.homebrew"]["status"], "ready")
             self.assertEqual(observed["macos.fuse-build-inputs"]["status"], "blocked")
             self.assertIn("/usr/local/include", observed["macos.fuse-build-inputs"]["action"])
+            self.assertEqual(observed["macos.macfuse3-runtime"]["status"], "ready")
             environment = activation.call_args.args[1]
             self.assertEqual(environment["PYTHONPATH"], "/private/dmg-site")
             self.assertEqual(environment["PYTHONDONTWRITEBYTECODE"], "1")

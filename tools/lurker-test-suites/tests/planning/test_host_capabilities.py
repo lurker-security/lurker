@@ -102,6 +102,19 @@ class HostCapabilityTests(unittest.TestCase):
             self.observe("Darwin", ["macos.xcode-tools"])
             self.assertEqual(check.call_args.args[1], "/bin/python")
 
+    def test_mac_checks_the_installed_signer_only_for_guardian_cases(self):
+        helper = "macos.macfuse-installation"
+        runtime = "macos.macfuse3-runtime"
+        installed = probes.capability(helper, {}, {}, True)
+        with patch("lurker_lab.common.macos.capabilities", return_value=[installed]), \
+             patch("lurker_lab.common.macos_fuse._verify_macfuse3", return_value=3) as verify, \
+             patch("lurker_lab.common.macos_fuse.macfuse_sdk_package", side_effect=AssertionError("build SDK")):
+            self.assertEqual(self.observe("Darwin", [helper]), [installed])
+            verify.assert_not_called()
+            rows = self.observe("Darwin", [helper, runtime])
+        verify.assert_called_once_with()
+        self.assertEqual({row["id"]: row["status"] for row in rows}, {helper: "ready", runtime: "blocked"})
+
     def test_openbsd_only_inspects_under_the_active_lock(self):
         with patch("lurker_lab.common.openbsd_configuration.snapshot", return_value={"allowkmem": "0", "at_boot": "1"}) as check:
             result = self.observe("OpenBSD", ["setting.openbsd.memory-maps"])

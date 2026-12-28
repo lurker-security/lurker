@@ -2,6 +2,11 @@
 
 ## Product mission
 
+Make encrypted storage easy to use across operating systems. Let users
+open the same vault wherever its format and filesystem are supported.
+Maintain the [extensions](#product-philosophy) that make this possible
+for as long as users need them.
+
 Protect the user's data and leave the smallest possible footprint on the
 host. **Create no file or directory unless the operation requires it.**
 This rule applies on every platform to the CLI, desktop, core, helpers and
@@ -41,6 +46,31 @@ describe the current paths.
 The three-location limit applies to the installed product. For Build,
 Packaging and Test Suites, consolidation under `/srv/build/lurker/` is
 [recommended](DEVELOPMENT.md#development-files) and optional.
+
+## Product philosophy
+
+Lurker bundles portable engines so users can work across platforms
+without installing each engine separately.
+
+We experiment with upstream engines and drivers and maintain our own
+patches for three reasons.
+
+- Add a capability upstream lacks, such as unprivileged FUSE mounts for
+  [LUKS](CATALOGS/VAULTS.md#linux-unprivileged-luks) and
+  [VeraCrypt](CATALOGS/VAULTS.md#linux-unprivileged-veracrypt) file vaults on Linux.
+- Port an engine or driver to a new OS or let users open the same vault
+  across platforms without converting it.
+- Make a straightforward, isolated fix, such as replacing an obsolete
+  tool or library with a supported equivalent that preserves behavior.
+
+**We own our integrations and every patch we ship.** We assume upstream
+will never accept our changes. We are willing to maintain a justified
+patch indefinitely.
+
+Upstream maintainers know their engines and drivers best. They retain
+responsibility for core functionality, correctness, security and stability.
+When we leave their code unchanged, we document the limitation and restrict
+any operation we cannot support safely.
 
 ## Product Model
 

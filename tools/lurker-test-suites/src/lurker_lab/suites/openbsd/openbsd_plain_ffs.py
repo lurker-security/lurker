@@ -56,16 +56,22 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
     import stat
     import tempfile
 
-    actions = {'prepare', 'observe', 'retire'}
+    resume = isinstance(request, dict) and request.get('action') == 'resume-ufs2' and filesystem == 'ufs2'
+    actions = {'resume-ufs2'} if resume else {'prepare', 'observe', 'retire'}
+    fields = {'schema', 'lock', 'transaction', 'action'}
+    if resume:
+        fields.update({'original', 'underlay'})
     if (filesystem not in OPENBSD_PLAIN_BACKINGS
             or platform.system() != 'OpenBSD' or platform.machine() != 'amd64'
-            or not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
+            or not isinstance(request, dict) or set(request) != fields
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['action'] not in actions):
         raise ValueError('OpenBSD plain FFS requires its fixed native fixture action')
     owner = guard_owner(request['lock'])
     action, transaction = request['action'], request['transaction']
+    if resume:
+        action = 'retire'
     prefix = Path(OPENBSD_PLAIN_FFS_BASE) / transaction
     ntfs = filesystem == 'ntfs'
     expected_type = 'fuse' if ntfs else 'ffs'
@@ -216,11 +222,30 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             if (claim['lock'] != owner or claim['transaction'] != transaction or claim['image'] != str(image)
                     or claim['source_parent'] != str(journal) or claim['mountpoint'] != str(backing)
                     or claim.get('filesystem', 'ufs2') != filesystem
-                    or re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', unit) is None or retired_path.exists()):
+                    or re.fullmatch(r'vnd(?:0|[1-9][0-9]{0,4})', unit) is None or not resume and retired_path.exists()):
                 raise ValueError('OpenBSD fixture differs from its original vnode transaction')
             block = '/dev/' + unit + ('c' if ntfs else 'a')
         mounted = mounts()
         previous = load_json(root_path(ready_path, single=True).read_bytes()) if ready_path.exists() else None
+        if resume:
+            # This failure follows ordinary unmount and vnconfig release. Never retry either.
+            if (mounted is not None or not idle(unit) or previous is None or request['original'] != previous
+                    or previous['transaction'] != transaction or previous['backing']['vnode']['unit'] != unit
+                    or previous['backing']['vnode']['source_inode'] != claim['source']['inode']
+                    or previous['backing']['vnode']['source_device'] != claim['source']['device']):
+                raise ValueError('The detached OpenBSD backing changed.')
+            if retired_path.exists():
+                result = load_json(root_path(retired_path, single=True).read_bytes())
+                if (any(os.path.lexists(path) for path in (payload, backing, image))
+                        or result['transaction'] != transaction or result['status'] != 'retired'):
+                    raise ValueError('The retired OpenBSD backing changed.')
+                guard_owner(owner)
+                return result
+            point = payload / 'mount'
+            if (previous['payload'] != {'path': str(payload), **mount_root_metadata(payload.lstat())}
+                    or point.resolve(strict=True) != point or request['underlay'] != mount_root_metadata(point.lstat())
+                    or any(point.iterdir())):
+                raise ValueError('The original OpenBSD plaintext directory changed.')
         if action == 'retire':
             payload_exists = os.path.lexists(payload)
             if payload_exists:
@@ -236,11 +261,19 @@ def openbsd_plain_ffs_operation(request, *, filesystem='ufs2'):
             if mounts() is not None or mount_root_metadata(backing.lstat()) != claim['underlay'] or any(backing.iterdir()):
                 raise ValueError('OpenBSD fixture did not return to its original underlay')
             if not idle(unit):
+                if resume:
+                    raise ValueError('The original OpenBSD vnode became active.')
                 binding()
                 native(['/sbin/vnconfig', '-u', unit])
             if not idle(unit) or storage_source_record(image.lstat()) != claim['source']:
                 raise ValueError('OpenBSD vnode did not release its original image')
             release = openbsd_crypto_released(claim, None, query, additional_paths=(str(payload),))
+            if resume:
+                guard_owner(owner)
+                if (mounts() is not None or not idle(unit) or storage_source_record(image.lstat()) != claim['source']
+                        or previous['payload'] != {'path': str(payload), **mount_root_metadata(payload.lstat())}
+                        or request['underlay'] != mount_root_metadata(point.lstat())):
+                    raise ValueError('The OpenBSD backing changed during its reference scan.')
             if payload_exists:
                 point = payload / 'mount'
                 if os.path.lexists(point):

@@ -1,4 +1,4 @@
-"""FUSE inputs for unprivileged macOS builds. Never use for runtime authorization."""
+"""Inspect macOS FUSE prerequisites. The guardian still verifies its own runtime."""
 
 import os
 import re
@@ -15,6 +15,9 @@ INCLUDE = Path("/usr/local/include")
 MACFUSE = LIB / "libfuse.2.dylib"
 MACFUSE3 = LIB / "libfuse3.4.dylib"
 FUSE_T = LIB / "libfuse-t.dylib"
+MACFUSE3_RUNTIME = "macos.macfuse3-runtime"
+# Match the guardian's requirement. Both providers use the same library identifier.
+MACFUSE3_REQUIREMENT = '-R=identifier libfuse3 and anchor apple generic and certificate leaf[subject.OU] = "3T5GSNBU6W"'
 
 
 def _check(path, *, directory=False, alias=False):
@@ -55,12 +58,28 @@ def require_build_library(path):
         _check(target)
 
 
+def _verify_macfuse3():
+    return subprocess.run(["/usr/bin/codesign", "--verify", MACFUSE3_REQUIREMENT, MACFUSE3],
+                          capture_output=True, timeout=10).returncode
+
+
+def runtime_capability():
+    """Only the installed library can satisfy the native guardian."""
+    expected = {"path": str(MACFUSE3), "requirement": MACFUSE3_REQUIREMENT, "codesign_exit": 0}
+    observed = {"path": str(MACFUSE3)}
+    try:
+        observed["codesign_exit"] = _verify_macfuse3()
+        action = (f"VeraCrypt Btrfs and XFS require native macFUSE 3 at {MACFUSE3}. "
+                  "If FUSE-T replaced it, reinstall and approve macFUSE after FUSE-T.")
+    except (OSError, subprocess.TimeoutExpired) as error:
+        observed["error"] = str(error)
+        action = f"Check /usr/bin/codesign and retry verification of {MACFUSE3}."
+    return capability(MACFUSE3_RUNTIME, expected, observed, observed.get("codesign_exit") == 0, action)
+
+
 def macfuse_sdk_package():
     """FUSE-T can overwrite the native macFUSE 3 library during installation."""
-    # Use the same provider identity as the installed guardian, independent of install order.
-    requirement = '-R=identifier libfuse3 and anchor apple generic and certificate leaf[subject.OU] = "3T5GSNBU6W"'
-    if subprocess.run(["/usr/bin/codesign", "--verify", requirement, MACFUSE3],
-                      capture_output=True, timeout=10).returncode == 0:
+    if _verify_macfuse3() == 0:
         return None
     sdk = inputs("macos-filesystems")["macfuse_sdk"]
     version = sdk["version"]

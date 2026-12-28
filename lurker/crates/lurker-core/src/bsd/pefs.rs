@@ -2,7 +2,7 @@
 //! session records and mount identity. Never flush keys before a normal unmount:
 //! flushing them would invalidate open files even if the filesystem is busy.
 use super::{args, exec, Credential};
-use crate::{AppError, AppResult, CreateCipher};
+use crate::{folder, AppError, AppResult, CreateCipher, VolumeType};
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
@@ -12,7 +12,6 @@ use std::path::Path;
 const PEFS: &str = "/usr/local/sbin/pefs";
 const ITERATIONS: &str = "600000";
 const ALGORITHM: &str = "aes256-xts";
-const CONFIG: &str = "aes256-xts:600000";
 
 pub(super) fn check_runtime() -> AppResult<()> {
     crate::trusted_privileged_executable(Path::new(PEFS))
@@ -80,7 +79,7 @@ pub(super) fn initialize(
             "PEFS initialization requires a newly reserved empty directory.",
         ));
     }
-    symlink(CONFIG, source.join(".pefs.conf"))
+    symlink(folder::PEFS_PROFILE, source.join(".pefs.conf"))
         .map_err(|e| AppError::io("Failed to save PEFS profile", e))?;
     // -f here only permits creation of a keychain on the unmounted underlying
     // directory. It never appears in an unmount command. -Z creates a verifier
@@ -98,7 +97,10 @@ pub(super) fn attach(
     readonly: bool,
     credential: &Credential,
 ) -> AppResult<()> {
-    validate_profile(source)?;
+    // Recheck the exact profile and competing markers after authorization.
+    if folder::detect_type(source)? != VolumeType::Pefs {
+        return Err(AppError::new("The selected directory is not a PEFS vault."));
+    }
     let mut argv = args(&["mount"]);
     if readonly {
         argv.extend(args(&["-o", "ro"]));
@@ -171,22 +173,6 @@ pub(super) fn is_readonly(mountpoint: &Path) -> AppResult<bool> {
     } else {
         Err(AppError::io("Failed to verify PEFS read-only state", error))
     }
-}
-
-fn validate_profile(source: &Path) -> AppResult<()> {
-    if fs::read_link(source.join(".pefs.conf")).ok().as_deref() != Some(Path::new(CONFIG)) {
-        return Err(AppError::new(
-            "This PEFS directory does not declare Lurker's AES-256-XTS/600000 profile.",
-        ));
-    }
-    let database = fs::symlink_metadata(source.join(".pefs.db"))
-        .map_err(|e| AppError::io("The PEFS credential verification database is missing", e))?;
-    if !database.is_file() || database.len() == 0 {
-        return Err(AppError::new(
-            "PEFS requires a regular credential verification database.",
-        ));
-    }
-    Ok(())
 }
 
 fn credential_arguments(argv: &mut Vec<OsString>, credential: &Credential) -> Option<Vec<u8>> {

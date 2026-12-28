@@ -40,7 +40,16 @@ takes no size, alternate cipher or replacement flag.
   https://raw.githubusercontent.com/rfjakob/gocryptfs/master/README.md
 - **FreeBSD** supports basic gocryptfs upstream. Lurker corrects timestamp
   changes to use the open file descriptor. CryFS uses unmodified upstream
-  code. Lurker wraps the system `pefs` command.
+  code. Lurker wraps the system `pefs` command. With no `--method`,
+  `open` and `mount` recognize PEFS by the exact `aes256-xts:600000`
+  link text of `.pefs.conf` and a nonempty regular `.pefs.db` file.
+  Lurker follows neither marker, refuses incomplete or conflicting
+  configurations and rechecks the profile before the authorized native mount.
+- **FreeBSD and NetBSD CryFS** can report `ENOENT` after a successful move
+  between directories while a file remains open. The handle retains its
+  original parent and can delay its removal. Close the file before moving
+  it. The [rename backport](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#cryfs-rename-qualification)
+  remains outside release builds.
 - FreeBSD Cryptomator uses the private native Java runtime and genuine FreeBSD/amd64
   FUSE3 provider as the login user. It requires managed close protocol 1: a
   correlated native FSID normal-unmount worker receipt and natural FUSE loop
@@ -63,9 +72,15 @@ takes no size, alternate cipher or replacement flag.
   from this native integration.
 - NetBSD CryFS runs as the login user with packaged ReFUSE API 29 and puffs.
   Before creation or mount, Lurker checks puffs access ABI 1, ReFUSE access
-  policy 2, native user mounts and scoped device access. The CLI and desktop
-  report all missing mount permissions together. The installer and applications
-  leave device permissions, groups and the system mount policy unchanged. See
+  policy 2, CryFS sync version 1, native user mounts and scoped device access.
+  Private ReFUSE forwards file and directory sync requests to CryFS with the
+  open node's current path and handle. A shared handle stays live through
+  the last close. Sync errors reach the caller. Whole-filesystem sync and
+  CGD exFAT keep their existing behavior. Crash persistence requires separate
+  [native qualification](../../TEST_SUITES/platforms/NETBSD.md#r03-cryfs-sync).
+  The CLI and desktop report missing mount permissions together.
+  The installer and applications leave device permissions, groups and the
+  system mount policy unchanged. See
   [NetBSD CryFS access](../../../docs/usage.md#netbsd-cryfs-access)
   and [CGD filesystem requirements](FILESYSTEMS.md#netbsd).
   Native fsid and process birth identities govern
@@ -88,12 +103,20 @@ and [jFUSE port](../../ROADMAP/DRAGONFLY_JFUSE_PORT/README.md).
   disk can corrupt the vault. Keep crash and space-exhaustion qualification
   separate from ordinary close and reopen.
   https://raw.githubusercontent.com/cryfs/cryfs/1.0.3/README.md
+- **FreeBSD CryFS** retains upstream caching and sync behavior. On UFS2,
+  a new directory can be missing after the worker dies even if file and
+  directory sync calls succeeded. Ordinary close and reopen remain supported.
+  [Recovery after worker loss](../../TEST_SUITES/REGRESSION.md#r03-folder-worker-recovery)
+  remains unqualified. See [user guidance](../../../docs/usage.md#freebsd-cryfs).
 - **macOS CryFS** cannot publish new blocks exclusively on Apple's exFAT
   driver. The [macFUSE exFAT adapter](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)
   supplies that operation. Include the patched driver with Lurker for
   this use. Disk images use the system exFAT driver.
 - **OpenBSD and NetBSD CryFS** exclude exFAT backing because the required
   hard links are unavailable.
+- **OpenBSD CryFS** with NTFS backing has an
+  [open file limitation after rename](../../../docs/usage.md#renaming-open-files-on-openbsd)
+  on the plaintext mount.
 - **FreeBSD PEFS** excludes NTFS after nested access fails with `EBADF`
   and exFAT after symlink and lookup failures. With HAMMER2 ciphertext,
   exclude a ZFS plaintext mountpoint. Use a compatible mountpoint such

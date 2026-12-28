@@ -86,7 +86,13 @@ that the mount and original runtime files are absent. Reopen the same
 vault. Verify the file digest, database integrity and committed row before
 normal close.
 
-On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check runtime removal and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. These four cases still need native installed results.
+On FreeBSD, select `--suite regression` for gocryptfs, CryFS, and Cryptomator. On NetBSD, select it for CryFS. Use a separate plain UFS2 image for each case. Match the original mounted session to the worker and monitor. Verify the exit signal before the ordinary CLI close. Check runtime removal and the cached mount table before access to the mountpoint. After a confirmed release, reopen the vault, verify and append the fixed bytes, and verify all five final hashes after another reopen. If the product retains an active session, keep the fixture and report the failure. Use the installed package for all four cases.
+
+For [FreeBSD CryFS](../SPECS/CATALOGS/FOLDERS.md#backing-filesystem-limits),
+keep R03 independent of the ordinary R02 reopen. Require successful file,
+payload directory and mount root syncs and verify the bytes before stopping
+the worker. If the payload directory is missing on reopen, fail at
+`append-payload-open-directory` before any append, even when cleanup succeeds.
 
 On OpenBSD, select `--suite regression`. The case opens installed CryFS on a private FFSv2 image and writes the fixed files as the login user. The administrator observer uses the original fixture transaction, mounted filesystem and root-owned CryFS journal to identify the worker and its monitor. Before the fault, verify both start times and the parent relationship. The monitor runs as root. The mounted worker must have the login UID for its real, effective and saved user IDs. It runs the same cached-mount and runtime removal checks as the other BSD cases. Reopen the original vault, append the fixed data and verify all five final hashes. The case requires an installed native package.
 

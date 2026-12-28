@@ -2,6 +2,7 @@
 
 import errno
 import copy
+import hashlib
 import os
 from pathlib import Path
 import pty
@@ -291,13 +292,19 @@ def serve(root, credentials):
         if child_status is not None and not retained:
             os.close(master)
             master = None
-        atomic_bytes(root / "terminal.log", WITHHELD_LOG if options else redact(transcript, credentials))
+        # Freeze the command observation before either atomic publication can block.
+        finished, ended = time.monotonic(), utc_now()
+        if not failure and finished >= deadline:
+            failure = "deadline"
+        log = WITHHELD_LOG if options else redact(transcript, credentials)
+        atomic_bytes(root / "terminal.log", log)
         result = {"schema": 1, "status": "timeout" if failure == "deadline" else "protocol-error" if failure else "completed",
                   "exit": os.waitstatus_to_exitcode(child_status) if child_status is not None else None,
                   "protocol_valid": failure is None, "protocol_error": failure, "prompts": supplied,
-                  "started": utc_text(started), "ended": utc_text(utc_now()), "deadline": intent["deadline"],
-                  "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)), "guardian": guardian,
-                  "process": child_identity, "retained": retained or resource_retained, "captured_native_bytes": len(transcript), "log": str(root / "terminal.log")}
+                  "started": utc_text(started), "ended": utc_text(ended), "deadline": intent["deadline"],
+                  "duration_ms": max(0, int((finished - beginning) * 1000)), "guardian": guardian,
+                  "process": child_identity, "retained": retained or resource_retained, "captured_native_bytes": len(transcript),
+                  "log": str(root / "terminal.log"), "terminal_log_sha256": hashlib.sha256(log).hexdigest()}
         result['terminal_eof']=eof
         if authority is not None:result['loop_proof_processes']=authority.active()
         if lease_required:

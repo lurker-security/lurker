@@ -15,6 +15,12 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
+
+mod creator;
+mod process;
+
+pub(super) use creator::CreateIntent;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub(super) struct PoolIdentity {
@@ -59,15 +65,21 @@ fn authorized_command(sudo: &Path, program: &Path, arguments: &[OsString], tty: 
 
 fn output_path(program: &Path, arguments: &[OsString]) -> AppResult<std::process::Output> {
     let program = crate::trusted_privileged_executable(program)?;
-    if crate::effective_uid() == 0 {
-        execute(&program, arguments, None)
+    let mut command = if crate::effective_uid() == 0 {
+        let mut command = Command::new(&program);
+        command
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+            .env("LC_ALL", "C")
+            .args(arguments)
+            .stdin(Stdio::null());
+        command
     } else {
         let sudo = crate::trusted_privileged_executable(Path::new("/usr/bin/sudo"))?;
         let tty = std::io::stdin().is_terminal() || std::io::stderr().is_terminal();
         authorized_command(&sudo, &program, arguments, tty)
-            .output()
-            .map_err(|e| AppError::io("Authorize native ZFS operation", e))
-    }
+    };
+    process::output(&mut command, Duration::from_secs(180))
 }
 
 fn command_error(program: &Path, output: &std::process::Output) -> AppError {
@@ -105,10 +117,10 @@ pub(super) fn check_tools() -> AppResult<()> {
     for name in ["zpool", "zfs", "zdb", "mount_zfs"] {
         tool(name)?;
     }
-    Ok(())
+    creator::check()
 }
 
-pub(super) fn available() -> AppResult<()> {
+fn available() -> AppResult<()> {
     check_tools()?;
     // This also diagnoses an installed but unapproved/unloaded kernel module.
     run("zpool", &args(&["list", "-H", "-o", "name,guid"]))?;
@@ -692,7 +704,7 @@ pub(super) fn verify_mounted(
     mounted_root(identity, target, readonly)
 }
 
-fn export(device: &Path, identity: &PoolIdentity) -> AppResult<()> {
+pub(super) fn export(device: &Path, identity: &PoolIdentity) -> AppResult<()> {
     verify_pool(device, identity, None)?;
     if mounts()?
         .iter()
@@ -709,39 +721,6 @@ fn export(device: &Path, identity: &PoolIdentity) -> AppResult<()> {
         return Err(AppError::new("ZFS pool remains imported."));
     }
     Ok(())
-}
-
-/// Creates only the native inner filesystem. If a later step fails the caller
-/// must recover its identity with resolve_device and retain the image's native
-/// attachment until the exact pool has been exported.
-pub(super) fn create(parent: &Path, image: &Path) -> AppResult<(PathBuf, PoolIdentity)> {
-    available()?;
-    let devices = associated_devices(&super::images()?, parent, image)?;
-    verify_device_family(parent, &devices)?;
-    let mut random = [0u8; 16];
-    File::open("/dev/urandom")
-        .and_then(|mut file| file.read_exact(&mut random))
-        .map_err(|error| AppError::io("Generate private ZFS pool identity", error))?;
-    let name = format!(
-        "lurker_{}",
-        random
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>()
-    );
-    let mut arguments = args(&["create", "-m", "legacy", "-o", "cachefile=none", &name]);
-    arguments.push(parent.as_os_str().into());
-    run("zpool", &arguments)?;
-    let (device, identity) = resolve_device(parent, image)?.ok_or_else(|| {
-        AppError::new("Created ZFS pool has no recognizable labels; retain its virtual device.")
-    })?;
-    if identity.name != name {
-        return Err(AppError::new(
-            "Created ZFS pool identity differs; retain its virtual device.",
-        ));
-    }
-    export(&device, &identity)?;
-    Ok((device, identity))
 }
 
 pub(super) fn mount(

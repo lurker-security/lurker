@@ -47,7 +47,9 @@ from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD
 from lurker_lab.suites.freebsd.freebsd_guardian_storage import OPERATION as FREEBSD_GUARDIAN_STORAGE
 from lurker_lab.common.recipes.linux_assets import ASSETS as LINUX_ASSETS
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
+from lurker_lab.common.macos_fuse import MACFUSE3_RUNTIME
 from lurker_lab.suites.macos.macos_backing import DRIVERS as MACOS_DIRECTORY_BACKING_DRIVERS
+from lurker_lab.suites.macos.macos_guardian_case import ROUTES as MACOS_GUARDIAN_ROUTES
 from lurker_lab.common.commands import utc_now, utc_text
 from lurker_lab.suites.planning.execution_order import execution_order
 from .inputs_transfer import unpack_inputs
@@ -110,10 +112,12 @@ def required_capabilities(recipe):
         if recipe['id'] == 'V09' and recipe['parameters']['backend'] != 'cryfs':
             return set()
         return {'macos.fuse-t-installation'}
-    if recipe['operation'] == 'macos-veracrypt-keyfile':
-        return {'macos.macfuse-installation'}
-    if recipe['operation'] in {'macos-veracrypt-profile', 'macos-veracrypt-storage',
-                               'macos-native-guardian', 'macos-ufs2-rename'}:
+    if (recipe['operation'] == 'macos-native-guardian'
+            or recipe['operation'] == 'macos-veracrypt-storage'
+            and recipe['parameters']['filesystem'] in MACOS_GUARDIAN_ROUTES):
+        return {'macos.macfuse-installation', MACFUSE3_RUNTIME}
+    if recipe['operation'] in {'macos-veracrypt-keyfile', 'macos-veracrypt-profile',
+                               'macos-veracrypt-storage', 'macos-ufs2-rename'}:
         return {'macos.macfuse-installation'}
     if recipe['operation'] == 'macos-ext4-storage':
         needed = {'macos.fuse-t-installation'}

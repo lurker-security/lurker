@@ -2,7 +2,8 @@
   "revision": "4299530ca04c23eff6e740a3d97d29bca16c22fe",
   "patches": {
     "fuse-access.patch": "e5ccd0f9a3c4d0da287d4e0317813fd88d3870407ee80d837773a45569ca5a40",
-    "perfuse-private.patch": "880004b45c18b41c03e30dece929035b9e5ba3428f4ed3ce59ba6bf44495bd00"
+    "perfuse-private.patch": "880004b45c18b41c03e30dece929035b9e5ba3428f4ed3ce59ba6bf44495bd00",
+    "cryfs-sync.patch": "6e40a9e865f87230176966d57a9bfa6d120b0da72f0210fd1d0daabe0264a02f"
   },
   "sources": {
     "lib/libperfuse/Makefile": "cde968417fd9aee9c7baaf05fe955f7829e213c10743242b59a632fdc39f7cee",
@@ -110,5 +111,9 @@
   },
   "relay_patched": {
     "lib/libperfuse/perfuse.c": "b4c519eeb4fd6e2196e6ac472e34d92a21f664088e1d1a3e48ecd890ce7bd18e"
+  },
+  "cryfs_patched": {
+    "lib/librefuse/fuse_internal.h": "747a8059a1c407a3763c2e2ad6ee2e1850ffbc94fb7fc4d91841e657894c2c70",
+    "lib/librefuse/refuse.c": "00d874cd38a5d4ea61237351968f2a4cb7b6aca7c0ce3e0525bfe6b0b032e288"
   }
 }

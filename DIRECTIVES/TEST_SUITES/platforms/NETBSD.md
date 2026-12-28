@@ -52,7 +52,23 @@ slice before writing. Stop on overflow. For ZFS, reject an oversized pool.
 Verify the pool and dataset identities after import.
 
 A successful CryFS cross-parent rename can leave the destination inaccessible.
-Open the new path and verify its contents on FFSv1 and FFSv2.
+Verify the destination contents and the original open descriptor on FFSv1,
+FFSv2, NTFS and ZFS through packaged ReFUSE. Keep the
+[destination syscall](../MOUNTED_NAMESPACE.md) separate from the final
+`fstat` on the original descriptor. Run the
+[engine comparison](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#cryfs-rename-qualification)
+separately from V02.
+
+## R03 CryFS sync
+
+Repeat [R03](../REGRESSION.md#r03-folder-worker-recovery) on plain FFSv2
+with the installed package. Verify that the worker loads private ReFUSE
+and that file, payload-directory and mount-root sync reach the corresponding
+CryFS callbacks. Require every committed byte after worker loss and reopen.
+For fault isolation, interrupt the identified worker in separate trials
+after each sync and check only the data and names committed at that point.
+Keep the full R03 verdict separate. Rerun R02, V02 with overlapping opens
+and V01 on CGD exFAT to check access and handle lifetime.
 
 ## V02 plain ext4 backing
 

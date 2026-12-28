@@ -129,21 +129,20 @@
  #include <memory>
  #include <cassert>
  
-@@ -396,7 +399,13 @@
+@@ -396,7 +399,12 @@
  
    _argv = _build_argv(mountdir, fuseOptions);
  
 +#if defined(__OpenBSD__)
-+  if (!openbsd::enterMount()) throw std::runtime_error("Native OpenBSD mount authorization failed.");
-+#endif
++  const auto ops = operations();
++  openbsd::runMount([&] { return fuse_main(_argv.size(), _argv.data(), ops, this); }, _openbsdInitialized);
++#else
    fuse_main(_argv.size(), _argv.data(), operations(), this);
-+#if defined(__OpenBSD__)
-+  if (!openbsd::permanentCaller()) _exit(64);
 +#endif
  }
  
  void Fuse::_createContext(const vector<string> &fuseOptions) {
-@@ -640,12 +649,24 @@
+@@ -640,12 +648,24 @@
  }
  
  int Fuse::mknod(const bf::path &path, ::mode_t mode, dev_t rdev) {
@@ -168,7 +167,7 @@
  }
  
  int Fuse::mkdir(const bf::path &path, ::mode_t mode) {
-@@ -1318,6 +1339,9 @@
+@@ -1318,6 +1338,9 @@
  }
  
  void Fuse::init(fuse_conn_info *conn) {
@@ -178,6 +177,16 @@
    UNUSED(conn);
    const ThreadNameForDebugging _threadName("init");
    _fs = _init(this);
+@@ -1328,6 +1351,9 @@
+   LOG(INFO, "Filesystem started.");
+ 
+   _running = true;
++#if defined(__OpenBSD__)
++  _openbsdInitialized = true;
++#endif
+   _onMounted();
+ 
+ #ifdef FSPP_LOG
 --- a/src/cryfs-cli/main.cpp
 +++ b/src/cryfs-cli/main.cpp
 @@ -1,4 +1,7 @@
@@ -254,12 +263,14 @@
  #endif
  
  using namespace cryfs_cli;
-@@ -19,6 +81,12 @@
+@@ -19,6 +81,14 @@
  using std::cerr;
  
  int main(int argc, const char *argv[]) {
 +#if defined(__OpenBSD__)
++    errno = 0;
 +    if (!nativeConfinement()) {
++        fspp::fuse::openbsd::failure("confinement", errno);
 +        std::cerr << "Native OpenBSD directory confinement failed." << std::endl;
 +        return 64;
 +    }
@@ -269,7 +280,7 @@
         std::cerr << "CryFS is currently only supported on Windows 7 SP1 (or later)." << std::endl;
 --- /dev/null
 +++ b/src/fspp/fuse/OpenBSDPrivilege.h
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,69 @@
 +// OpenBSD base FUSE requires root only while acquiring the native mount.
 +#pragma once
 +#if defined(__OpenBSD__)
@@ -278,6 +289,8 @@
 +#include <climits>
 +#include <cstdlib>
 +#include <cstring>
++#include <cstdio>
++#include <atomic>
 +
 +namespace fspp { namespace fuse { namespace openbsd {
 +inline bool enabled() { return std::getenv("LURKER_CRYFS_UNVEIL_PROTOCOL") != nullptr; }
@@ -311,5 +324,105 @@
 +    return setresgid(gid, gid, gid) == 0 && setresuid(uid, uid, uid) == 0
 +        && getuid() == uid && geteuid() == uid && getgid() == gid && getegid() == gid;
 +}
++// Only constant stage names and a numeric errno cross the diagnostic boundary.
++inline void failure(const char *stage, int error = 0) {
++    if (enabled()) std::fprintf(stderr, "\nLURKER_CRYFS_FAILURE %s %d\n", stage, error);
++}
++
++struct MountFailure { const char *stage; int error; };
++
++template<class Run>
++inline void runMount(Run run, const std::atomic<bool>& initialized) {
++    const bool authorized = enterMount();
++    int result, error;
++    {
++        // Restore the caller even on partial elevation or an exception.
++        struct Drop {
++            ~Drop() { if (!permanentCaller()) _exit(64); }
++        } drop;
++        if (authorized) errno = 0;
++        result = authorized ? run() : -1;
++        error = errno;
++    }
++    // OpenBSD adaptation of CryFS #570. Keep post-init teardown unchanged.
++    if (!authorized) throw MountFailure{"authorization", error};
++    if (result != 0 && !initialized.load()) throw MountFailure{"fuse-main", error};
++}
 +}}}
 +#endif
+--- a/src/fspp/fuse/Fuse.h
++++ b/src/fspp/fuse/Fuse.h
+@@ -84,2 +84,5 @@
+   std::atomic<bool> _running;
++#if defined(__OpenBSD__)
++  std::atomic<bool> _openbsdInitialized{false};
++#endif
+   std::string _fstype;
+--- a/src/cryfs/impl/ErrorCodes.h
++++ b/src/cryfs/impl/ErrorCodes.h
+@@ -58,3 +58,4 @@
+   // An integrity violation was detected and the file system unmounted to make sure the user notices.
+-  IntegrityViolation = 25
++  IntegrityViolation = 25,
++  MountFailed = 26
+ };
+--- a/src/cryfs-cli/Cli.h
++++ b/src/cryfs-cli/Cli.h
+@@ -60,2 +60,3 @@
+         bool _noninteractive;
++        const char *_startupStage = "config";
+         boost::optional<cpputils::unique_ref<CallAfterTimeout>> _idleUnmounter;
+--- a/src/cryfs-cli/Cli.cpp
++++ b/src/cryfs-cli/Cli.cpp
+@@ -9,2 +9,5 @@
+ #include <fspp/fuse/Fuse.h>
++#include <fspp/fuse/OpenBSDPrivilege.h>
++#include <boost/system/system_error.hpp>
++#include <system_error>
+ #include <fspp/impl/FilesystemImpl.h>
+@@ -35,2 +38,3 @@
+ using namespace cryfs;
++namespace native = fspp::fuse::openbsd;
+ namespace bf = boost::filesystem;
+@@ -214,2 +218,3 @@
+         }
++        _startupStage = "basedirs";
+         _checkConfigIntegrity(options.baseDir(), localStateDir, *config.right().configFile, options.allowReplacedFilesystem());
+@@ -263,2 +268,3 @@
+             auto config = _loadOrCreateConfig(options, localStateDir);
++            _startupStage = "device";
+             printConfig(config.oldConfig, *config.configFile->config());
+@@ -283,2 +289,3 @@
+             _sanityCheckFilesystem(_device->get());
++            _startupStage = "fuse";
+ 
+@@ -316,8 +323,25 @@
+             }
+-        } catch (const CryfsException &e) {
+-            throw; // CryfsException is only thrown if setup goes wrong. Throw it through so that we get the correct process exit code.
++        } catch (const native::MountFailure &e) {
++            native::failure(e.stage, e.error);
++            throw CryfsException("Native mount failed.", ErrorCode::MountFailed);
++        } catch (const CryfsException &) {
++            native::failure(_startupStage);
++            throw;
+         } catch (const std::exception &e) {
+-            LOG(ERR, "Crashed: {}", e.what());
++            // Do not report stale errno from unwinding or include exception text.
++            int error = 0;
++            if (auto *se = dynamic_cast<const boost::system::system_error *>(&e)) {
++                const auto &category = se->code().category();
++                if (category == boost::system::system_category() || category == boost::system::generic_category())
++                    error = se->code().value();
++            } else if (auto *se = dynamic_cast<const std::system_error *>(&e)) {
++                const auto &category = se->code().category();
++                if (category == std::system_category() || category == std::generic_category())
++                    error = se->code().value();
++            }
++            native::failure(_startupStage, error);
++            throw CryfsException("Filesystem setup failed.", ErrorCode::UnspecifiedError);
+         } catch (...) {
+-            LOG(ERR, "Crashed");
++            native::failure(_startupStage);
++            throw CryfsException("Filesystem setup failed.", ErrorCode::UnspecifiedError);
+         }

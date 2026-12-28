@@ -107,3 +107,54 @@ class MacPlainZFSTests(unittest.TestCase):
                            ('MountPoint', target + '-other'), ('WritableVolume', False)):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 verify_macos_zfs_dataset_device(self.pool, target, source, plistlib.dumps(details | {key: value}))
+
+
+class VerifiedCreatorTests(unittest.TestCase):
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import Mock, patch
+        from lurker_lab.suites.macos import macos_plain_zfs as zfs
+        from lurker_lab.common.records import atomic_json, sha256_file
+
+        self.zfs = zfs
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.creator = self.root / 'zpool-create'
+        self.creator.write_bytes(b'creator')
+        self.zpool = self.root / 'zpool'
+        self.zpool.write_bytes(b'zpool')
+        self.host = str(self.zpool), sha256_file(self.zpool)
+        self.receipt = self.root / 'release.json'
+        atomic_json(self.receipt, {'sha256': sha256_file(self.creator), 'source': zfs.inputs('macos-openzfs')['sha256'],
+                                   'team': 'TEAM123456'})
+
+        def verify(path, digest=None):
+            actual = sha256_file(path)
+            if digest is not None and digest != actual:
+                raise ValueError('changed digest')
+            return str(path), actual
+
+        self.enterContext(patch.object(zfs, 'PREFIX', self.root))
+        self.enterContext(patch.object(zfs, 'administrator_file', side_effect=verify))
+        self.linkage = self.enterContext(patch.object(zfs, 'check_linkage'))
+        self.lifecycle = Mock()
+        self.lifecycle.native.side_effect = [b'', zfs.CAPABILITY, zfs.VERSIONS]
+
+    def test_prerequisite_authenticates_creator_before_executing_it(self):
+        result = self.zfs.verified_zpool_creator(self.lifecycle, self.host)
+        self.assertEqual(result[0], str(self.creator))
+        self.linkage.assert_called_once_with(self.creator)
+        self.assertEqual([call.args[1][0] for call in self.lifecycle.native.call_args_list],
+                         ['/usr/bin/codesign', str(self.creator), str(self.zpool)])
+
+    def test_modified_creator_cannot_run(self):
+        self.creator.write_bytes(b'other')
+        with self.assertRaisesRegex(ValueError, 'changed digest'):
+            self.zfs.verified_zpool_creator(self.lifecycle, self.host)
+        self.lifecycle.native.assert_not_called()
+
+    def test_driver_and_capability_drift_block_creation(self):
+        for answers in ([b'', b'other'], [b'', self.zfs.CAPABILITY, b'zfs-kmod-2.3\n']):
+            self.lifecycle.native.side_effect = answers
+            with self.assertRaisesRegex(ValueError, 'must match'):
+                self.zfs.verified_zpool_creator(self.lifecycle, self.host)

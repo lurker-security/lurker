@@ -66,7 +66,7 @@ def _check_products(identity, metadata, needed, resolve, product_commit):
             licenses = subtree(LICENSES + backend + "/")
             if (record["backend"] != backend or record["sha256"] != inventory[BACKENDS + backend]["sha256"]
                     or not licenses or record["license_files"] != {k: v["sha256"] for k, v in licenses.items()}
-                    or (backend == "cryfs" and record["patches"] != {})):
+                    or (backend == "cryfs" and ("qualification_only" in record or record["patches"] != {}))):
                 raise ValueError("PKG backend or notices differ from provenance: " + backend)
         if crypto["backend"] != "cryptomator" or set(crypto["files"]) != subtree(CRYPTO).keys() - {"manifest.json"}:
             raise ValueError("PKG Cryptomator inventory is incomplete")

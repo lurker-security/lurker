@@ -66,11 +66,13 @@ class ArchiveTests(unittest.TestCase):
                     dep['sha256'] = sha(self.data[dep['path']])
         self.data["share/lurker/sources/netbsd-fuse/fuse-access.patch"] = b"access"
         self.data["share/lurker/sources/netbsd-fuse/perfuse-private.patch"] = b"relay"
+        self.data["share/lurker/sources/netbsd-fuse/cryfs-sync.patch"] = b"sync"
         self.data[reader.NETBSD_PROVIDERS] = json.dumps({
             'original_sources': {}, 'patched_sources': {},
-            'patch_sha256': sha(b"access"), 'relay_patch_sha256': sha(b"relay"),
+            'patch_sha256': sha(b"access"), 'relay_patch_sha256': sha(b"relay"), 'cryfs_patch_sha256': sha(b"sync"),
             'kind': 'netbsd-private-fuse', 'os': 'NetBSD', 'architecture': 'amd64',
-            'features': {'puffs_access_abi_version': 1, 'perfuse_access_cache_version': 1, 'refuse_access_policy_version': 2},
+            'features': {'puffs_access_abi_version': 1, 'perfuse_access_cache_version': 1,
+                         'refuse_access_policy_version': 2, 'refuse_cryfs_sync_version': 1},
             'libraries': {Path(name).name: sha(self.data[name]) for name in reader.PROVIDERS},
             'perfused_sha256': sha(self.data[reader.NETBSD_PRIVATE + 'perfused']),
         }).encode()
@@ -83,7 +85,7 @@ class ArchiveTests(unittest.TestCase):
             self.data[reader.LICENSES + name] = b'notice'
         self.rev = 'c' * 40
 
-    def package(self, *, change=None, mutate=None):
+    def package(self, *, change=None, mutate=None, qualification=False):
         json_data = lambda data: json.dumps(data).encode()
         notices = {'source_commit': self.rev, 'products': list(reader.PRODUCTS),
                    'packages': [{'name': 'test', 'version': '1', 'notices': ['LICENSE']}]}
@@ -99,6 +101,8 @@ class ArchiveTests(unittest.TestCase):
         engine = {'backend': 'cryfs', 'target': {'os': 'NetBSD', 'machine': 'amd64'},
                   'sha256': sha(self.data[reader.CRYFS]), 'license_files': {'LICENSE.txt': sha(b'notice')},
                   'native_build': {'fuse_api': 29, 'fuse_entrypoint': '__fuse_main', 'fuse_provider': 'NetBSD base ReFUSE'}}
+        if qualification:
+            engine['qualification_only'] = {'rename_variant': 'baseline'}
         self.data[reader.RUST] = json_data(rust)
         self.data[reader.ENGINE] = json_data(engine)
         manifest = {'schema': 1, 'source_commit': self.rev, 'architecture': 'amd64', 'os': 'NetBSD',
@@ -118,6 +122,10 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual((version, commit, build['release'], deps), ('0.1.0', self.rev, '11.1', ['sudo-1.9.17p1']))
         self.assertEqual(files, self.fixture.files)
 
+    def test_rejects_cryfs_qualification_build(self):
+        with self.assertRaisesRegex(ValueError, 'NetBSD CryFS provenance'):
+            reader.inspect_archive(self.package(qualification=True))
+
     def test_rejects_system_substitution_and_modified_private_libraries(self):
         dep = next(d for record in self.records if record['file'] == reader.CRYFS
                    for d in record['dependencies'] if d['name'] == 'librefuse.so.2')
@@ -126,6 +134,18 @@ class ArchiveTests(unittest.TestCase):
                 reader.inspect_archive(self.package())
         self.data[reader.NETBSD_PRIVATE + 'librefuse.so.2'] += b'changed'
         with self.assertRaisesRegex(ValueError, 'provider differs'):
+            reader.inspect_archive(self.package())
+
+    def test_rejects_missing_sync_capability_or_patch(self):
+        original = self.data[reader.NETBSD_PROVIDERS]
+        record = json.loads(original)
+        del record['features']['refuse_cryfs_sync_version']
+        self.data[reader.NETBSD_PROVIDERS] = json.dumps(record).encode()
+        with self.assertRaisesRegex(ValueError, "provider metadata"):
+            reader.inspect_archive(self.package())
+        self.data[reader.NETBSD_PROVIDERS] = original
+        del self.data["share/lurker/sources/netbsd-fuse/cryfs-sync.patch"]
+        with self.assertRaisesRegex(ValueError, "packaged sources"):
             reader.inspect_archive(self.package())
 
     def test_rejects_untrusted_manifest_claims(self):

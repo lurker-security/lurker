@@ -118,8 +118,10 @@ upstream installer. It manages the build formulae and installs the two external
 FUSE packages through Homebrew casks. Approve the extensions on the Mac.
 
 Setup checks the [FUSE build inputs](../BUILD_AND_PACKAGING/packaging/macos-backends.md#fuse-build-inputs)
-separately from the administrator-controlled runtime helpers. It reports
-an unsafe path as blocked and leaves ownership and permissions alone.
+separately from the administrator-controlled runtime helpers and the
+[macFUSE 3 library signature](native/macos/lkl-macfuse.md) required for
+VeraCrypt Btrfs and XFS. It reports an unsafe path as blocked and leaves
+ownership and permissions alone.
 
 - **VeraCrypt** uses native macFUSE. Approval may require Reduced Security
   in macOS Recovery.
