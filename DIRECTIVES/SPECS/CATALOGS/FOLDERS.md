@@ -88,6 +88,11 @@ and [jFUSE port](../../ROADMAP/DRAGONFLY_JFUSE_PORT/README.md).
   disk can corrupt the vault. Keep crash and space-exhaustion qualification
   separate from ordinary close and reopen.
   https://raw.githubusercontent.com/cryfs/cryfs/1.0.3/README.md
+- **FreeBSD CryFS** retains upstream caching and sync behavior. On UFS2,
+  a new directory can be missing after the worker dies even if file and
+  directory sync calls succeeded. Ordinary close and reopen remain supported.
+  [Recovery after worker loss](../../TEST_SUITES/REGRESSION.md#r03-folder-worker-recovery)
+  remains unqualified. See [user guidance](../../../docs/usage.md#freebsd-cryfs).
 - **macOS CryFS** cannot publish new blocks exclusively on Apple's exFAT
   driver. The [macFUSE exFAT adapter](../../ENVIRONMENT_SETUP/native/macos/exfat-macfuse.md)
   supplies that operation. Include the patched driver with Lurker for

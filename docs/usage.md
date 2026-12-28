@@ -259,6 +259,14 @@ Omit the size, cipher and replacement options.
 | OpenBSD | Authorize CryFS through the CLI or desktop helper. Use base FUSE and private parent directories owned by your account for the vault and mountpoint. |
 | NetBSD | Run CryFS as your login user. See [NetBSD CryFS access](#netbsd-cryfs-access). |
 
+### FreeBSD CryFS
+
+If CryFS stops unexpectedly, a new directory can be missing when you reopen
+the vault, even after a successful sync. Avoid CryFS on FreeBSD for workloads
+that require synced writes to survive a crash. Keep a separate backup and
+wait for `lurker close` or **Close** to succeed before shutting down. After
+an unexpected exit, verify recent changes before writing again.
+
 ### NetBSD CryFS access
 
 Create and Open both mount a filesystem. The CLI and desktop report missing
