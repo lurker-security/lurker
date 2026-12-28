@@ -1491,6 +1491,11 @@ fn mount_inner(
             .try_wait()
             .map_err(|e| AppError::io("Cannot monitor directory backend", e))?
         {
+            #[cfg(target_os = "openbsd")]
+            let status = format!("supervisor {status}");
+            #[cfg(target_os = "openbsd")]
+            let diagnostic = supervisor::openbsd_startup::message(&dir);
+            #[cfg(not(target_os = "openbsd"))]
             let diagnostic = supervisor::check_close(&dir, session.backend).err()
                 .map(|error| error.message).unwrap_or_default();
             #[cfg(target_os = "dragonfly")]
