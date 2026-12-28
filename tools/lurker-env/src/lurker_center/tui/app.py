@@ -11,11 +11,12 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, DataTable, Footer, SelectionList, Static
 
 from ..checks import describe_issues
+from ..details import job_details
 from ..jobs import KINDS, RETRYABLE, Center
 from ..workspace import TERMINAL
 from .appearance import PALETTES, preferred, save_theme, themes
 from .dialogs import Confirm, HostEditor, Info, RunDialog, ThemePicker, button
-from .panels import HostPicker, JobGrid, Transcript, job_details
+from .panels import HostPicker, JobGrid, Transcript
 
 HELP = """1 / 2 / 3   Focus hosts, jobs or log
 ↑ ↓         Move the host or job cursor
@@ -297,7 +298,7 @@ class CommandCenter(App):
                 diagnosis = f"Could not read the checklist. {error}"
             else:
                 diagnosis = describe_issues(issues)
-        self.push_screen(Info("Job details", job_details(job, diagnosis)))
+        self.push_screen(Info("Job details", job_details(job, diagnosis, tui=True)))
 
     async def action_pause(self):
         job = self.jobs.current_job

@@ -8,9 +8,9 @@ from textual import work
 from textual.widgets import DataTable, Log, SelectionList
 from textual.widgets.selection_list import Selection
 
+from ..details import PLATFORMS, address
 from ..jobs import KINDS, RETRYABLE
 from ..workspace import TERMINAL
-from .dialogs import PLATFORMS, address
 
 FILTERS = {
     "All jobs": lambda s: True,
@@ -18,43 +18,6 @@ FILTERS = {
     "Needs attention": lambda s: s in RETRYABLE,
     "Finished": lambda s: s in {"succeeded", "aborted"},
 }
-
-
-def job_details(job, diagnosis=""):
-    def local(key):
-        return (
-            datetime.fromisoformat(job[key]).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
-            if job[key]
-            else "—"
-        )
-
-    lines = [
-        f"{job['host']}   {KINDS[job['kind']]}   {job['status'].title()}",
-        job["detail"],
-        *(["", diagnosis] if diagnosis else []),
-        "",
-        f"SSH target   {job['ssh']}   ({PLATFORMS[job['platform']]})",
-        f"Attempt      {job['attempt']}",
-        f"Job ID       {job['id']}",
-        f"Run ID       {job['run_id']}",
-        f"Submitted    {local('created_at')}",
-        f"Started      {local('started_at')}",
-        f"Finished     {local('finished_at')}",
-        f"Exit code    {job.get('code', '—')}",
-    ]
-    if job["retry_of"]:
-        lines.append("Retry of     " + job["retry_of"])
-    if job["commit"]:
-        lines.append("Source       " + job["commit"])
-    if job["kind"] != "doctor":
-        lines.append("Upgrade      " + ("Yes" if job["upgrade"] else "No"))
-    if job.get("can_reconnect"):
-        lines.append("\nPress Y to reconnect to the original worker and restore its controls.")
-    elif job["lock_retained"] and job["status"] in TERMINAL:
-        lines.append("\nA host lock may remain. Check the operation before retrying.")
-    if job["status"] in {"pausing", "resuming", "aborting"}:
-        lines.append("\nWaiting for the current step to reach a safe checkpoint.")
-    return "\n".join(lines)
 
 
 class HostPicker(SelectionList):

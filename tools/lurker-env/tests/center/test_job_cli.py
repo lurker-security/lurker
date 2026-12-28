@@ -32,6 +32,20 @@ def test_cli_runs_detached_and_can_control_one_host(workspace, tmp_path, capsys)
     assert retry["id"] in capsys.readouterr().out
 
 
+def test_job_details_retain_original_ssh_endpoint_after_removal(workspace, capsys):
+    workspace.update_host("edit", "first", {"ssh": "::1", "user": "dev", "port": 2222})
+    with patch("lurker_center.jobs.spawn", side_effect=OSError("fixture")):
+        (job,) = workspace.submit("doctor", ["first"])
+    workspace.update_host("remove", "first")
+    args = ["status", job["id"], "--config", str(workspace.path)]
+    assert main(args) == 0
+    output = capsys.readouterr().out
+    assert "dev@[::1]:2222" in output and job["run_id"] in output
+    assert main(args + ["--json"]) == 0
+    (record,) = json.loads(capsys.readouterr().out)
+    assert (record["ssh"], record["user"], record["port"]) == ("::1", "dev", 2222)
+
+
 def test_cli_rejects_ambiguous_or_missing_targets(workspace):
     for targets in ([], ["--all", "--host", "first"]):
         with pytest.raises(SystemExit) as error:

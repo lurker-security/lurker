@@ -9,31 +9,9 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Checkbox, Input, Label, OptionList, Select, Static
 from textual.widgets.option_list import Option
 
+from ..details import PLATFORMS, address
 from ..jobs import KINDS
 from .appearance import PALETTES
-
-PLATFORMS = {
-    "archlinux": "Arch Linux",
-    "debian": "Debian",
-    "ubuntu": "Ubuntu",
-    "fedora": "Fedora",
-    "opensuse": "openSUSE",
-    "gentoo": "Gentoo",
-    "freebsd": "FreeBSD",
-    "netbsd": "NetBSD",
-    "openbsd": "OpenBSD",
-    "dragonflybsd": "DragonFly BSD",
-    "macos": "macOS",
-}
-
-
-def address(host):
-    login = host["user"] + "@" if host["user"] else ""
-    target = host["ssh"]
-    if host["port"]:
-        target = f"[{target}]" if ":" in target else target
-        target += ":" + str(host["port"])
-    return login + target
 
 
 def button(title, name, *, variant="default"):

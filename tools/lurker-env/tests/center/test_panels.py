@@ -3,9 +3,10 @@ from unittest.mock import patch
 
 from textual.app import App
 
+from lurker_center.details import job_details
 from lurker_center.jobs import CHUNK, operation_root
 from lurker_center.tui.appearance import PALETTES
-from lurker_center.tui.panels import HostPicker, JobGrid, Transcript, job_details
+from lurker_center.tui.panels import HostPicker, JobGrid, Transcript
 
 
 class Panels(App):

@@ -7,6 +7,7 @@ from pathlib import Path
 from lurker_env.common.inventory import HOST_IDS, add_site_argument
 
 from .checks import describe_issues
+from .details import job_details
 from .jobs import DEFAULT_REPO, KINDS, Center
 from .workspace import EDITABLE, TERMINAL, Workspace
 
@@ -133,6 +134,8 @@ def jobs(args):
         print(json.dumps(rows, indent=2))
     elif not rows:
         print("No jobs yet.")
+    elif args.action == "status" and args.job:
+        print(job_details(rows[0], describe_issues(rows[0]["issues"])))
     else:
         print(f"{'JOB':<26} {'HOST':<16} {'ACTION':<10} {'STATUS':<14} PROGRESS")
         for job in rows:
@@ -143,9 +146,4 @@ def jobs(args):
                 f"{job['id']:<26} {job['host']:<16} {job['kind']:<10} {job['status']:<14} "
                 f"{detail[0] if detail else ''}"
             )
-            if "issues" in job:
-                for line in detail[1:]:
-                    print(line)
-                if job["issues"]:
-                    print("\n" + describe_issues(job["issues"]))
     return 0

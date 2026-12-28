@@ -203,6 +203,8 @@ class Center(Workspace):
                 "host": host.id,
                 "platform": host.profile_id,
                 "ssh": host.ssh,
+                "user": host.user,
+                "port": host.port,
                 "target_sha256": fingerprint(host),
                 "kind": kind,
                 "upgrade": upgrade,
