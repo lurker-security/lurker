@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ChevronDown, Info, Play, Server } from "lucide-react"
 import { api } from "./api"
+import { CaseMatrix, selections, variantName } from "./Matrix"
 import { Dialog } from "./Dialog"
 import { busy, buildName, explain, plural } from "./model"
 import type { Build, Host, Overview, Selection } from "./model"
@@ -141,10 +142,23 @@ export function ConfirmRun({
           <ul>
             {selection.hosts.map((host) => (
               <li key={host}>
-                <strong>{host}</strong>
-                <span>
-                  {selection.matrix ? plural(selection.matrix[host]!.length, "case") : "Full campaign"}
-                </span>
+                {selection.matrix ? (
+                  <details>
+                    <summary>
+                      <strong>{host}</strong> · {plural(selection.matrix[host]!.length, "case")}
+                    </summary>
+                    {selection.matrix[host]!.map((variant) => (
+                      <div className="review-variant" key={variant} title={variant}>
+                        {variant.split("/")[0]} · {variantName(variant)}
+                      </div>
+                    ))}
+                  </details>
+                ) : (
+                  <>
+                    <strong>{host}</strong>
+                    <span>Full campaign</span>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -174,15 +188,18 @@ export function ConfirmRun({
 export function Runner({
   data,
   offline,
+  matrixPage,
   complete,
 }: {
   data: Overview
+  matrixPage: boolean
   offline: boolean
   complete: (message: string) => void
 }) {
   const [campaign, setCampaign] = useState("default")
   const [chosenBuild, setBuild] = useState(data.builds[0]?.id ?? "")
   const [picked, setPicked] = useState<string[] | null>(null)
+  const [marks, setMarks] = useState<Set<string>>(() => new Set())
   const [review, setReview] = useState<Selection | null>(null)
   const build = data.builds.find((item) => item.id === chosenBuild)
   const options = choices(data, build)
@@ -191,84 +208,118 @@ export function Runner({
     .map((host) => host.id)
   const available = options.filter((host) => !host.reason).length
   const label = data.campaigns[campaign]!.label
+  const matrix = matrixPage ? selections(marks, names) : null
+  const requested = matrix ? Object.keys(matrix) : names
+  const unavailable = matrix && marks.size !== Object.values(matrix).flat().length
+  function filterHosts(hosts: string[]) {
+    setPicked(hosts)
+    setMarks(new Set([...marks].filter((key) => hosts.includes(key.split("/")[0]!))))
+  }
 
   return (
-    <section aria-label="Run tests" className="launch">
-      <div className="launcher">
-        <label>
-          Campaign
-          <select value={campaign} onChange={(e) => setCampaign(e.target.value)}>
-            {Object.entries(data.campaigns).map(([id, definition]) => (
-              <option key={id} value={id}>
-                {definition.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Published build
-          <select
-            title={chosenBuild}
-            disabled={!data.builds.length}
-            value={chosenBuild}
-            onChange={(e) => setBuild(e.target.value)}
+    <>
+      <section aria-label="Run tests" className="launch">
+        <div className="launcher">
+          <label>
+            Campaign
+            <select
+              value={campaign}
+              onChange={(e) => {
+                setCampaign(e.target.value)
+                setMarks(new Set())
+              }}
+            >
+              {Object.entries(data.campaigns).map(([id, definition]) => (
+                <option key={id} value={id}>
+                  {definition.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Published build
+            <select
+              title={chosenBuild}
+              disabled={!data.builds.length}
+              value={chosenBuild}
+              onChange={(e) => {
+                setBuild(e.target.value)
+                setMarks(new Set())
+              }}
+            >
+              {!build && (
+                <option value={chosenBuild} disabled>
+                  {data.builds.length ? "Choose a build" : "No published builds"}
+                </option>
+              )}
+              {data.builds.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {buildName(item.id)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <HostPicker hosts={options} names={names} change={filterHosts} />
+          <button
+            className="primary"
+            disabled={!requested.length || !build || offline || !!unavailable}
+            onClick={() =>
+              setReview({
+                hosts: requested,
+                build: chosenBuild,
+                campaign,
+                matrix,
+                revision: data.revision,
+              })
+            }
           >
-            {!build && (
-              <option value={chosenBuild} disabled>
-                {data.builds.length ? "Choose a build" : "No published builds"}
-              </option>
-            )}
-            {data.builds.map((item) => (
-              <option key={item.id} value={item.id}>
-                {buildName(item.id)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <HostPicker hosts={options} names={names} change={setPicked} />
-        <button
-          className="primary"
-          disabled={!names.length || !build || offline}
-          onClick={() =>
-            setReview({
-              hosts: names,
-              build: chosenBuild,
-              campaign,
-              matrix: null,
-              revision: data.revision,
-            })
-          }
-        >
-          <Play size={16} />
-          Run campaign
-        </button>
-      </div>
-      {(!data.builds.length || available < data.hosts.length) && (
-        <div className="launch-note">
-          <Info size={15} />
-          {!data.builds.length ? (
-            <span>
-              Publish a build to <code>{data.package_root}</code> to run tests.
-            </span>
-          ) : (
-            <span>
-              {available} of {data.hosts.length} hosts available. Open Hosts to see reservations or missing
-              packages.
-            </span>
-          )}
+            <Play size={16} />
+            {matrixPage ? "Run selected" : "Run campaign"}
+          </button>
         </div>
-      )}
-      {review && (
-        <ConfirmRun
-          selection={review}
-          label={label}
-          close={() => setReview(null)}
-          complete={(message) => {
-            setReview(null)
-            complete(message)
-          }}
+        {(!data.builds.length || available < data.hosts.length) && (
+          <div className="launch-note">
+            <Info size={15} />
+            {!data.builds.length ? (
+              <span>
+                Publish a build to <code>{data.package_root}</code> to run tests.
+              </span>
+            ) : (
+              <span>
+                {available} of {data.hosts.length} hosts available. Open Hosts to see reservations or missing
+                packages.
+              </span>
+            )}
+          </div>
+        )}
+        {unavailable && (
+          <div className="launch-note warning">
+            A selected host became unavailable. Clear the selection or adjust the host list.
+          </div>
+        )}
+        {review && (
+          <ConfirmRun
+            selection={review}
+            label={label}
+            close={() => setReview(null)}
+            complete={(message) => {
+              setReview(null)
+              setMarks(new Set())
+              complete(message)
+            }}
+          />
+        )}
+      </section>
+      {matrixPage && (
+        <CaseMatrix
+          key={campaign}
+          campaign={campaign}
+          revision={data.revision}
+          hostIds={names.join(",")}
+          marks={marks}
+          change={setMarks}
         />
       )}
-    </section>
+    </>
   )
 }

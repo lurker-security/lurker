@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react"
-import { CheckCircle2, CircleAlert, LayoutDashboard, LoaderCircle, RefreshCw, Server } from "lucide-react"
+import {
+  CheckCircle2,
+  CircleAlert,
+  Grid2X2,
+  LayoutDashboard,
+  LoaderCircle,
+  RefreshCw,
+  Server,
+} from "lucide-react"
 import { api } from "./api"
 import { Theme } from "./Theme"
 import { HostEditor, Hosts, NoHosts } from "./Hosts"
@@ -11,7 +19,7 @@ import { plural } from "./model"
 import logo from "./lurker.svg"
 
 export function App() {
-  const [page, setPage] = useState<"home" | "hosts">("home")
+  const [page, setPage] = useState<"home" | "matrix" | "hosts">("home")
   const [editor, setEditor] = useState<HostChange | null>(null)
   const [notice, setNotice] = useState("")
   useEffect(() => {
@@ -34,6 +42,10 @@ export function App() {
             <button aria-current={page === "home" ? "page" : undefined} onClick={() => setPage("home")}>
               <LayoutDashboard size={17} />
               Overview
+            </button>
+            <button aria-current={page === "matrix" ? "page" : undefined} onClick={() => setPage("matrix")}>
+              <Grid2X2 size={17} />
+              Case matrix
             </button>
             <button aria-current={page === "hosts" ? "page" : undefined} onClick={() => setPage("hosts")}>
               <Server size={17} />
@@ -73,7 +85,7 @@ export function App() {
             ) : (
               <>
                 <div className="title">
-                  <h1>Job overview</h1>
+                  <h1>{page === "matrix" ? "Case matrix" : "Job overview"}</h1>
                   <span className="meta">
                     <Server size={16} />
                     {plural(data.hosts.length, "host")}
@@ -83,15 +95,19 @@ export function App() {
                 {data.hosts.length > 0 && (
                   <Runner
                     key={data.revision}
+                    matrixPage={page === "matrix"}
                     data={data}
                     offline={!!error}
                     complete={(message) => {
+                      setPage("home")
                       setNotice(message)
                       reload()
                     }}
                   />
                 )}
-                {(data.jobs.length > 0 || data.hosts.length > 0) && <Jobs jobs={data.jobs} />}
+                {page === "home" && (data.jobs.length > 0 || data.hosts.length > 0) && (
+                  <Jobs jobs={data.jobs} />
+                )}
               </>
             )}
             {editor && (
