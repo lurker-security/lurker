@@ -211,6 +211,21 @@ exit 1
             self.center.action("missing", "kill")
         self.assertFalse(self.base.exists())
 
+    def test_invalid_revision_is_a_visible_error_without_git_output_or_dispatch(self):
+        from lurker_build.common.source import coordinator_git
+
+        with (
+            patch("lurker_build.common.source.subprocess.run", wraps=subprocess.run) as git,
+            self.assertRaisesRegex(ValueError, "Cannot resolve the Git revision"),
+        ):
+            self.center.start(revision="no-such-branch")
+        self.assertTrue(git.call_args.kwargs["capture_output"])
+        self.assertEqual(git.call_args.kwargs["stdin"], subprocess.DEVNULL)
+        self.assertEqual(git.call_args.kwargs["env"]["GIT_TERMINAL_PROMPT"], "0")
+        self.assertFalse((self.temp / "contacts").exists())
+        self.assertFalse(self.center.snapshot()["jobs"])
+        self.assertEqual(len(coordinator_git(self.repo, "rev-parse", "HEAD").strip()), 40)
+
     def test_scriptable_cli_and_api_share_live_jobs(self):
         import json
         from contextlib import redirect_stderr, redirect_stdout

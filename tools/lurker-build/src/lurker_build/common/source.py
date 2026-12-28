@@ -20,17 +20,30 @@ def git(repo, *args, executable="git", deadline=None):
                                    text=True, timeout=seconds_left(deadline)).strip()
 
 
+def coordinator_git(repo, *args):
+    """Keep Git prompts, progress and diagnostics out of the interactive terminals."""
+    result = subprocess.run(["git", "--no-optional-locks", "-C", str(repo), *args],
+                            env=os.environ | {"GIT_TERMINAL_PROMPT": "0"},
+                            stdin=subprocess.DEVNULL, capture_output=True)
+    if result.returncode:
+        detail = result.stderr.decode(errors="replace").strip()
+        raise ValueError(detail[:1024] or f"Git {args[0]} failed")
+    return result.stdout
+
+
 def bundle_source(repo, revision, destination):
     repo = Path(repo).resolve()
-    commit = git(repo, "rev-parse", "--verify", "--end-of-options", revision + "^{commit}")
-    tree = git(repo, "rev-parse", commit + "^{tree}")
+    try:
+        commit = coordinator_git(repo, "rev-parse", "--verify", "--end-of-options", revision + "^{commit}").decode().strip()
+    except ValueError as error:
+        raise ValueError(f"Cannot resolve the Git revision in {repo}. {error}") from error
+    tree = coordinator_git(repo, "rev-parse", commit + "^{tree}").decode().strip()
     destination = Path(destination).resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="lurker-bundle-", dir=destination.parent) as directory:
-        subprocess.run(["git", "init", "--bare", "--quiet", directory], check=True)
-        subprocess.run(["git", "-C", directory, "fetch", "--quiet", "--no-tags", str(repo),
-                        commit + ":" + SOURCE_REF], check=True)
-        subprocess.run(["git", "-C", directory, "bundle", "create", str(destination), SOURCE_REF], check=True)
+        coordinator_git(repo, "init", "--bare", "--quiet", directory)
+        coordinator_git(directory, "fetch", "--quiet", "--no-tags", str(repo), commit + ":" + SOURCE_REF)
+        coordinator_git(directory, "bundle", "create", str(destination), SOURCE_REF)
     return {"commit": commit, "tree": tree, "ref": SOURCE_REF,
             "sha256": sha256_file(destination), "bytes": destination.stat().st_size}
 

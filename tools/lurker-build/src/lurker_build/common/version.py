@@ -1,10 +1,11 @@
 """Pin the Build worker to its committed source revision."""
 
-from importlib.resources import files
 import hashlib
 import json
+from importlib.resources import files
 from pathlib import Path
-import subprocess
+
+from .source import coordinator_git
 
 
 def tools_identity():
@@ -24,12 +25,12 @@ def tools_identity():
         return identity
     package = Path(__file__).resolve().parents[1]
     try:
-        root = subprocess.check_output(["git", "-C", str(package), "rev-parse", "--show-toplevel"], text=True).strip()
+        root = coordinator_git(package, "rev-parse", "--show-toplevel").decode().strip()
         relative = package.relative_to(root)
         paths = [str(relative / name) for name in ("__init__.py", "common", "engine")]
 
         def git(*args):
-            return subprocess.check_output(["git", "--no-optional-locks", "-C", root, *args])
+            return coordinator_git(root, *args)
 
         if git("status", "--porcelain", "--", *paths):
             raise ValueError("commit the Build worker sources before dispatch")
@@ -41,5 +42,5 @@ def tools_identity():
                 source = Path(root) / name
                 sources[source.relative_to(package).as_posix()] = hashlib.sha256(source.read_bytes()).hexdigest()
         return {"schema": 1, "commit": commit, "tree": tree, "files": sources}
-    except subprocess.CalledProcessError as error:
-        raise ValueError("installed tool package has no build revision record") from error
+    except ValueError as error:
+        raise ValueError(f"Cannot identify the Build worker. {error}") from error

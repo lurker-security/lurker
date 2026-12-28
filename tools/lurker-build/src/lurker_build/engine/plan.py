@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 import secrets
 import shutil
-import subprocess
 import tempfile
 import tomllib
 
@@ -19,7 +18,7 @@ from lurker_build.common.commands import utc_now, utc_text
 from lurker_build.common.inventory import HOST_IDS, ordered_hosts
 from lurker_build.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_build.common.records import atomic_json, bounded_regular_file, json_bytes, load_json, read_json, sha256_file
-from lurker_build.common.source import bundle_source, package_tools, private_directory, worker_tools
+from lurker_build.common.source import bundle_source, coordinator_git, package_tools, private_directory, worker_tools
 from lurker_build.common.transport.jobs import MODULE
 from lurker_build.common.version import tools_identity
 from .netbsd_build import hammer2_path
@@ -82,8 +81,7 @@ LOCKS = ("lurker/native/folder/cryfs/conan.lock", "lurker/native/folder/cryptoma
 def release_inputs(repo, commit, content):
     """Take target requirements and release digests from the same Git tree."""
     def inventory(*paths):
-        return subprocess.check_output(["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
-                                        commit, "--", *paths]).decode().splitlines()
+        return coordinator_git(repo, "ls-tree", "-r", "--name-only", commit, "--", *paths).decode().splitlines()
 
     directory, profiles = DIRECTORY, PROFILES
     if not inventory("tools/lurker-build"):
@@ -135,8 +133,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
         product = bundle_source(repo, revision, work / "source.bundle")
 
         def content(name):
-            return subprocess.check_output(["git", "--no-optional-locks", "-C", str(repo),
-                                            "show", product["commit"] + ":" + name])
+            return coordinator_git(repo, "show", product["commit"] + ":" + name)
 
         release = tomllib.loads(content("lurker/Cargo.toml").decode())["workspace"]["package"]["version"]
         if not isinstance(release, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", release):
@@ -145,8 +142,8 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
         assets = {}
         if output is not None:
             names = sorted(set(MAC_ASSETS) | set(LINUX_ASSETS))
-            present = subprocess.check_output(["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
-                                               product["commit"], "--", *names]).decode().splitlines()
+            present = coordinator_git(repo, "ls-tree", "-r", "--name-only", product["commit"], "--",
+                                      *names).decode().splitlines()
             assets = {name: hashlib.sha256(content(name)).hexdigest() for name in names if name in present}
         tools = package_tools(work / "tools.zip", version)
         now = utc_now()
