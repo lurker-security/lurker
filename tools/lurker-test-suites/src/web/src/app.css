@@ -611,3 +611,222 @@ progress::-moz-progress-bar {
     transition-duration: 0.01ms !important;
   }
 }
+
+.first-host {
+  min-height: min(57vh, 525px);
+}
+.first-host svg {
+  color: var(--accent);
+}
+.first-host p {
+  max-width: 410px;
+  line-height: 1.6;
+}
+.first-host button {
+  margin-top: 10px;
+}
+.first-host button svg {
+  color: inherit;
+}
+.host-actions {
+  width: 100px;
+}
+.host-actions > div,
+.dialog-head,
+.dialog-actions,
+.notice {
+  display: flex;
+  align-items: center;
+}
+.host-actions .remove:not(:disabled):hover {
+  color: var(--danger);
+}
+.hosts .workspace,
+.hosts .alias {
+  max-width: 360px;
+}
+.dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0;
+  max-width: calc(100vw - 28px);
+  width: 480px;
+  max-height: calc(100dvh - 36px);
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 30px 80px #0003;
+}
+.dialog[open],
+.notice {
+  animation: appear 0.16s ease-out;
+}
+.dialog::backdrop {
+  background: rgb(7 10 20 / 55%);
+}
+.dialog-content {
+  padding: 22px 25px 24px;
+}
+.dialog-head {
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.dialog-head button {
+  flex: none;
+}
+.dialog form {
+  display: grid;
+  gap: 20px;
+}
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 540;
+  min-width: 0;
+}
+label small {
+  margin: 0;
+  font-weight: 410;
+}
+label input:not([type="checkbox"]),
+select {
+  width: 100%;
+  border-radius: 7px;
+  min-height: 39px;
+  padding: 0 11px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 450;
+  text-overflow: ellipsis;
+}
+select {
+  cursor: pointer;
+  padding-right: 6px;
+}
+select option {
+  color: var(--text);
+  background: var(--surface);
+}
+input:disabled,
+select:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.check {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+input[type="checkbox"] {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+}
+.dialog-actions {
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}
+.dialog p {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.destructive {
+  background: var(--danger);
+  color: var(--background);
+}
+button.destructive:not(:disabled):hover {
+  background: color-mix(in srgb, var(--danger) 90%, var(--text));
+  color: var(--background);
+}
+.notice {
+  position: fixed;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  margin: auto;
+  z-index: 25;
+  width: fit-content;
+  max-width: calc(100% - 30px);
+  overflow-wrap: anywhere;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px #0002;
+}
+.notice svg {
+  color: var(--success);
+}
+@media (max-width: 780px) {
+  .hosts,
+  .hosts tbody {
+    display: block;
+  }
+  .hosts thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .hosts tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 16px;
+    gap: 10px;
+  }
+  .hosts tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .hosts td {
+    display: block;
+    padding: 0;
+    border: none;
+  }
+  .hosts .alias {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .hosts .availability {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: right;
+  }
+  .hosts .workspace {
+    grid-row: 3;
+    grid-column: 1/-1;
+    max-width: none;
+    color: var(--muted);
+  }
+  .host-actions {
+    width: auto;
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+@media (max-width: 450px) {
+  .dialog-content {
+    padding: 16px;
+  }
+  .field-pair {
+    grid-template-columns: 1fr;
+  }
+  .dialog form {
+    gap: 14px;
+  }
+}

@@ -4,5 +4,5 @@ import { defineConfig } from "vitest/config"
 export default defineConfig({
   plugins: [react()],
   build: { assetsInlineLimit: 0 },
-  test: { environment: "jsdom", restoreMocks: true },
+  test: { setupFiles: ["./tests/setup.ts"], environment: "jsdom", restoreMocks: true },
 })

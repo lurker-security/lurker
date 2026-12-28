@@ -1,13 +1,23 @@
-import { useState } from "react"
-import { CircleAlert, LayoutDashboard, LoaderCircle, RefreshCw, Server } from "lucide-react"
+import { useEffect, useState } from "react"
+import { CheckCircle2, CircleAlert, LayoutDashboard, LoaderCircle, RefreshCw, Server } from "lucide-react"
 import { api } from "./api"
 import { Theme } from "./Theme"
+import { HostEditor, Hosts, NoHosts } from "./Hosts"
+import type { HostChange } from "./Hosts"
 import { Jobs } from "./Jobs"
 import { useResource } from "./useResource"
 import { plural } from "./model"
 import logo from "./lurker.svg"
 
 export function App() {
+  const [page, setPage] = useState<"home" | "hosts">("home")
+  const [editor, setEditor] = useState<HostChange | null>(null)
+  const [notice, setNotice] = useState("")
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(""), 3500)
+    return () => window.clearTimeout(timer)
+  }, [notice])
   const [refresh, setRefresh] = useState(0)
   const { data, error } = useResource("overview", api.overview, refresh, 3000)
   const reload = () => setRefresh((n) => n + 1)
@@ -20,9 +30,13 @@ export function App() {
             Lurker <span>Test Suites</span>
           </div>
           <nav aria-label="Workspace">
-            <button aria-current="page" onClick={reload}>
+            <button aria-current={page === "home" ? "page" : undefined} onClick={() => setPage("home")}>
               <LayoutDashboard size={17} />
               Overview
+            </button>
+            <button aria-current={page === "hosts" ? "page" : undefined} onClick={() => setPage("hosts")}>
+              <Server size={17} />
+              SSH hosts
             </button>
           </nav>
           <div className="utilities">
@@ -53,15 +67,40 @@ export function App() {
         )}
         {data && (
           <>
-            <div className="title">
-              <h1>Job overview</h1>
-              <span className="meta">
-                <Server size={16} />
-                {plural(data.hosts.length, "host")}
-              </span>
-            </div>
-            <Jobs jobs={data.jobs} />
+            {page === "hosts" ? (
+              <Hosts data={data} edit={setEditor} offline={!!error} />
+            ) : (
+              <>
+                <div className="title">
+                  <h1>Job overview</h1>
+                  <span className="meta">
+                    <Server size={16} />
+                    {plural(data.hosts.length, "host")}
+                  </span>
+                </div>
+                {!data.hosts.length && <NoHosts data={data} edit={setEditor} offline={!!error} />}
+                {(data.jobs.length > 0 || data.hosts.length > 0) && <Jobs jobs={data.jobs} />}
+              </>
+            )}
+            {editor && (
+              <HostEditor
+                change={editor}
+                data={data}
+                close={() => setEditor(null)}
+                saved={(message) => {
+                  setEditor(null)
+                  setNotice(message)
+                  reload()
+                }}
+              />
+            )}
           </>
+        )}
+        {notice && (
+          <div className="notice" role="status">
+            <CheckCircle2 size={17} />
+            {notice}
+          </div>
         )}
       </main>
     </>
