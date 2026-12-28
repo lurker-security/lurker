@@ -112,9 +112,17 @@ export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => 
   }
   const search = query.trim().toLowerCase()
   const matches = jobs.filter((j) =>
-    [j.id, j.build, j.platform, j.campaign, j.label, j.ssh, j.status, j.host_status ?? ""].some((part) =>
-      part.toLowerCase().includes(search),
-    ),
+    [
+      j.id,
+      j.build,
+      j.build_file ?? "",
+      j.platform,
+      j.campaign,
+      j.label,
+      j.ssh,
+      j.status,
+      j.host_status ?? "",
+    ].some((part) => part.toLowerCase().includes(search)),
   )
   const results = matches.filter((j) => filter === "all" || filter === group(j))
   const visible = results.slice(0, limit)
@@ -175,8 +183,11 @@ export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => 
                 </td>
                 <td className="campaign">
                   <strong>{job.label}</strong>
-                  <small title={job.build} className="mono">
-                    {buildName(job.build)}
+                  <small
+                    title={job.build_file ?? job.build}
+                    className={job.build_file ? "mono file-name" : "mono"}
+                  >
+                    {job.build_file ?? buildName(job.build)}
                   </small>
                 </td>
                 <td className="state">

@@ -34,7 +34,11 @@ function confirmation(action: Action, job: Detail) {
       "? Unstarted jobs may begin."
     )
   }
-  if (action === "retry") return "Start a new job for this host with the original build and selected cases?"
+  if (action === "retry") {
+    return job.build_file
+      ? "Run the same cases on this host using the saved copy of " + job.build_file + "?"
+      : "Start a new job for this host with the original build and selected cases?"
+  }
   if (job.status === "interrupted") {
     return "Stop only this host without launching its peers? Resume collection to verify cleanup."
   }
@@ -162,7 +166,8 @@ function Info({ job }: { job: Detail }) {
   const [copy, setCopy] = useState("")
   const facts = [
     ["Job ID", job.id],
-    ["Build", job.build],
+    [job.build_file ? "Build file" : "Build", job.build_file ?? job.build],
+    ["Package size", job.package_bytes ? plural(job.package_bytes, "byte") : undefined],
     ["SSH alias", job.ssh],
     ["Submitted", job.created],
     ["Deadline", job.deadline],

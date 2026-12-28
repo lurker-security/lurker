@@ -381,6 +381,10 @@ td strong {
   font-size: 11.5px;
   white-space: nowrap;
 }
+.campaign .file-name {
+  max-width: 38ch;
+  white-space: normal;
+}
 .status {
   gap: 7px;
   font-weight: 540;

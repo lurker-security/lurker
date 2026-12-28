@@ -53,6 +53,25 @@ test("inspect a failed case and retry only that host after confirmation", async 
   expect(detail).toHaveBeenLastCalledWith("new.ubuntu", expect.any(AbortSignal))
 })
 
+test("find a manual job by file and verify its saved package before retry", async () => {
+  const manual = { ...failed, build: "manual", build_file: "candidate-7.deb", package_bytes: 123 }
+  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, jobs: [jobs[0]!, manual] })
+  vi.spyOn(api, "job").mockResolvedValue(manual)
+  const user = userEvent.setup()
+  render(<App />)
+  await user.type(await screen.findByRole("searchbox"), "Candidate-7")
+  expect(screen.getByText(manual.build_file)).toBeTruthy()
+  expect(screen.queryByText("debian")).toBeNull()
+  await user.click(screen.getByRole("button", { name: "Inspect " + failed.id }))
+  const panel = within(screen.getByRole("dialog"))
+  await user.click(await panel.findByText("Details"))
+  expect(panel.getByText(manual.build_file)).toBeTruthy()
+  expect(panel.getByText("123 bytes")).toBeTruthy()
+  expect(panel.getByText(manual.package!)).toBeTruthy()
+  await user.click(panel.getByText("Retry job"))
+  expect(panel.getByText(/saved copy of candidate-7.deb/)).toBeTruthy()
+})
+
 test("the inspector follows the coordinator's controls and protects against accidental abort", async () => {
   const running: Detail = {
     ...jobs[0]!,
