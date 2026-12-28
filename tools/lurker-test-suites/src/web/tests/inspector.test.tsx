@@ -1,0 +1,75 @@
+import { afterEach, expect, test, vi } from "vitest"
+import { cleanup, render, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { api } from "../src/api"
+import { App } from "../src/App"
+import { dashboard, jobs } from "./fixtures"
+import type { Detail } from "../src/model"
+
+afterEach(cleanup)
+
+const failed: Detail = {
+  ...jobs[1]!,
+  log: ["ubuntu collection verified"],
+  report: "/tmp/fixture/index.html",
+  cases: [
+    {
+      key: "ubuntu/E01/age/file",
+      id: "E01",
+      title: "Encrypt",
+      status: "FAIL",
+      reason: "assertion",
+      diagnosis: "Output mismatch",
+      first_step: "read",
+      detail: null,
+      log: "abc",
+      operation: false,
+      cleanup: "clean",
+      duration_ms: 120,
+    },
+  ],
+}
+
+test("inspect a failed case and retry only that host after confirmation", async () => {
+  vi.spyOn(api, "overview").mockResolvedValue(dashboard)
+  const detail = vi.spyOn(api, "job").mockResolvedValue(failed)
+  const log = vi.spyOn(api, "log").mockResolvedValue("Verified error trace")
+  const control = vi.spyOn(api, "control").mockResolvedValue([{ ...failed, id: "new.ubuntu" }])
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole("button", { name: "Inspect " + failed.id }))
+  const panel = within(screen.getByRole("dialog"))
+  await panel.findByText("Output mismatch")
+  await user.click(panel.getByRole("button", { name: /View log for/ }))
+  await panel.findByText("Verified error trace")
+  expect(log).toHaveBeenCalledWith(failed.id, "ubuntu/E01/age/file", expect.any(AbortSignal))
+  await user.click(panel.getByText("Back to results"))
+  await user.click(panel.getByText("Retry job"))
+  expect(control).not.toHaveBeenCalled()
+  await user.click(panel.getByText("Confirm retry"))
+  expect(control).toHaveBeenCalledWith(failed.id, "retry")
+  expect(detail).toHaveBeenLastCalledWith("new.ubuntu", expect.any(AbortSignal))
+})
+
+test("the inspector follows the coordinator's controls and protects against accidental abort", async () => {
+  const running: Detail = { ...jobs[0]!, log: ["debian checking"], cases: [] }
+  vi.spyOn(api, "overview").mockResolvedValue(dashboard)
+  vi.spyOn(api, "job")
+    .mockResolvedValueOnce(running)
+    .mockResolvedValue({ ...running, status: "paused", actions: ["resume", "abort"] })
+  const control = vi.spyOn(api, "control").mockResolvedValue([running])
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole("button", { name: "Inspect " + running.id }))
+  const panel = within(screen.getByRole("dialog"))
+  await panel.findByText("debian checking")
+  await user.click(panel.getByText("Pause"))
+  expect(control).toHaveBeenCalledWith(running.id, "pause")
+  await panel.findByText("Resume")
+  await user.click(panel.getByText("Abort"))
+  await user.click(panel.getByText("Cancel"))
+  expect(control).toHaveBeenCalledTimes(1)
+  await user.click(panel.getByText("Abort"))
+  await user.click(panel.getByText("Confirm abort"))
+  expect(control).toHaveBeenLastCalledWith(running.id, "abort")
+})

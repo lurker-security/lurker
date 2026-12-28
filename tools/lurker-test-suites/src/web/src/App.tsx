@@ -13,6 +13,7 @@ import { Theme } from "./Theme"
 import { HostEditor, Hosts, NoHosts } from "./Hosts"
 import type { HostChange } from "./Hosts"
 import { Runner } from "./Runner"
+import { Inspector } from "./Inspector"
 import { Jobs } from "./Jobs"
 import { useResource } from "./useResource"
 import { plural } from "./model"
@@ -21,6 +22,7 @@ import logo from "./lurker.svg"
 export function App() {
   const [page, setPage] = useState<"home" | "matrix" | "hosts">("home")
   const [editor, setEditor] = useState<HostChange | null>(null)
+  const [inspected, inspect] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
   useEffect(() => {
     if (!notice) return
@@ -106,9 +108,23 @@ export function App() {
                   />
                 )}
                 {page === "home" && (data.jobs.length > 0 || data.hosts.length > 0) && (
-                  <Jobs jobs={data.jobs} />
+                  <Jobs jobs={data.jobs} inspect={inspect} />
                 )}
               </>
+            )}
+            {inspected && (
+              <Inspector
+                key={inspected}
+                id={inspected}
+                refresh={refresh}
+                offline={!!error}
+                close={() => inspect(null)}
+                changed={(message, nextId) => {
+                  setNotice(message)
+                  reload()
+                  if (nextId) inspect(nextId)
+                }}
+              />
             )}
             {editor && (
               <HostEditor

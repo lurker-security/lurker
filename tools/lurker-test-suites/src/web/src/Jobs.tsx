@@ -8,6 +8,7 @@ import {
   CirclePause,
   CircleX,
   Clock3,
+  ChevronRight,
   LoaderCircle,
   Search,
   Server,
@@ -89,7 +90,7 @@ const filters = [
   ["attention", "Needs attention"],
 ] as const
 
-export function Jobs({ jobs }: { jobs: Job[] }) {
+export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => void }) {
   const [filter, setFilter] = useState<string>("all")
   const [query, setQuery] = useState("")
   const search = query.trim().toLowerCase()
@@ -129,11 +130,12 @@ export function Jobs({ jobs }: { jobs: Job[] }) {
               <th>Status</th>
               <th>Progress</th>
               <th>Submitted</th>
+              <th aria-label="Details" />
             </tr>
           </thead>
           <tbody>
             {visible.map((job) => (
-              <tr key={job.id}>
+              <tr key={job.id} onClick={() => inspect(job.id)}>
                 <td>
                   <div className="identity">
                     <Server size={18} />
@@ -159,6 +161,11 @@ export function Jobs({ jobs }: { jobs: Job[] }) {
                   <time title={job.created} dateTime={job.created}>
                     {dateText(job.created)}
                   </time>
+                </td>
+                <td className="inspect">
+                  <button className="icon" aria-label={"Inspect " + job.id} title="Inspect job">
+                    <ChevronRight size={18} />
+                  </button>
                 </td>
               </tr>
             ))}
