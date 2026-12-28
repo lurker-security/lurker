@@ -196,6 +196,7 @@ def inspect_hosts(hosts, transport_factory=SSH):
     from lurker_env.common import console
     output = console.active()
     for host in hosts:
+        console.checkpoint()
         if output:
             output.progress(host.id, "Checking SSH, sudo and machine identity", status="CHECKING")
         try:

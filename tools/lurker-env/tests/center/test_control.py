@@ -53,3 +53,35 @@ def test_remote_controls_require_the_matching_live_worker(tmp_path):
     atomic_json(tmp_path / "terminal.json", {"status": "ready"})
     assert manage_job(tmp_path, "input", "tools", "abort", 2)["status"] == "terminal"
     assert gate.intent()["action"] == "pause"
+
+
+def test_coordinator_relays_controls_and_requires_matching_acknowledgement(tmp_path):
+    import hashlib
+
+    from lurker_env.common import console
+    from lurker_env.common.records import json_bytes, read_json
+    from lurker_env.environment.cli import observe_worker
+
+    request = {"python": "python", "tools_path": "worker.zip", "tools_sha256": "digest", "managed": True}
+    gate = Gate(tmp_path)
+    gate.send("pause", 7)
+    with console.operation(tmp_path / "setup", "Setup", ["alpha"], control=gate) as output:
+        output.progress("alpha", "Checking versions", current=3)
+        assert read_json(tmp_path / "progress.json")["current"] == 3
+        with patch("lurker_env.environment.cli.remote_job") as call:
+            call.return_value = {"status": "running", "ack": {"sequence": 6, "action": "run"}}
+            observe_worker(None, request, "/assigned")
+            assert call.call_args.args[4:] == (
+                "manage",
+                "/assigned",
+                hashlib.sha256(json_bytes(request)).hexdigest(),
+                "pause",
+                "7",
+            )
+            assert not gate.acknowledged()
+            call.return_value = {"status": "running", "ack": gate.intent()}
+            observe_worker(None, request, "/assigned")
+            assert gate.acknowledged() == gate.intent()
+        output.record("alpha", {"status": "aborted"})
+        output.finish()
+    assert "SETUP ABORTED" in (tmp_path / "setup/summary.log").read_text()

@@ -14,13 +14,13 @@ import threading
 import time
 import traceback
 
-from .records import atomic_bytes
+from .records import atomic_bytes, atomic_json
 from .source import private_directory
 
 
 _active = None
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)")
-FINAL = {"READY", "PASS", "FAIL", "FAILED", "BLOCKED", "ERROR", "INTERRUPTED"}
+FINAL = {"READY", "PASS", "FAIL", "FAILED", "BLOCKED", "ERROR", "INTERRUPTED", "ABORTED"}
 GOOD = {"READY", "PASS"}
 LABELS = {"archlinux": "Arch Linux", "opensuse": "openSUSE", "freebsd": "FreeBSD",
           "netbsd": "NetBSD", "openbsd": "OpenBSD", "dragonflybsd": "DragonFly BSD", "macos": "macOS"}
@@ -47,11 +47,21 @@ def active():
     return _active
 
 
+def gate():
+    return _active.gate if _active is not None else None
+
+
+def checkpoint():
+    control = gate()
+    if control is not None:
+        control.checkpoint()
+
+
 @contextmanager
-def operation(root, title, hosts, *, json_mode=False):
+def operation(root, title, hosts, *, json_mode=False, control=None):
     global _active
     previous = _active
-    output = Output(root, title, hosts, json_mode=json_mode)
+    output = Output(root, title, hosts, json_mode=json_mode, control=control)
     _active = output
     previous_signals = {}
     if threading.current_thread() is threading.main_thread():
@@ -85,7 +95,8 @@ def operation(root, title, hosts, *, json_mode=False):
 
 
 class Output:
-    def __init__(self, root, title, hosts, *, json_mode=False):
+    def __init__(self, root, title, hosts, *, json_mode=False, control=None):
+        self.gate = control
         self.root = private_directory(root)
         self.title, self.json_mode = title, json_mode
         self.stream = sys.stderr if json_mode else sys.stdout
@@ -147,6 +158,8 @@ class Output:
             if all(self.rows[host].get(key) == value for key, value in values.items()):
                 return
             self.rows[host].update(values)
+            if self.gate:
+                atomic_json(self.gate.root / "progress.json", values)
             self.detail(host, f"{status.upper()}  {detail}")
             if not self.tty and not self.json_mode:
                 label = LABELS.get(host, host.title())
@@ -228,7 +241,7 @@ class Output:
                     self.detail(host, f"--- {path.name} ---\n" + text)
                     tasks = re.findall(r"TASK \[(.*?)\]", text)
                     if tasks and self.rows[host]["status"] not in FINAL:
-                        self.rows[host]["detail"] = "Packages · " + tasks[-1]
+                        self.progress(host, "Packages · " + tasks[-1])
                     if not final:
                         break
 
@@ -284,6 +297,8 @@ class Output:
             failed = sum(counts[state] for state in ("FAIL", "FAILED", "ERROR"))
             blocked = counts["BLOCKED"]
             verdict = "INTERRUPTED" if interrupted else "FAILED" if failed else "BLOCKED" if blocked else "SUCCESS"
+            if counts["ABORTED"] and verdict == "SUCCESS":
+                verdict = "ABORTED"
             elapsed = max(0, int(time.monotonic() - self.started))
             lines = ["LURKER / " + self.title.upper(), f"Operation {self.root.name}",
                      f"Duration  {elapsed // 60}m {elapsed % 60:02d}s", "", "HOST RESULTS", ""]

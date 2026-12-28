@@ -14,6 +14,7 @@ import tempfile
 import time
 import uuid
 
+from lurker_env.common.control import Aborted
 from lurker_env.common.dependencies import check_release
 from lurker_env.common import console
 from lurker_env.common.log_collection import HostLogs
@@ -47,6 +48,7 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
         archive = path.read_bytes()
 
     def diagnose(host):
+        console.checkpoint()
         if host.id in errors:
             return {"status": "blocked", "reason": errors[host.id]}
         profile = load_profile(host.profile_id, site.path.parent)
@@ -63,10 +65,12 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
             # Invoking Apple's Python stub can open an installation dialog.
             if "xcode" not in tools or tools["xcode"]["ready"] == "yes":
                 tools.update(resolve(transport))
+            console.checkpoint()
             brew = tools.get("homebrew", {}).get("state")
             native = None
             if tools.get("python") and brew in (None, "ready"):
                 native = inspect_packages(transport, tools["python"], host, identity, profile, archive, bootstrap=tools)
+            console.checkpoint()
             checks = checklist(profile, identity.record(), tools, native)
             checks.append({"section": "Host", "name": "Host lock", "required": "available",
                            "found": "available" if host_lock["available"] else host_lock["problem"],
@@ -125,6 +129,14 @@ def observe_worker(transport, request, job_root):
             raise RemoteError(f"{transport.host.id}: setup observation unavailable for 180 seconds; "
                               f"worker state unknown; last error: {last_error}") from last_error
         try:
+            control = console.gate()
+            if control and request.get("managed"):
+                intent = control.intent()
+                state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"],
+                                   "manage", job_root, hashlib.sha256(json_bytes(request)).hexdigest(),
+                                   intent["action"], str(intent["sequence"]), timeout=remaining)
+                control.acknowledge(state.get("ack"))
+                return state
             return remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"],
                               "observe", job_root, timeout=remaining)
         except RemoteError as error:
@@ -170,6 +182,7 @@ def run_host(site, host, identity, profile, directory, manifest):
                               "lock_retained": False, "remote_root": job_root}
                     atomic_json(local / "result.json", record)
                     return record
+            console.checkpoint()
             token = manifest["tokens"][host.id]
             lock = HostLock(transport, identity, token, manifest["operation"])
             acquiring = lock
@@ -177,15 +190,22 @@ def run_host(site, host, identity, profile, directory, manifest):
             acquiring = None
             changes = []
             try:
+                console.checkpoint()
                 if manifest["action"] in ("apply", "ansible"):
                     if console.active():
                         console.active().progress(host.id, "Installing dependencies")
                         console.active().watch(host.id, local / "ansible.log")
                     if manifest["action"] == "apply" and host.profile_id == "macos":
                         changes = xcode_bootstrap.prepare(transport, identity, local / "xcode-bootstrap.json")
+                    console.checkpoint()
                     ansible.install(site, host, roots, manifest, local)
+                    console.checkpoint()
                 if manifest["action"] != "ansible":
                     tools = resolve(transport)
+                    console.checkpoint()
+            except Aborted:
+                lock.release()
+                raise
             except (OSError, RuntimeError, ValueError) as error:
                 lock.release()
                 record = {"status": "blocked", "reason": str(error), "lock_retained": False, "remote_root": job_root}
@@ -215,6 +235,8 @@ def run_host(site, host, identity, profile, directory, manifest):
                 "inventory_sha256": site.sha256, "source": manifest.get("source"), "bundle_path": bundle_path,
                 "bootstrap_changes": changes, "reserve_bytes": 2 * 1024**3,
             }
+            if console.gate():
+                request["managed"] = True
             if host.profile_id == "openbsd":
                 request["setup_openbsd_memory_maps"] = site.setup_openbsd_memory_maps
             atomic_json(request_file, request)
@@ -223,6 +245,13 @@ def run_host(site, host, identity, profile, directory, manifest):
             logs = HostLogs(console.active(), host.id, transport, request["python"], job_root)
         state = observe_worker(transport, request, job_root)
         if state["status"] == "absent":
+            # A worker has not taken the lock yet. Stop before handing over ownership.
+            if request.get("managed") and console.gate():
+                try:
+                    console.checkpoint()
+                except Aborted:
+                    HostLock(transport, identity, request["token"], request["operation"]).release()
+                    raise
             remote_request = transfer_file(transport, request["python"], request_file, roots["work_root"])
             state = remote_job(transport, request["python"], request["tools_path"], request["tools_sha256"], "launch", job_root,
                                remote_request, sha256_file(request_file), "lurker_env.environment.worker")
@@ -231,7 +260,11 @@ def run_host(site, host, identity, profile, directory, manifest):
                 logs.sync()
             else:
                 print(f"{host.id} setup {state['status']}", flush=True)
-            time.sleep(10)
+            progress = state.get("progress", {})
+            if console.gate() and progress.get("detail"):
+                console.active().progress(host.id, progress["detail"],
+                                          current=progress.get("current"), total=progress.get("total"))
+            time.sleep(2 if console.gate() else 10)
             state = observe_worker(transport, request, job_root)
             if state["status"] == "uncertain":
                 break
@@ -306,6 +339,10 @@ def run(args, site, selected, identities, errors):
         if args.action in ("apply", "ansible"):
             manifest["upgrade"] = args.upgrade
         if args.action == "apply":
+            console.checkpoint()
+            if console.active():
+                for host in selected:
+                    console.active().progress(host.id, "Bundling product source")
             manifest["source"] = bundle_source(args.repo, args.commit, directory / "source.bundle")
         atomic_json(directory / "manifest.json", manifest)
     if console.active():
@@ -360,6 +397,7 @@ def execute(args, site, selected):
     if console.active():
         console.active().stage("Check hosts", 0, len(checking))
     identities, errors = inspect_hosts(checking)
+    console.checkpoint()
     if args.action == "reboot":
         host = selected[0]
         if host.id in errors:
