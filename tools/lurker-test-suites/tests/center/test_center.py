@@ -207,3 +207,26 @@ def test_a_synchronous_pilot_cannot_pin_or_dispatch_an_already_busy_host(center,
         run_pilot(lab, BUILD, "debian", suites=["cli-options"], cases=[])
     assert [p.name for p in lab.roots["test_root"].glob("pilots/pilot-*")] == [job["round"]]
     assert [p.name for p in lab.roots["package_root"].glob("*/.using-*")] == [".using-" + job["round"]]
+
+
+def test_ssh_reservation_applies_to_another_inventory_in_the_same_workspace(center, lab):
+    from lurker_test_suites.site import edit_host, initialize
+
+    alternate = initialize(lab.path.with_name("other.toml"), lab.output_root)
+    alternate = edit_host(
+        alternate, "add", "blue", {"target": "debian", "ssh": "qa-debian", "output_root": "/lab"}
+    )
+    other = Center(alternate.path)
+    (first,) = center.submit(BUILD, hosts=["debian"], matrix={"debian": ["S01"]})
+    assert other.overview()["hosts"][0]["reserved_by"] == first["id"]
+    with pytest.raises(ValueError, match="active"):
+        other.submit(BUILD, hosts=["blue"])
+    with pytest.raises(ValueError, match="active"):
+        other.update_host("remove", "blue", {})
+    blank = initialize(lab.path.with_name("blank.toml"), lab.output_root)
+    with pytest.raises(ValueError, match="active"):
+        Center(blank.path).update_host(
+            "add", "red", {"target": "debian", "ssh": "qa-debian", "output_root": "/lab"}
+        )
+    assert not Center(blank.path).overview()["hosts"]
+    assert center.overview()["hosts"][1]["reserved_by"] is None

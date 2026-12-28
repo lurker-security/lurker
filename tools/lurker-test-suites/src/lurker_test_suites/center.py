@@ -84,10 +84,26 @@ def history(site):
     return sorted(rows, key=lambda j: (j["created"], j["round"]), reverse=True)
 
 
-def require_idle(jobs, names):
-    for job in jobs:
-        if job["host"] in names and (job["status"] not in FINISHED or job.get("recovery_required")):
-            raise ValueError(f"{job['host']} still has an active or unresolved job. Check {job['id']}.")
+class Reservations:
+    """One workspace can have several inventories naming the same SSH destination."""
+
+    def __init__(self, jobs):
+        active = [j for j in jobs if j["status"] not in FINISHED or j.get("recovery_required")]
+        self.names = {j["host"]: j["id"] for j in active}
+        self.aliases = {j["ssh"]: j["id"] for j in active}
+
+    def lookup(self, name, alias):
+        return self.names.get(name) or self.aliases.get(alias)
+
+    def hosts(self, site):
+        return [h | {"reserved_by": self.lookup(h["id"], h["ssh"])} for h in host_info(site)]
+
+    def require_idle(self, site, names, new_alias=None):
+        for name in names:
+            current = site.hosts.get(name)
+            job = self.lookup(name, current.ssh if current else None) or self.aliases.get(new_alias)
+            if job:
+                raise ValueError(f"{name} still has an active or unresolved job. Check {job}.")
 
 
 def resolve(site, job_id):
@@ -159,16 +175,17 @@ class Center:
 
     def overview(self):
         site = self.site()
+        jobs = history(site)
         return {
             "revision": revision(site),
-            "hosts": host_info(site),
+            "hosts": Reservations(jobs).hosts(site),
             "targets": PLATFORMS,
             "campaigns": campaigns(site.path),
             "groups": GROUPS,
             "builds": builds(site),
             "package_root": str(site.roots["package_root"]),
             "parallel_hosts": site.parallel_hosts,
-            "jobs": history(site),
+            "jobs": jobs,
         }
 
     def matrix(self, campaign="default", expected=None):
@@ -178,9 +195,10 @@ class Center:
 
     def update_host(self, action, name, fields, expected=None):
         with self.editing(expected) as site:
-            require_idle(history(site), [name])
+            reservations = Reservations(history(site))
+            reservations.require_idle(site, [name], fields.get("ssh") if isinstance(fields, dict) else None)
             updated = edit_host(site, action, name, fields)
-            return host_info(updated)
+            return reservations.hosts(updated)
 
     def detail(self, job_id):
         run, name = resolve(self.site(), job_id)
@@ -199,7 +217,7 @@ class Center:
         initial = revision(site)
         catalog = Catalog(site)
         selected = catalog.select(campaign, names, matrix)
-        require_idle(history(site), names)
+        Reservations(history(site)).require_idle(site, names)
         targets = {site.hosts[name].id for name in names}
         packages, _ = read_release(release_path(site.roots["package_root"], build), targets)
         for target, item in packages.items():

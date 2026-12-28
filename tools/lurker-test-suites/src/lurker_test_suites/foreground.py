@@ -10,7 +10,7 @@ from lurker_lab.common.records import read_json
 from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.suites.planning.groups import OPERATIONS
 
-from .center import history, publish, require_idle, submission
+from .center import Reservations, history, publish, submission
 from .driver import append_log, capacity, checked_plan, execution_site
 from .history import ROUND, Run, registry
 
@@ -41,7 +41,7 @@ def register(site, root, staging, rollback):
         recipe = recipes[row["recipe_sha256"]]
         if row["id"] not in OPERATIONS and not recipe["parameters"].get("not_applicable"):
             selected[row["host"]].append(row["key"].split("/", 1)[1])
-    require_idle(history(site), names)
+    Reservations(history(site)).require_idle(site, names)
     pending = Run(site, root.name, staging=staging)
     run = Run(site, root.name)
     label = "Default" if root.parent.name == "rounds" else "CLI pilot"

@@ -9,7 +9,7 @@ The site defaults to `tools/lurker-test-suites/conf/site.toml`. When the file is
 - One host entry names a unique SSH alias or login, a dedicated remote workspace and a supported native target. The host ID is a stable, lowercase label. A native ID such as `debian` implies its own target. Another label such as `blue` uses `target = "debian"`.
 - The target fixes the package, case eligibility, native checks and report keys. Multiple hosts can use one target. Each report has a single column per target, so the coordinator places repeated targets in separate rounds.
 - The clients can add, edit and remove entries. They leave the login's SSH configuration, private keys and known hosts alone. Host edits preserve unrelated TOML settings. Changing platform requires removing the idle entry and adding it again.
-- Inventory changes and submissions take a coordinator lock. The clients check the site, campaign and exclusion revision at submission. A stale selection needs review. Active and unresolved jobs reserve their host.
+- Inventory changes and submissions take a coordinator lock. The clients check the site, campaign and exclusion revision at submission. A stale selection needs review. Active and unresolved jobs reserve both the host ID and the SSH alias across inventories using the same coordinator workspace. The clients identify the job holding the reservation.
 
 ## Launch scope
 
