@@ -40,7 +40,7 @@ from lurker_lab.suites.dragonfly.dragonfly_fat32_case import OPERATION as DRAGON
 from lurker_lab.suites.dragonfly.dragonfly_luks1_recipe import OPERATION as DRAGONFLY_LUKS1_PROFILE
 from lurker_lab.suites.dragonfly.dragonfly_mount import DRAGONFLY_ENCRYPTED_FUSE
 from lurker_lab.suites.freebsd.freebsd_cryptomator_case import OPERATION as FREEBSD_CRYPTOMATOR
-from .abort import stop_requested
+from .control import case_boundary
 from lurker_lab.suites.freebsd.freebsd_fuse_filesystem import FREEBSD_FUSE_FILESYSTEMS
 from lurker_lab.suites.freebsd.freebsd_guardian_file import OPERATION as FREEBSD_GUARDIAN_FILE
 from lurker_lab.suites.freebsd.freebsd_guardian_storage import OPERATION as FREEBSD_GUARDIAN_STORAGE
@@ -460,11 +460,12 @@ def execute(request, job, *, archive_inputs=None):
             lambda recipe: case_capacity(roots, job, environment, host.id, recipe))
         atomic_json(facts / "evidence/candidate-admission.json", admission)
 
-    def progress(current):
+    def progress(current, *, paused=None):
         atomic_json(job / "progress.json", {
             "schema": 1, "round": plan["round"], "host": host.id, "updated": utc_text(utc_now()),
             "completed": len(outcomes), "planned": planned_count, "current_key": current,
-            "last_key": next(reversed(outcomes), None)})
+            "last_key": next(reversed(outcomes), None), "paused": paused,
+            "last_status": outcomes[next(reversed(outcomes))]["status"] if outcomes else None})
 
     def dispatch(current, arguments):
         if not qa:
@@ -482,7 +483,7 @@ def execute(request, job, *, archive_inputs=None):
     for row in rows:
         recipe = frozen["catalog"]["recipes"][row["recipe_sha256"]]
         if qa and not stopped:
-            stopped = stop_requested(job, request)
+            stopped = case_boundary(job, request, row, plan["deadline"], progress)
         artifact = source["sha256"] if recipe["artifact_kind"] == "source" else None
         if qa and recipe["artifact_kind"] == "package":
             artifact = assignment.get("sha256")

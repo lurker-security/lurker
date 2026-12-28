@@ -70,18 +70,23 @@ def stopping(launch, plan):
     return True
 
 
+def notification_args(transport, request, envelope, local):
+    claim = {"request_sha256": envelope["request_sha256"]}
+    if (request["host"]["id"] != transport.host.id or request["round"] != local.parent.parent.name
+            or sha256(json_bytes(request)).hexdigest() != claim["request_sha256"]
+            or read_json(local / "launch-intent.json") != claim):
+        raise ValueError("The control request differs from the original launch.")
+    return [request["tools_path"], request["tools_sha256"], envelope["job_root"],
+            claim["request_sha256"], request["plan_sha256"], transport.host.id]
+
+
 def notify(transport, request, envelope, local):
     """Send at most one confirmed request per host. A repeated delivery is harmless."""
     claim = {"request_sha256": envelope["request_sha256"]}
     receipt = local / "abort-sent.json"
     if receipt.exists() and read_json(receipt) == claim:
         return
-    if (request["host"]["id"] != transport.host.id or request["round"] != local.parent.parent.name
-            or sha256(json_bytes(request)).hexdigest() != claim["request_sha256"]
-            or read_json(local / "launch-intent.json") != claim):
-        raise ValueError("The stop request differs from the original launch.")
-    args = [request["tools_path"], request["tools_sha256"], envelope["job_root"],
-            claim["request_sha256"], request["plan_sha256"], transport.host.id]
+    args = notification_args(transport, request, envelope, local)
     if load_json(transport.python(request["python"], STOP, args, timeout=30).stdout) is True:
         atomic_json(receipt, claim)
 

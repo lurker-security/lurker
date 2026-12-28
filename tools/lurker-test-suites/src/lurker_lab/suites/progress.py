@@ -14,7 +14,11 @@ def observed_progress(state, plan, host):
         if (value["round"] != plan["round"] or value["host"] != host
                 or type(done) is not int or type(total) is not int or total != len(keys)
                 or not 0 <= done <= total or (current is None) != (done == total)
-                or current is not None and current not in keys):
+                or current is not None and current not in keys
+                or value.get("paused") is not None and (type(value["paused"]) is not int
+                                                        or value["paused"] < 1 or current is None)
+                or value.get("last_key") is not None and value["last_key"] not in keys
+                or value.get("last_status") not in (None, "PASS", "FAIL", "BLOCKED", "NOT APPLICABLE", "NOT RUN", "ERROR")):
             return None
         timestamp(value["updated"])
     except (KeyError, TypeError, ValueError):
@@ -28,5 +32,7 @@ def record_progress(state, plan, host, folder):
         return None
     done, total, current = value["completed"], value["planned"], value["current_key"]
     atomic_json(folder / "progress.json", value)
+    if value.get("paused"):
+        current = "paused before " + current
     print(f"{host} {done}/{total} complete · {current or 'finalizing'} · {value['updated']}", flush=True)
     return value

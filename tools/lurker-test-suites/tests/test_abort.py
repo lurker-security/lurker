@@ -64,6 +64,48 @@ class AbortTests(unittest.TestCase):
         self.assertIn("Partial report", (report / "index.html").read_text())
         self.assertFalse((self.local / "launch-intent.json").exists())
 
+    def test_host_pause_and_resume_are_delivered_through_the_original_worker_zip(self):
+        from lurker_lab.suites.control import deliver_pause, request_action
+
+        job = self.site.output_root / "native" / self.root.name
+        job.mkdir(mode=0o700, parents=True)
+        plan = self.frozen["plan"]
+        request = dict(round=self.root.name, host={"id": "debian"}, identity={"host_id": "debian"},
+                       python=sys.executable, token="a" * 32, plan_sha256=self.frozen["plan_sha256"],
+                       tools_path=str(self.root / "tools.zip"), tools_sha256=sha256_file(self.root / "tools.zip"))
+        atomic_json(job / "request.json", request)
+        intent = {"request_sha256": sha256_file(job / "request.json")}
+        atomic_json(job / "claim.json", intent | dict(token=request["token"], module="lurker_lab.suites.worker",
+                                                       tools_sha256=request["tools_sha256"]))
+        atomic_json(self.local / "launch-intent.json", intent)
+
+        def send(python, script, args, timeout):
+            return subprocess.run([python, "-ISB", "-c", script, *args], check=True, capture_output=True, timeout=timeout)
+
+        transport = SimpleNamespace(host=self.site.hosts["debian"], python=send)
+        for action in ("pause", "resume"):
+            record = request_action(self.launch, plan, "debian", action)
+            deliver_pause(transport, request, intent | {"job_root": str(job)}, self.local, plan)
+            self.assertEqual(read_json(self.local / "control-sent.json"), record)
+            self.assertEqual(read_json(job / "pause.json")["action"], action)
+
+    def test_single_host_abort_preserves_the_other_host_in_the_same_report(self):
+        from dataclasses import replace
+        from lurker_lab.suites.control import request_action
+        from lurker_lab.suites.coordinator import collect_round
+
+        site = replace(self.site, hosts={key: self.site.hosts[key] for key in ("debian", "ubuntu")})
+        root = prepare_qa(site, BUILD, version=tool_identity(), pilot="all", cases=("S01",))
+        request_action(root / "launch", read_json(root / "round.json"), "debian", "abort")
+        with patch("lurker_lab.suites.coordinator.contacts") as contacts:
+            contacts.return_value = (["ubuntu"], lambda *args, **kwargs: (None, "missing prerequisite"))
+            result = collect_round(root, site, wait=True)
+            self.assertEqual(list(contacts.call_args.args[1]), ["ubuntu"])
+        self.assertEqual(result, replay_snapshot(root))
+        self.assertTrue(result["interrupted"])
+        self.assertEqual({r["host"]: r["status"] for r in result["cases"]},
+                         {"debian": "NOT RUN", "ubuntu": "BLOCKED"})
+
     def test_notify_active_worker_before_waiting_for_collector_and_keep_its_report(self):
         job = self.site.output_root / "native" / self.root.name
         job.mkdir(mode=0o700, parents=True)
