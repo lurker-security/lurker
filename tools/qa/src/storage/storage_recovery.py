@@ -5,6 +5,7 @@ from inspect import getsource
 from pathlib import Path
 
 from lurker_lab.common.records import atomic_json, load_json
+from ..freebsd.freebsd_crash_recovery import crash_probe, interrupted_worker, release_interrupted_worker
 from ..freebsd.freebsd_folder_close import retire_stopped_session
 from ..freebsd.freebsd_preferences import close_pending_session
 from ..packages.retained_host import run
@@ -83,6 +84,8 @@ def directory_observation(target, case, work, evidence, name, host):
             or backing != evidence(name, 'preferences-prepare-backing-observation')
             or evidence(name, 'retained-resources')['resources'] != [retained]):
         raise ValueError('The directory mount or its backing changed')
+    if host == 'freebsd' and name == 'R03' and '/cryptomator/' in case['key'] and phase == 'write':
+        observed['crash'] = interrupted_worker(target, case, work, evidence, observed['mount'], terminal, backing)
     return dict(transaction=transaction, directory=backing, phase=phase, terminal=terminal, **observed)
 
 
@@ -144,7 +147,11 @@ def resume_directory(request, work, record, case, identity, inputs, intent):
             or fixture.backing_action('observe', 'release-backing') != fixture.backing
             or ('mount' in grant) != ('mount' in request) or grant.get('mount') != request.get('mount')):
         raise ValueError('The original directory grant changed')
-    if 'mount' not in grant:
+    if 'crash' in request:
+        if load_json(bounded_regular_file(work / 'fault-close-cli/result.json', 65536)) != request['crash']['command']:
+            raise ValueError('The interrupted close command changed.')
+        release_interrupted_worker(fixture, grant, request['crash'], intent)
+    elif 'mount' not in grant:
         from lurker_lab.suites.bsd.bsd_process_exit import bsd_process_matches
         from lurker_lab.suites.directories.worker_loss import bound_worker_session
         from lurker_lab.suites.schema import timestamp
@@ -281,6 +288,7 @@ from lurker_lab.suites.storage.storage_commands import STORAGE_COMMANDS
 from lurker_lab.suites.storage.storage_smoke_cleanup import completed_command
 ''', getsource(retained_grant), getsource(verify_mounted_source), getsource(reconcile_storage),
                       getsource(retire_stopped_session), getsource(close_pending_session),
+                      getsource(crash_probe), getsource(release_interrupted_worker),
                       getsource(resume_directory), getsource(resume_vault), getsource(resume_release),
                       'print(json.dumps(resume_release(request)))'))
 

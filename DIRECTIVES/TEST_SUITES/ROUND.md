@@ -281,6 +281,15 @@ and the socket again before removal. A different file, an active process
 or a mount prevents removal. Keep the failed result. Verify the backing
 filesystem and the final storage inventory before release.
 
+For a FreeBSD R03 Cryptomator crash, match the saved interruption,
+failed close, mount, private journal and boot. Require the worker and
+monitor absent, the ready record, signal 9 and no close acknowledgement.
+Use the login account and the cached mount table. Only a unique writable
+FUSE entry matching source, mountpoint, owner and filesystem ID permits
+an ordinary unmount by that ID. Verify its absence before opening the
+mount directory. Require the original empty directory before removing
+the journal or releasing the UFS2 backing. Keep the crash verdict.
+
 For Mac R03, wait for FSKit to remove the test mount. Verify the recorded
 directory method and session, the private CLI and the original APFS image.
 Confirm that the worker has exited. Only the original Cryptomator monitor
