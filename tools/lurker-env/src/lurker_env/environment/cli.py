@@ -391,12 +391,17 @@ class UsageParser(argparse.ArgumentParser):
         self.exit(64, self.prog + ": " + message + "\n")
 
 
-def execute(args, site, selected):
+def execute(args, site, selected, *, shared=None):
     ssh_options()
     checking = selected if args.action in ("doctor", "inspect") else site.selected()
     if console.active():
         console.active().stage("Check hosts", 0, len(checking))
-    identities, errors = inspect_hosts(checking)
+    if shared:
+        # Each coordinator starts with its own target so identity probes overlap.
+        checking = sorted(checking, key=lambda host: host.id != selected[0].id)
+        identities, errors = inspect_hosts(checking, probe=shared.probe)
+    else:
+        identities, errors = inspect_hosts(checking)
     console.checkpoint()
     if args.action == "reboot":
         host = selected[0]

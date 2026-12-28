@@ -10,6 +10,7 @@ from lurker_env.common.control import Aborted, Gate
 from lurker_env.common.records import read_json
 from lurker_env.environment.cli import execute
 
+from .batch import RunInputs
 from .jobs import KINDS, Center, fingerprint, finish, operation_root
 
 
@@ -30,7 +31,10 @@ def perform(site, job, directory):
     with console.operation(root, KINDS[job["kind"]], [host.id], control=Gate(directory)) as output:
         try:
             console.checkpoint()
-            code = execute(args, site, [host])
+            shared = None
+            if job["kind"] != "doctor":
+                shared = RunInputs(directory.parent / "runs" / job["run_id"], site.sha256)
+            code = execute(args, site, [host], shared=shared)
         except Aborted as error:
             output.record(host.id, {"status": "aborted", "reason": str(error)})
             output.finish()

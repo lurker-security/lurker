@@ -188,7 +188,20 @@ def identify(transport: SSH) -> Identity:
     return parse_identity(transport.host, transport.shell(IDENTITY_PROBE).stdout)
 
 
-def inspect_hosts(hosts, transport_factory=SSH):
+def probe_machine(host, transport_factory):
+    """Keep the machine digest even if the alias has an invalid platform profile."""
+    machine = None
+    try:
+        raw = transport_factory(host).shell(IDENTITY_PROBE).stdout
+        value = probe_fields(host, raw).get("machine")
+        if value and value not in ("native:", "machine-id:", "ssh-key:"):
+            machine = hashlib.sha256(value.encode()).hexdigest()
+        return parse_identity(host, raw), machine, None
+    except (RemoteError, ValueError) as error:
+        return None, machine, str(error)
+
+
+def inspect_hosts(hosts, transport_factory=SSH, *, probe=probe_machine):
     """Probe the complete selection before returning any host eligible for changes."""
     identities = {}
     errors = {}
@@ -199,15 +212,13 @@ def inspect_hosts(hosts, transport_factory=SSH):
         console.checkpoint()
         if output:
             output.progress(host.id, "Checking SSH, sudo and machine identity", status="CHECKING")
-        try:
-            raw = transport_factory(host).shell(IDENTITY_PROBE).stdout
-            values = probe_fields(host, raw)
-            machine = values.get("machine")
-            if machine and machine not in ("native:", "machine-id:", "ssh-key:"):
-                machines.setdefault(hashlib.sha256(machine.encode()).hexdigest(), []).append(host.id)
-            identities[host.id] = parse_identity(host, raw)
-        except (RemoteError, ValueError) as error:
-            errors[host.id] = str(error)
+        identity, machine, error = probe(host, transport_factory)
+        if machine:
+            machines.setdefault(machine, []).append(host.id)
+        if error is not None:
+            errors[host.id] = error
+        else:
+            identities[host.id] = identity
         if output:
             output.checked(host.id, "SSH check failed" if host.id in errors else "SSH and sudo ready")
     for aliases in machines.values():
