@@ -150,7 +150,9 @@ class Output:
     def progress(self, host, detail, *, status="RUNNING", current=None, total=None):
         with self.lock:
             if host not in self.rows:
-                self.detail(host, detail)
+                # Site-wide duplicate checks must not pollute a per-host job log.
+                if not self.gate:
+                    self.detail(host, detail)
                 return
             message = clean(detail)
             values = dict(status=status.upper(), detail=message.splitlines()[0] if message else "",
@@ -314,7 +316,9 @@ class Output:
                           f"{self.title.upper()} {verdict} — {ready} ready, {blocked} blocked, {failed} failed"])
             text = "\n".join(lines) + "\n"
             atomic_bytes(self.root / "summary.log", text.encode("utf-8"))
-            self.detail("coordinator", text)
+            # Keep the diagnostic visible in a narrow live tail. The separate
+            # summary always retains the full report and local file locations.
+            self.detail("coordinator", lines[-1] if self.gate else text)
             self.finished = True
             self._erase()
             if not self.json_mode:

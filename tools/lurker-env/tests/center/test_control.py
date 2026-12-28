@@ -67,6 +67,7 @@ def test_coordinator_relays_controls_and_requires_matching_acknowledgement(tmp_p
     gate.send("pause", 7)
     with console.operation(tmp_path / "setup", "Setup", ["alpha"], control=gate) as output:
         output.progress("alpha", "Checking versions", current=3)
+        output.progress("beta", "Unrelated preflight")
         assert read_json(tmp_path / "progress.json")["current"] == 3
         with patch("lurker_env.environment.cli.remote_job") as call:
             call.return_value = {"status": "running", "ack": {"sequence": 6, "action": "run"}}
@@ -84,4 +85,8 @@ def test_coordinator_relays_controls_and_requires_matching_acknowledgement(tmp_p
             assert gate.acknowledged() == gate.intent()
         output.record("alpha", {"status": "aborted"})
         output.finish()
-    assert "SETUP ABORTED" in (tmp_path / "setup/summary.log").read_text()
+    summary = (tmp_path / "setup/summary.log").read_text()
+    assert "SETUP ABORTED" in summary and "LOG FILES" in summary
+    log = (tmp_path / "setup/process.log").read_text()
+    assert "Unrelated preflight" not in log and "LOG FILES" not in log
+    assert "SETUP ABORTED" in log and "Checking versions" in log
