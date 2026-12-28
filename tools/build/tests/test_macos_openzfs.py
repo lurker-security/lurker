@@ -61,3 +61,51 @@ int main(int argc, char **argv) {
             with self.subTest(code=code):
                 self.assertEqual(self.launch(sys.executable, "-c", "import os\n" + code, expected=1), b"")
         self.assertEqual(self.launch(self.runner.parent / "missing-command", expected=1), b"")
+
+
+@unittest.skipUnless(os.name == "posix" and shutil.which("cc"), "requires a POSIX C compiler")
+class CreateSupervisor(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.program = Path(temp.name) / "create"
+        harness = r"""
+#include "supervisor.h"
+static int worker(int argc, char **argv) {
+    if (argc < 2)
+        return 8;
+    signal(SIGTERM, SIG_IGN);
+    if (fork() == 0) {
+        puts("running");
+        fflush(stdout);
+        for (;;) pause();
+    }
+    for (;;) pause();
+}
+int main(int argc, char **argv) {
+    return supervise(worker, argc, argv, 1, argc == 2 ? 2 : 30);
+}
+"""
+        subprocess.run(["cc", "-Wall", "-Werror", "-I", NATIVE, "-x", "c", "-", "-o", cls.program],
+                       input=harness, text=True, check=True)
+
+    def test_preserve_child_exit_status(self):
+        with subprocess.Popen([self.program], stdin=subprocess.PIPE) as proc:
+            self.assertEqual(proc.wait(timeout=3), 8)
+
+    def test_timeout_and_owner_death_stop_the_entire_owned_group(self):
+        for action in ("timeout", "disconnect", "terminate"):
+            args = [self.program, action] + ([] if action == "timeout" else ["long"])
+            with self.subTest(action=action), subprocess.Popen(
+                    args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+                self.assertEqual(proc.stdout.readline(), b"running\n")
+                if action == "disconnect":
+                    proc.stdin.close()
+                elif action == "terminate":
+                    proc.terminate()
+                self.assertEqual(proc.wait(timeout=6), 124)
+                # An orphaned grandchild retaining either writer would prevent EOF.
+                proc.stdin.close()
+                proc.stdin = None
+                self.assertEqual(proc.communicate(timeout=2), (b"", b"OpenZFS create cancelled or timed out\n"))
