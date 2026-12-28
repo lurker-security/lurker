@@ -28,4 +28,14 @@ If the monitor cannot confirm a clean close of a writable FreeBSD CryFS
 session, the error also warns that [synced changes may be missing](CATALOGS/FOLDERS.md#backing-filesystem-limits).
 The warning preserves the original exit or signal details.
 
+On FreeBSD, a live Cryptomator JVM always uses managed close. If a mounted
+JVM dies, Lurker requires a recorded signal or nonzero exit without a close
+acknowledgement, the original boot, both recorded processes gone and an
+unchanged journal and encrypted directory. The cached mount table must show
+one writable FUSE mount matching the login user, FSID, source nonce and
+mountpoint. Lurker requests ordinary unmount by FSID only. It checks the
+table again before inspecting the original underlying directory. Busy or
+uncertain release preserves the journal. Confirmed cleanup removes the
+journal and reports the abnormal exit as a failure.
+
 See the [worker loss and recovery checks](../TEST_SUITES/REGRESSION.md).
