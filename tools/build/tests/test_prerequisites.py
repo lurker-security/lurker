@@ -117,10 +117,11 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         self.assertEqual(tools["readelf"], str(llvm))
         self.assertTrue(llvm.samefile(shutil.which("readelf", path=env["PATH"])))
 
-    def test_linux_checks_all_six_headers_individually(self):
+    def test_linux_checks_each_required_header_individually(self):
         self.install("pkg-config", 'if [ "$2" = xkbcommon-x11 ]; then echo unavailable >&2; exit 1; fi\necho 1.2')
         rows = self.observe("debian")
-        headers = ["fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig"]
+        headers = ["fuse", "fuse3", "xkbcommon", "xkbcommon-x11", "wayland-client", "fontconfig",
+                   "libgcrypt", "libargon2", "json-c", "uuid", "devmapper", "popt", "gpg-error"]
         self.assertEqual([key for key in rows if key.startswith("headers.")], ["headers." + name for name in headers])
         for library in headers:
             row = rows["headers." + library]
