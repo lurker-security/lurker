@@ -11,6 +11,9 @@ import unittest
 from lurker_lab.suites.storage.sqlite_profile import run_sqlite_profile, sqlite_profile_actions
 
 
+SUITE_SOURCE = Path(__file__).resolve().parents[2] / "src"
+
+
 class SQLiteProfileControls(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -27,7 +30,8 @@ class SQLiteProfileControls(unittest.TestCase):
         code = ('import json,sqlite3,sys;from lurker_lab.suites.storage.sqlite_profile import run_sqlite_profile;'
                 'print(json.dumps(run_sqlite_profile(sqlite3.connect(sys.argv[1],timeout=1),sys.argv[2])))')
         for phase in ('write', 'append', 'verify'):
-            output = subprocess.check_output([sys.executable, '-B', '-c', code, str(self.database), phase], text=True)
+            output = subprocess.check_output([sys.executable, '-B', '-c', code, str(self.database), phase],
+                                             cwd=SUITE_SOURCE, text=True)
             result = json.loads(output)
             self.assertEqual(result['status'], 'PASS')
             self.assertIsNone(result['first_failure'])
@@ -156,4 +160,4 @@ from lurker_lab.suites.storage.sqlite_profile import sqlite_profile_actions
 from lurker_lab.suites.storage.mounted_sqlite import sqlite_mount_actions
 assert sqlite_profile_actions('write') and sqlite_mount_actions('verify')
 '''
-        subprocess.run([sys.executable, '-B', '-c', code], check=True)
+        subprocess.run([sys.executable, '-B', '-c', code], cwd=SUITE_SOURCE, check=True)
