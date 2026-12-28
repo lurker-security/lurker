@@ -312,6 +312,16 @@ struct ParametersSnapshot {
 }
 impl ParametersSnapshot {
     fn new(source: &Path) -> AppResult<Self> {
+        // The login user can create the shared scratch parent before elevation.
+        // Only the checked root runtime can supply files for cgdconfig.
+        super::require_root()?;
+        Self::in_runtime(source, &crate::paths::runtime()?)
+    }
+
+    fn in_runtime(source: &Path, runtime: &Path) -> AppResult<Self> {
+        if !crate::paths::private(runtime) {
+            return Err(AppError::new("CGD requires a private runtime directory."));
+        }
         let file = OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -341,9 +351,7 @@ impl ParametersSnapshot {
             .and_then(|mut f| f.read_exact(&mut random))
             .map_err(|e| AppError::io("Failed to create private CGD parameter snapshot", e))?;
         let suffix: String = random.iter().map(|b| format!("{b:02x}")).collect();
-        let directory = crate::temporary_directory()
-            .map_err(|e| AppError::io("Prepare CGD snapshot directory", e))?
-            .join(format!("cgd-params-{}-{suffix}", std::process::id()));
+        let directory = runtime.join(format!("cgd-params-{}-{suffix}", std::process::id()));
         fs::DirBuilder::new()
             .mode(0o700)
             .create(&directory)
@@ -361,6 +369,15 @@ impl ParametersSnapshot {
         out.write_all(value.as_bytes())
             .map_err(|e| AppError::io("Failed to write CGD parameter snapshot", e))?;
         Ok(snapshot)
+    }
+
+    fn rekey_seed(&self, profile: &str) -> AppResult<tempfile::NamedTempFile> {
+        let value = normalize_generated(profile)?;
+        let mut seed = tempfile::NamedTempFile::new_in(&self.directory)
+            .map_err(|e| AppError::io("Failed to create CGD rekey seed", e))?;
+        seed.write_all(value.as_bytes())
+            .map_err(|e| AppError::io("Failed to write CGD rekey seed", e))?;
+        Ok(seed)
     }
 }
 impl Drop for ParametersSnapshot {
@@ -447,17 +464,17 @@ pub(crate) fn change_password(path: &Path, secrets: &crate::actions::Secrets) ->
     input.extend(password_input(&new, false)?);
     // -P selects a new salt with this application's exact Argon2id costs.
     // -G appends a storedkey component to preserve the existing volume key.
-    let seed = current.directory.join("seed");
     let profile = exec(
         CGDCONFIG,
         &args(&["-g", "-k", "argon2id", "-V", "ffs", "aes-xts", "512"]),
         None,
     )?;
-    fs::write(&seed, normalize_generated(&profile)?).map_err(io_error)?;
+    let seed = current.rekey_seed(&profile)?;
     let mut argv = args(&["-G", "-p", "-P"]);
-    argv.push(seed.into_os_string());
+    argv.push(seed.path().as_os_str().to_owned());
     argv.push(current.path.as_os_str().to_owned());
     let converted = exec(CGDCONFIG, &argv, Some(&input))?;
+    drop(seed);
     let converted = crate::actions::cgd::converted_profile(&converted)?;
     let mut candidate =
         tempfile::NamedTempFile::new_in(params.parent().unwrap()).map_err(io_error)?;
@@ -567,6 +584,89 @@ mod tests {
         fs::remove_dir_all(work).unwrap();
     }
     const PARAMS: &str = "algorithm aes-xts;\niv-method encblkno1;\nkeylength 512;\nverify_method ffs;\nkeygen argon2id {iterations 64; memory 42943; parallelism 2; version 19; salt AAAAgOI5SzGcFVKg64hWP3CRq2E=;};";
+
+    #[test]
+    fn cgd_snapshots_are_private_in_either_scratch_creation_order() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let work = crate::temporary_fixture().unwrap();
+        let source = work.path().join("image.cgdparams");
+        let params = normalize_generated(PARAMS).unwrap();
+        fs::write(&source, &params).unwrap();
+        let runtime = work.path().join("runtime");
+        fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
+        let scratch = work.path().join("scratch");
+
+        // Model the root runtime and the login-created sticky parent with
+        // separate disposable directories, without changing process identity.
+        let first = ParametersSnapshot::in_runtime(&source, &runtime).unwrap();
+        assert!(!scratch.exists());
+        fs::create_dir(&scratch).unwrap();
+        fs::set_permissions(&scratch, fs::Permissions::from_mode(0o1777)).unwrap();
+        let moved = scratch.join("image.cgdparams");
+        fs::rename(&source, &moved).unwrap();
+        let second = ParametersSnapshot::in_runtime(&moved, &runtime).unwrap();
+        assert_ne!(first.directory, second.directory);
+        fs::write(&moved, "replaced").unwrap();
+        for snapshot in [first, second] {
+            assert_eq!(snapshot.directory.parent(), Some(runtime.as_path()));
+            assert!(crate::paths::private(&snapshot.directory));
+            let info = fs::symlink_metadata(&snapshot.path).unwrap();
+            assert!(info.is_file());
+            assert_eq!(info.uid(), crate::effective_uid());
+            assert_eq!(info.mode() & 0o7777, 0o600);
+            assert_eq!(info.nlink(), 1);
+            assert_eq!(fs::read_to_string(&snapshot.path).unwrap(), params);
+        }
+        assert_eq!(fs::read_dir(&runtime).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(&scratch).unwrap().count(), 1);
+        assert_eq!(fs::read_to_string(&moved).unwrap(), "replaced");
+    }
+
+    #[test]
+    fn cgd_rekey_removes_private_seed_and_snapshot_on_error() {
+        let work = crate::temporary_fixture().unwrap();
+        let runtime = work.path().join("runtime");
+        fs::DirBuilder::new().mode(0o700).create(&runtime).unwrap();
+        let source = work.path().join("image.cgdparams");
+        let params = normalize_generated(PARAMS).unwrap();
+        fs::write(&source, &params).unwrap();
+        let rekey = || -> AppResult<()> {
+            let current = ParametersSnapshot::in_runtime(&source, &runtime)?;
+            let seed = current.rekey_seed(PARAMS)?;
+            assert_eq!(seed.path().parent(), Some(current.directory.as_path()));
+            assert_eq!(fs::metadata(seed.path()).unwrap().mode() & 0o7777, 0o600);
+            assert_eq!(fs::read_to_string(seed.path()).unwrap(), params);
+            Err(AppError::new("Conversion failed"))
+        };
+        assert_eq!(rekey().unwrap_err().message, "Conversion failed");
+        assert_eq!(fs::read_dir(&runtime).unwrap().count(), 0);
+        assert_eq!(fs::read_to_string(&source).unwrap(), params);
+    }
+
+    #[test]
+    fn cgd_snapshot_refuses_untrusted_runtime_and_unprivileged_callers() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        let work = crate::temporary_fixture().unwrap();
+        let source = work.path().join("image.cgdparams");
+        fs::write(&source, normalize_generated(PARAMS).unwrap()).unwrap();
+        if crate::effective_uid() != 0 {
+            assert!(ParametersSnapshot::new(&source).is_err());
+        }
+        let runtime = work.path().join("runtime");
+        let target = work.path().join("target");
+        fs::DirBuilder::new().mode(0o700).create(&target).unwrap();
+        symlink(&target, &runtime).unwrap();
+        assert!(ParametersSnapshot::in_runtime(&source, &runtime).is_err());
+        assert_eq!(fs::read_dir(&target).unwrap().count(), 0);
+        fs::remove_file(&runtime).unwrap();
+        fs::create_dir(&runtime).unwrap();
+        fs::set_permissions(&runtime, fs::Permissions::from_mode(0o1777)).unwrap();
+        assert!(ParametersSnapshot::in_runtime(&source, &runtime).is_err());
+        assert_eq!(fs::read_dir(&runtime).unwrap().count(), 0);
+    }
+
     #[test]
     fn native_output_is_normalized_and_executable_keygens_rejected() {
         let params = normalize_generated(PARAMS).unwrap();

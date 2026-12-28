@@ -18,7 +18,7 @@ from lurker_lab.suites.storage.storage_recipe import storage_case_recipe
 
 
 def cgd_temporary_parent(path):
-    """Observe the shared snapshot parent. Do not open it or change it."""
+    """Record the former CGD scratch parent without opening or changing it."""
     try:
         info = path.lstat()
     except FileNotFoundError:
