@@ -77,6 +77,27 @@ def test_host_edits_and_submissions_require_a_current_revision(workspace):
     asyncio.run(exercise())
 
 
+def test_ambiguous_and_oversize_requests_never_dispatch(workspace, tmp_path):
+    async def exercise():
+        async with client(workspace) as browser:
+            headers = AUTH | {"Content-Type": "application/json"}
+            revision = workspace.snapshot()["revision"]
+            payload = '{"kind":"doctor","hosts":["first"],"hosts":"all","revision":"' + revision + '"}'
+            response = await browser.post("/api/jobs", headers=headers, data=payload)
+            assert response.status == 400 and "duplicate" in (await response.json())["error"]
+            host = (
+                '{"action":"edit","name":"first","fields":{"ssh":"original","ssh":"unexpected"},'
+                '"revision":"' + revision + '"}'
+            )
+            assert (await browser.post("/api/hosts", headers=headers, data=host)).status == 400
+            large = await browser.post("/api/jobs", headers=headers, data=" " * 70000)
+            assert large.status == 413 and large.headers["Cache-Control"] == "no-store"
+            assert workspace.snapshot()["revision"] == revision
+            assert not workspace.snapshot()["jobs"] and not (tmp_path / "ssh.calls").exists()
+
+    asyncio.run(exercise())
+
+
 def test_api_shares_controls_and_logs_with_detached_workers(workspace, tmp_path):
     (tmp_path / "hold").touch()
     (tmp_path / "offline").touch()

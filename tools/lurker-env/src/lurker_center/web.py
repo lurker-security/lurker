@@ -6,6 +6,8 @@ from pathlib import Path
 
 from aiohttp import web
 
+from lurker_env.common.records import load_json
+
 from .jobs import Center
 
 DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
@@ -24,7 +26,8 @@ HEADERS = {
 async def body(request, *required, optional=()):
     if request.content_type != "application/json":
         raise ValueError("Expected a JSON request")
-    data = await request.json()
+    # Accept each setting exactly once, including nested host fields.
+    data = load_json(await request.read())
     if (
         not isinstance(data, dict)
         or not set(required) <= data.keys()
