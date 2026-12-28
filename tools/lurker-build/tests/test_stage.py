@@ -72,6 +72,13 @@ time.sleep(60)
             self.assertEqual(record["command"], command)
             self.assertEqual(record["detail"], "Build · " + detail)
 
+    def test_failed_source_check_names_the_log_in_the_job_inspector(self):
+        recipe = {"timeout_seconds": 10,
+                  "assertions": [{"id": "cargo-test-exit", "comparison": "exact", "expected": 0}]}
+        stage = Stage(self.root, "B02", recipe, self.stage.deadline, stages=("B01", "B02"))
+        with self.assertRaisesRegex(BuildStopped, "cargo test.*101.*b02-cargo-test-exit.txt"):
+            stage.command("cargo-test-exit", [sys.executable, "-c", "raise SystemExit(101)"], self.root, {})
+
     def test_macos_progress_uses_actual_release_and_validation_recipes(self):
         from lurker_build.engine import pipeline, validation
         for plan, current, total in ((pipeline.recipes("macos", "1.0.0"), 0, 1),

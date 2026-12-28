@@ -52,8 +52,11 @@ def validate_sources(job, inputs, identity, roots, request, report, space):
             report["retained"].extend(stage.retained)
             if stage.cleanup in {"unknown", "retained"}:
                 report["retained"].append({"kind": "workspace", "stage": name})
-    for status in ("FAIL", "ERROR", "ABORTED", "BLOCKED"):
-        for stage in report["stages"]:
-            if stage["status"] == status:
-                raise BuildStopped(status, stage["stage"] + " " + stage["problem"])
+    issues = [stage for stage in report["stages"] if stage["status"] != "PASS"]
+    if issues:
+        # Keep verdict precedence and show independent failures together in all three clients.
+        priority = ("FAIL", "ERROR", "ABORTED", "BLOCKED")
+        issues.sort(key=lambda stage: priority.index(stage["status"]))
+        summary = "\n".join(stage["stage"] + " " + stage["problem"] for stage in issues)
+        raise BuildStopped(issues[0]["status"], summary)
     report["status"] = "PASS"

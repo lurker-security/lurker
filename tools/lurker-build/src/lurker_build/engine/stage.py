@@ -146,6 +146,9 @@ class Stage:
                               "duration_ms": duration_ms, "log": log})
         if status != "PASS":
             problem = identifier
+            if identifier in {"cargo-check-exit", "cargo-test-exit", "unittest-exit"} and log and exit_value:
+                command = "Script tests" if identifier == "unittest-exit" else identifier.removesuffix("-exit").replace("-", " ")
+                problem = f"{command} failed (exit {exit_value}) · {Path(log).name}"
             if identifier in {"native-build-exit", "native-package-exit"} and exit_value:
                 problem += f" (exit {exit_value})"
                 paths = self.record.get("failed_logs") or [log]

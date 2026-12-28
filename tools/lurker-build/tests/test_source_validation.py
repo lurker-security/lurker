@@ -33,9 +33,11 @@ class SourceValidationTests(unittest.TestCase):
         for name in ("workspace_check", "workspace_tests", "script_tests"):
             self.enterContext(patch.object(validation, name, action))
         inputs = SimpleNamespace(tools=dict.fromkeys(("cc", "rustc", "cargo", "make")))
-        with self.assertRaisesRegex(BuildStopped, "B01 source-clean"):
+        with self.assertRaisesRegex(BuildStopped, "B01 source-clean") as caught:
             validation.validate_sources(job, inputs, SimpleNamespace(host_id="debian"), {},
                                         {"lockfile_sha256": "b" * 64, "deadline": "2099-01-01T00:00:00Z"},
                                         report, capacity)
+        self.assertEqual(caught.exception.status, "FAIL")
+        self.assertIn("B03 Insufficient storage", str(caught.exception))
         self.assertEqual([stage["status"] for stage in report["stages"]], ["FAIL", "PASS", "BLOCKED", "PASS"])
         self.assertTrue((job / "output/logs/b01-observation-source.txt").is_file())
