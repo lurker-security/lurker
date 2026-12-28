@@ -1,3 +1,4 @@
+import csv
 from dataclasses import replace
 from pathlib import Path
 
@@ -98,3 +99,27 @@ def test_operator_campaigns_require_supported_groups(tmp_path):
             campaigns(tmp_path / "site.toml")
     path.write_text("[default]\nlabel='Storage'\ngroups=['cli-directory','cli-vault']")
     assert campaigns(tmp_path / "site.toml")["default"]["label"] == "Storage"
+
+
+def test_private_exports_count_each_configured_package_target_once(lab, tmp_path):
+    from lurker_lab.suites.cli import main
+    from lurker_test_suites.site import edit_host
+
+    site = edit_host(lab, "remove", "debian", {})
+    site = edit_host(site, "add", "blue", {"ssh": "blue", "target": "ubuntu", "output_root": "/lab"})
+    expected = Catalog(site).matrix("default")
+    assert expected and all(row["cells"].keys() == {"ubuntu", "blue"} for row in expected)
+    page = tmp_path / "catalog.html"
+    options = ["inventory", "--config", str(site.path), "--output", str(page)]
+    assert main(options) == 0
+    html = page.read_text()
+    assert "Site selection" in html and "1 build host" in html and "1 build hosts" not in html
+    assert html.count('data-host="ubuntu"') == len(expected)
+    assert 'data-host="debian"' not in html
+    assert main(options + ["--check"]) == 0
+    sheet = tmp_path / "site.csv"
+    assert main(["inventory", "--config", str(site.path), "--csv", "--output", str(sheet)]) == 0
+    with sheet.open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == len(expected)
+    assert all(row["debian"] == "-" and row["ubuntu"] == "X" for row in rows)

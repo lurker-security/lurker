@@ -56,6 +56,9 @@ The [generator](../../tools/lurker-test-suites/src/lurker_lab/suites/planning/in
 [inventory template](../../tools/lurker-test-suites/templates/test-cases.html.j2).
 After a change, run the first two commands from the repository root.
 Use the third command for a separate list with private site permissions.
+Private HTML and CSV exports include assignments for configured native targets.
+Hosts sharing a target use the same case keys. The [command center](COMMAND_CENTER.md)
+keeps a separate matrix column for each named machine.
 
 ```bash
 ./tools/lurker-test-suites/lurker_test.py inventory

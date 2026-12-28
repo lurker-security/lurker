@@ -197,13 +197,13 @@ def add_site_argument(parser):
                         help="override the private host inventory (default: tools/lurker-test-suites/conf/site.toml)")
 
 
-def load_site(path: Path, *, package_qa=False) -> Site:
+def load_site(path: Path, *, package_qa=False, managed=False) -> Site:
     path = path.resolve()
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
-    return parse_site(path, data, package_qa=package_qa)
+    return parse_site(path, data, package_qa=package_qa, managed=managed)
 
 
 def parse_site(path, data, *, package_qa=False, managed=False):

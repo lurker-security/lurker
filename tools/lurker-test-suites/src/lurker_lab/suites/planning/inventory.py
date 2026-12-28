@@ -9,7 +9,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
+from lurker_lab.common.inventory import default_site_path, load_site
 from lurker_lab.common.records import atomic_bytes, json_bytes, load_json
 from lurker_lab.suites.planning.catalog import DIMENSIONS
 from lurker_lab.suites.planning.exclusions import load_exclusions
@@ -27,8 +27,11 @@ SECTIONS = {"common": "All hosts", "shared": "Some hosts", "unique": "One host"}
 
 
 def selected_cases(config):
-    site = load_site(config or ROOT / "conf/site.toml.example", package_qa=True)
-    hosts = [h.id for h in site.selected()]
+    site = load_site(config or ROOT / "conf/site.toml.example", package_qa=True, managed=config is not None)
+    # The historical HTML and CSV formats have one column per package target.
+    hosts = sorted({host.id for host in site.selected()})
+    if not hosts:
+        raise ValueError("Add a host before exporting a private inventory.")
     catalog, rows = assigned_catalog(hosts, {}, load_exclusions(site))
     return {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] not in OPERATIONS}
 
@@ -60,7 +63,7 @@ def inventory(cases):
         code, *values = key.split("/")
         parameters = dict(zip(DIMENSIONS, values, strict=True))
         hosts = sorted(host for group in sets.values() for host in group)
-        name = "common" if len(hosts) == len(HOST_IDS) else "unique" if len(hosts) == 1 else "shared"
+        name = "unique" if len(hosts) == 1 else "common" if len(hosts) == len(totals) else "shared"
         entries = [dict(group=group, check=index, status=status, reason=reason, hosts=members)
                    for (group, index, status, reason), members in sorted(sets.items())]
         sections[name].append(dict(key=key, code=code, hosts=hosts, parameters=parameters, routes=entries))
