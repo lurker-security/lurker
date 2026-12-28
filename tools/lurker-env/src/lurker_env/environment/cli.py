@@ -306,13 +306,13 @@ def run_host(site, host, identity, profile, directory, manifest, *, observe_only
                   "remote_root": job_root, "lock_retained": retained}
     except (OSError, ValueError, RuntimeError) as error:
         record = {"status": "blocked", "reason": str(error), "remote_root": job_root, "lock_retained": True}
+    # A failed identity check can precede log collection. Until we can observe
+    # the original worker, keep reconnect available and prevent a fresh retry.
+    if ((observe_only or (logs and request.get("managed"))) and record.get("lock_retained")
+            and state.get("status") not in ("terminal", "stopped")
+            and not (observe_only and state.get("status") == "absent")):
+        record["can_reconnect"] = True
     if logs:
-        # A transport failure can leave an active or paused native worker.
-        # A terminal failure instead requires normal recovery of the retained lock.
-        if (request.get("managed") and record.get("lock_retained")
-                and state.get("status") not in ("terminal", "stopped")
-                and not (observe_only and state.get("status") == "absent")):
-            record["can_reconnect"] = True
         logs.sync(final=True)
     atomic_json(local / "result.json", record)
     if not console.active():

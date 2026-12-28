@@ -130,6 +130,12 @@ def test_observation_only_requires_the_original_request_and_cannot_dispatch(work
         atomic_json(path, request)
         assert "does not match" in reconnect()["reason"]
         observe.assert_not_called()
+        different = identity.record() | {"machine": "another-machine"}
+        atomic_json(path, request | {"token": "token", "identity": different})
+        mismatch = reconnect()
+        assert "host identity changed" in mismatch["reason"]
+        assert mismatch["lock_retained"] and mismatch["can_reconnect"]
+        observe.assert_not_called()
         atomic_json(path, request | {"token": "token"})
         observe.side_effect = [
             RemoteError("offline"),
