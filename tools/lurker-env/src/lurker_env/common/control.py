@@ -12,6 +12,19 @@ class Aborted(Exception):
     """A safe boundary was reached after an explicit abort request."""
 
 
+def owns_lease(directory):
+    """An active coordinator holds an exclusive lock across exec and dispatch."""
+    try:
+        with (directory / "lease").open("r+b") as lease:
+            try:
+                fcntl.flock(lease, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+    except FileNotFoundError:
+        pass
+    return False
+
+
 class Gate:
     """The coordinator requests a state. Only the executing process can acknowledge it."""
 
@@ -43,8 +56,12 @@ class Gate:
         if intent and intent == self.intent() and intent != self.acknowledged():
             atomic_json(self.receipt, intent)
 
-    def checkpoint(self):
+    def checkpoint(self, *, require_coordinator=False):
         while True:
+            # A local playbook cannot be reattached after its coordinator dies.
+            # Native remote workers can be observed again and retain their gate.
+            if require_coordinator and not owns_lease(self.root):
+                raise Aborted("Env coordinator lost. Stopped before starting another Ansible task.")
             intent = self.intent()
             if intent["sequence"]:
                 self.acknowledge(intent)

@@ -24,7 +24,7 @@ class CallbackModule(CallbackBase):
             sys.path.pop(0)
 
         try:
-            Gate(root).checkpoint()
+            Gate(root).checkpoint(require_coordinator=True)
         except Aborted as error:
             self._display.display(str(error))
             raise SystemExit(99) from None

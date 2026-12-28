@@ -79,7 +79,9 @@ one host and uses the saved upgrade choice and product commit. If the host
 settings changed, a new submission is required. A coordinator that loses
 its process lease leaves an interrupted attempt. Clients reconcile the
 queue when they next connect. Env never automatically repeats an
-interrupted job.
+interrupted job. A managed playbook checks its coordinator's lease between
+tasks and while paused. If that coordinator disappears, the playbook stops
+at the next checkpoint. Inspect the machine lock before retrying.
 
 If a managed setup worker may still own the operation, `reconnect JOB_ID`
 reestablishes observation and control for the original attempt. Env checks

@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from lurker_env.common.console import clean
-from lurker_env.common.control import Gate
+from lurker_env.common.control import Gate, owns_lease
 from lurker_env.common.inventory import HOST_IDS
 from lurker_env.common.layout import setup_base
 from lurker_env.common.records import atomic_json, json_bytes, read_json
@@ -52,16 +52,6 @@ def worker_request_exists(site, job):
 
 def active(job):
     return job["started_at"] is not None and job["status"] not in TERMINAL
-
-
-def owns_lease(directory):
-    """Detect coordinator loss without sending signals to possibly recycled PIDs."""
-    with (directory / "lease").open("a") as lease:
-        try:
-            fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return True
-        return False
 
 
 def finish(job, status, detail, **result):
