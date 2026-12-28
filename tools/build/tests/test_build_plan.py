@@ -38,6 +38,8 @@ class BuildPlanTests(unittest.TestCase):
             data.mkdir(parents=True)
             (data / "folders.json").write_text('{"gocryptfs":{"go_minimum":"1.29"}}')
             (data / "setup.json").write_text('{"jdk":{"minimum":28}}')
+            manifest = "tools/common/src/lurker_lab/common/dependencies/netbsd-hammer2.json"
+            (repo / manifest).write_bytes((Path(__file__).resolve().parents[3] / manifest).read_bytes())
             profiles = repo / "tools/environment/src/profiles"
             profiles.mkdir(parents=True)
             (profiles / "debian.json").write_text('{"id":"debian","release_pattern":"stable"}')
@@ -72,7 +74,7 @@ class BuildPlanTests(unittest.TestCase):
                 elapsed = datetime.fromisoformat(record["deadline"]) - datetime.fromisoformat(record["created"])
                 self.assertEqual(elapsed, limit)
             self.assertEqual(plan["targets"]["debian"]["minimums"], {"go": "1.29", "java": 28})
-            self.assertEqual(len(plan["dependencies"]), 3)
+            self.assertEqual(len(plan["dependencies"]), 4)
             self.assertEqual(plan["lockfile_sha256"], hashlib.sha256(b"committed").hexdigest())
             self.assertEqual(set(plan["assets"]), (set(ASSETS) | set(MAC_ASSETS)) - {missing})
             self.assertEqual(plan["version"], "1.2.3")
