@@ -290,6 +290,16 @@ an ordinary unmount by that ID. Verify its absence before opening the
 mount directory. Require the original empty directory before removing
 the journal or releasing the UFS2 backing. Keep the crash verdict.
 
+For a timed-out Mac V01 Apple ZFS create before pool identification,
+match the staged image inode, original process records, private registry
+and sole unmounted 512 MiB attachment. The old guardian recorded no
+privileged child identities. Wait for sudo, zpool and diskutil to exit.
+Never signal them by name. Require an empty pool inventory, four absent
+labels, the original mount table and no device references before ordinary
+detach. A partial pool or any ambiguous observation retains the image
+and lock. Verify the original inventory and references again before
+retiring the journal and restoring the package.
+
 For Mac R03, wait for FSKit to remove the test mount. Verify the recorded
 directory method and session, the private CLI and the original APFS image.
 Confirm that the worker has exited. Only the original Cryptomator monitor
