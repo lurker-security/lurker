@@ -187,7 +187,7 @@ def shared_layout(config):
 def default_site_path() -> Path:
     """Use the launcher's checkout, or the working directory for installed commands."""
     package = Path(__file__).resolve().parents[1]
-    if package.parts[-4:] == ("tools", "lurker-test-suites", "src", "lurker_lab"):
+    if package.parent.name == "src" and (package.parents[1] / "conf").is_dir():
         return package.parents[1] / "conf/site.toml"
     return Path("tools/lurker-test-suites/conf/site.toml")
 

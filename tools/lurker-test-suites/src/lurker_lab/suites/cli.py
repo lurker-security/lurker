@@ -56,8 +56,11 @@ def recover_host(root, site, host):
 
 
 def main(argv=None):
+    from lurker_test_suites import cli as center
+
     parser = UsageParser(prog=sys.argv[0])
     commands = parser.add_subparsers(dest="action", required=True)
+    center.add_commands(commands)
     inventory.add_arguments(commands.add_parser("inventory", help="generate or check the case catalog and selection CSV"))
     comparison = commands.add_parser("compare", help="replay and compare three complete package rounds offline")
     comparison.add_argument("archives", nargs=3, type=Path, metavar="ROUND_DIRECTORY")
@@ -98,10 +101,10 @@ def main(argv=None):
     pilot.add_argument("--case", action="append", dest="case_keys", default=[], help="case ID or full case key")
     abort = commands.add_parser("abort", help="stop this round after each active case and publish a partial report")
     add_site_argument(abort)
-    abort.add_argument("--round", required=True)
+    center.add_job_option(abort)
     collect = commands.add_parser("collect")
     add_site_argument(collect)
-    collect.add_argument("--round", required=True)
+    center.add_job_option(collect)
     collect.add_argument("--no-wait", action="store_true")
     recover = commands.add_parser("recover", help="restore a verified installation or a refused test prompt")
     add_site_argument(recover)
@@ -109,6 +112,8 @@ def main(argv=None):
     recover.add_argument("--host", choices=("macos", "gentoo", "freebsd", *BSD_HOSTS, *PROMPT_HOSTS), required=True)
     args = parser.parse_args(argv)
     try:
+        if getattr(args, "center", False) or getattr(args, "job_id", None) is not None:
+            return center.execute(args)
         if args.action == "inventory":
             inventory.generate(args, parser)
             return 0
