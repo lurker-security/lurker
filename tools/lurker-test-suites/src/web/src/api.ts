@@ -16,11 +16,11 @@ export function takeSession() {
 async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers = new Headers()
   headers.set("Authorization", "Bearer " + token)
-  if (body) headers.set("Content-Type", "application/json")
+  if (body && !(body instanceof FormData)) headers.set("Content-Type", "application/json")
   const response = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     signal,
     mode: "same-origin",
     credentials: "omit",
@@ -30,6 +30,18 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
   const data = await response.json()
   if (!response.ok) throw new Error(data.error || "The coordinator rejected this request.")
   return data as T
+}
+
+function runBody({ files, ...selection }: Selection) {
+  if (!files?.size) return selection
+  // Keep the exact name in JSON so multipart header escaping cannot change it.
+  const build_files = Object.fromEntries(
+    Array.from(files, ([host, file]) => [host, { name: file.name, bytes: file.size }]),
+  )
+  const body = new FormData()
+  body.append("selection", JSON.stringify({ ...selection, build_files }))
+  for (const [host, file] of files) body.append(host, file, "package")
+  return body
 }
 
 export const api = {
@@ -44,6 +56,6 @@ export const api = {
     request<string>("log?" + new URLSearchParams({ id, key }), undefined, signal),
   host: (action: "add" | "edit" | "remove", name: string, fields: Partial<HostFields>, revision: string) =>
     request<Host[]>("host", { action, name, fields, revision }),
-  run: (selection: Selection) => request<Job[]>("run", selection),
+  run: (selection: Selection) => request<Job[]>("run", runBody(selection)),
   control: (id: string, action: Action) => request<Job[]>("control", { id, action }),
 }

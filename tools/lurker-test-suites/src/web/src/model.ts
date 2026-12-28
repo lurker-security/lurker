@@ -28,6 +28,8 @@ export type Job = {
   status: string
   host_status?: string
   build: string
+  build_file?: string
+  package_bytes?: number
   package: string | null
   suite_commit: string
   created: string
@@ -71,6 +73,7 @@ export type Overview = {
   campaigns: Record<string, Campaign>
   groups: Record<string, string>
   builds: Build[]
+  package_suffixes: Record<string, string>
   package_root: string
   parallel_hosts: number
   jobs: Job[]
@@ -78,7 +81,8 @@ export type Overview = {
 export type Selection = {
   campaign: string
   hosts: string[]
-  build: string
+  build: string | null
+  files?: ReadonlyMap<string, File>
   matrix: Matrix | null
   revision: string
 }

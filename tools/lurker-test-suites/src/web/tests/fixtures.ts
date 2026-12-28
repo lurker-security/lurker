@@ -41,6 +41,7 @@ export const dashboard: Overview = {
     files: { label: "File encryption", groups: ["cli-file"] },
   },
   builds: [{ id: build, targets: ["debian", "ubuntu"] }],
+  package_suffixes: { debian: ".deb", ubuntu: ".deb", macos: ".dmg" },
   groups: { "cli-file": "File encryption" },
   package_root: "/fixture/packages",
   parallel_hosts: 2,
