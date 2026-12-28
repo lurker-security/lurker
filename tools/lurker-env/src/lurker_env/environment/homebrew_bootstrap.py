@@ -4,7 +4,6 @@ import subprocess
 
 from lurker_env.common.transport.ssh import RemoteError
 
-
 PROBE = r'''
 set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin

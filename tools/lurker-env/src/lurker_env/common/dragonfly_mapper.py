@@ -1,10 +1,9 @@
 """Inspect stock DragonFly mapper targets and provide the checked native loader."""
 
 import os
-from pathlib import Path
 import stat
 import subprocess
-
+from pathlib import Path
 
 TARGETS = {'crypt', 'linear'}
 EXPECTED = {'control': True, 'targets': sorted(TARGETS)}

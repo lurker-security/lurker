@@ -7,12 +7,11 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import shlex
 import subprocess
 import time
-
+from pathlib import Path
 
 SCRIPT = Path(__file__).resolve()
 NATIVE = SCRIPT.parents[5] / "lurker/native/openbsd/lkl"

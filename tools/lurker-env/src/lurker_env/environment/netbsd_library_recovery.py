@@ -1,12 +1,13 @@
 """Bind native library recovery to the original setup request and live identity."""
 
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.inventory import Host
 from lurker_env.common.records import read_json, sha256_file
 from lurker_env.common.transport.ssh import IDENTITY_PROBE, parse_identity
+
 from .netbsd_library_rollback import execute
 
 

@@ -1,13 +1,12 @@
 """Launch and observe a detached guest job using base POSIX utilities."""
 
 import hashlib
-from pathlib import PurePosixPath
 import re
 import shlex
+from pathlib import PurePosixPath
 
 from lurker_env.common.records import json_bytes
 from lurker_env.common.transport.ssh import RemoteError
-
 
 CONTROL = r'''
 set -eu

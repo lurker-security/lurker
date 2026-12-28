@@ -1,7 +1,7 @@
-from pathlib import Path
 import tempfile
-from unittest.mock import patch
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from lurker_env.common.records import atomic_json, sha256_file
 from lurker_env.environment.gnupg_recovery import reconcile

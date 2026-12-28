@@ -1,12 +1,11 @@
 """Private scratch space for lab jobs. Never use an installed app directory."""
 
 import os
-from pathlib import Path
 import stat
 import sys
+from pathlib import Path
 
 from .source import private_directory
-
 
 BASE = Path("/opt/srv/build/lurker" if sys.platform == "darwin" else "/srv/build/lurker")
 

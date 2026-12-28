@@ -2,7 +2,6 @@
 
 from lurker_env.common.dependencies import inputs
 
-
 JDK_MINIMUM = inputs("setup")["jdk"]["minimum"]
 
 

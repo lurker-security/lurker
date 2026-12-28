@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Input consistency controls only: no compiler, LKL/FUSE/storage or install."""
-from pathlib import Path
 import importlib.util
 import json
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 SPEC = importlib.util.spec_from_file_location(

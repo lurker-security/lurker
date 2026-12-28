@@ -1,16 +1,15 @@
-from contextlib import ExitStack
-from dataclasses import replace
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from contextlib import ExitStack
+from dataclasses import replace
+from pathlib import Path
 from unittest.mock import patch
 
 from lurker_env.common.inventory import load_site
 from lurker_env.common.transport.ssh import Identity
 from lurker_env.environment.inspection import inspect_native
 from lurker_env.environment.profiles import load_profile
-
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "conf/site.toml.example"
 
@@ -67,8 +66,9 @@ class DoctorCommandTests(unittest.TestCase):
     def invoke(self, *options, offline=None, no_python=False, inventory_error=False, brew="ready", xcode="yes", host_lock=None):
         from contextlib import redirect_stdout
         from io import StringIO
-        from lurker_env.environment.cli import main
+
         from lurker_env.common.transport.ssh import NATIVE_IDENTITIES
+        from lurker_env.environment.cli import main
 
         def identities(hosts):
             results = {}

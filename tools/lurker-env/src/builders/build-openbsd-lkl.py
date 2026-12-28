@@ -8,7 +8,6 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import shutil
@@ -18,6 +17,7 @@ import sys
 import tarfile
 import time
 import urllib.request
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 DEPENDENCIES = ROOT / "tools/lurker-env/src/lurker_env/common/dependencies"

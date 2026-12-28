@@ -1,17 +1,23 @@
-from dataclasses import asdict
-from pathlib import Path
 import os
 import subprocess
 import sys
-import time
-import zipfile
-from unittest.mock import patch
 import tempfile
+import time
 import unittest
+import zipfile
+from dataclasses import asdict
+from pathlib import Path
+from unittest.mock import patch
 
 from lurker_env.common.inventory import load_site
-from lurker_env.common.transport.jobs import birth_signature, launch_job, live_identity, observe_job, process_identity
 from lurker_env.common.records import atomic_json, sha256_file
+from lurker_env.common.transport.jobs import (
+    birth_signature,
+    launch_job,
+    live_identity,
+    observe_job,
+    process_identity,
+)
 
 
 class JobTests(unittest.TestCase):

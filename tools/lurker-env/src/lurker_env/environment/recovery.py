@@ -1,17 +1,16 @@
 """Reconcile a terminal setup failure before releasing its retained lock."""
 
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.layout import setup_base, setup_directory
-from lurker_env.common.transport.jobs import live_identity
 from lurker_env.common.lock import HostLock
 from lurker_env.common.records import atomic_json, read_json, sha256_file
 from lurker_env.common.source import package_tools, private_directory, transfer_file, worker_tools
+from lurker_env.common.transport.jobs import live_identity
 from lurker_env.common.transport.ssh import SSH
 from lurker_env.common.version import tools_identity
-
 
 PACKAGE_PROCESSES = {
     "apt", "apt-get", "dpkg", "dnf", "dnf5", "rpm", "zypper", "pacman", "emerge",

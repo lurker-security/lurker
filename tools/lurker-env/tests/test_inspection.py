@@ -1,14 +1,20 @@
-from dataclasses import replace
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 from lurker_env.common.inventory import load_site
 from lurker_env.common.source import package_tools
-from lurker_env.common.transport.ssh import IDENTITY_PROBE, NATIVE_IDENTITIES, RemoteCommandError, parse_identity, probe_fields
+from lurker_env.common.transport.ssh import (
+    IDENTITY_PROBE,
+    NATIVE_IDENTITIES,
+    RemoteCommandError,
+    parse_identity,
+    probe_fields,
+)
 from lurker_env.environment.inspection import packages
 from lurker_env.environment.profiles import load_profile
 

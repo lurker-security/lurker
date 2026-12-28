@@ -4,8 +4,8 @@ from pathlib import Path
 
 from lurker_env.common.dragonfly import last_setting
 from lurker_env.common.records import atomic_json
-from .packages import command
 
+from .packages import command
 
 CONFIGURE = r'''
 set -eu

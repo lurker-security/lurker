@@ -1,14 +1,15 @@
 """Collect explicit tool and native access observations for setup receipts."""
 
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.checks.probes import capability, resolve_tool, tool_environment
 from lurker_env.common.recipes.component_proof import trusted_path
 from lurker_env.common.recipes.release_profile import BSD_FILESYSTEM_TOOLS, TCPLAY_LIBRARY
+
 from .sdk_inputs import JDK_MINIMUM
 
 

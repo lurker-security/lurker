@@ -1,12 +1,11 @@
+import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from lurker_env.common.inventory import load_site
 from lurker_env.environment.java_sdk import MODULES, inspect
 from lurker_env.environment.sdk_inputs import JDK_MINIMUM
-
 
 JAVA = f'''#!/bin/sh
 if [ "$1" = -XshowSettings:properties ]; then

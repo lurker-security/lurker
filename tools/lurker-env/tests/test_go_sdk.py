@@ -1,13 +1,12 @@
-from dataclasses import replace
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import replace
+from pathlib import Path
 from unittest.mock import patch
 
 from lurker_env.common.inventory import load_site
 from lurker_env.environment.go_sdk import GO_MINIMUM, inspect, suitable
-
 
 GO_VERSION = GO_MINIMUM + ".0" if GO_MINIMUM.count(".") == 1 else GO_MINIMUM
 COMPILER = f"go version go{GO_VERSION} linux/amd64"

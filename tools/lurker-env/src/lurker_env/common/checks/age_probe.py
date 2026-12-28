@@ -1,12 +1,12 @@
 """Check a native upstream hybrid age round trip in an isolated fixture."""
 
-from pathlib import Path
 import tempfile
+from pathlib import Path
 
 from lurker_env.common.records import atomic_json
+
 from .probe_commands import ProbeCommands
 from .probes import capability, resolve_tool
-
 
 PAYLOAD = b"Lurker setup capability probe.\nUnicode: Vi\xe1\xbb\x87t Nam.\n"
 

@@ -6,8 +6,8 @@ from lurker_env.environment.bsd_packages import inventory
 
 class BSDPackageTests(unittest.TestCase):
     def test_profile_requires_cms_support_without_pinning_a_patch_release(self):
-        from lurker_env.environment.profiles import load_profile
         from lurker_env.environment.packages import satisfies
+        from lurker_env.environment.profiles import load_profile
         with patch("lurker_env.environment.packages.command") as run:
             for target, name, rule in (("openbsd", "openssl", "openssl->=3.0"), ("netbsd", "bash", "bash>=5")):
                 profile = load_profile(target)

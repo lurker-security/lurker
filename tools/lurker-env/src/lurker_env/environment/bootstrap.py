@@ -5,7 +5,6 @@ import json
 from lurker_env.common.interpreter import search_script
 from lurker_env.common.transport.ssh import RemoteError
 
-
 RESOLVE = r'''
 set -eu
 PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/sbin:/usr/pkg/sbin"

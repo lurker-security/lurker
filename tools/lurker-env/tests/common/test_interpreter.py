@@ -1,9 +1,9 @@
-from pathlib import Path
-import tempfile
 import subprocess
 import sys
-from types import SimpleNamespace
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 from lurker_env.common.interpreter import resolve
 

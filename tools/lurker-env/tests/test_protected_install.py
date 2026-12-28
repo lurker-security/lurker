@@ -1,13 +1,18 @@
-import hashlib
 import ast
+import hashlib
 import os
-from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from lurker_env.environment.protected_install import ROOT_INSTALL, artifact_inventory, install, replacement_required
+from lurker_env.environment.protected_install import (
+    ROOT_INSTALL,
+    artifact_inventory,
+    install,
+    replacement_required,
+)
 
 
 class ProtectedInstallTests(unittest.TestCase):

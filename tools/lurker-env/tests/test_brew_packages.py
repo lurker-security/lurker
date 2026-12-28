@@ -1,5 +1,5 @@
-from unittest.mock import patch
 import unittest
+from unittest.mock import patch
 
 from lurker_env.environment.brew_packages import inventory
 from lurker_env.environment.profiles import load_profile

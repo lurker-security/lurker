@@ -1,9 +1,9 @@
 import os
-from pathlib import Path
 import pwd
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 PREPARE_ROOT = (Path(__file__).resolve().parents[1] / "src/ansible/files/workspace.sh").read_text()
 

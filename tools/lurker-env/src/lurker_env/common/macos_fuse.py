@@ -1,15 +1,14 @@
 """FUSE inputs for unprivileged macOS builds. Never use for runtime authorization."""
 
 import os
-from pathlib import Path
 import re
 import stat
 import subprocess
+from pathlib import Path
 
 from .checks.probes import capability
 from .dependencies import inputs
 from .records import sha256_file
-
 
 LIB = Path("/usr/local/lib")
 INCLUDE = Path("/usr/local/include")

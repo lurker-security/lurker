@@ -1,31 +1,38 @@
 """Coordinate native setup operations from the tools checkout."""
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict
-from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path
 import re
-import sys
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
 
+from lurker_env.common import console
 from lurker_env.common.control import Aborted
 from lurker_env.common.dependencies import check_release
-from lurker_env.common import console
-from lurker_env.common.log_collection import HostLogs
-from lurker_env.common.layout import prepare_layout, setup_base, setup_directory
 from lurker_env.common.inventory import add_site_argument, load_site
-from lurker_env.common.transport.jobs import remote_job
+from lurker_env.common.layout import prepare_layout, setup_base, setup_directory
 from lurker_env.common.lock import HostLock, availability
+from lurker_env.common.log_collection import HostLogs
 from lurker_env.common.records import atomic_json, json_bytes, read_json, sha256_file
-from lurker_env.common.source import bundle_source, package_tools, private_directory, transfer_file, worker_tools
-from lurker_env.common.transport.ssh import RemoteCommandError, RemoteError, SSH, inspect_hosts, ssh_options
+from lurker_env.common.source import (
+    bundle_source,
+    package_tools,
+    private_directory,
+    transfer_file,
+    worker_tools,
+)
+from lurker_env.common.transport.jobs import remote_job
+from lurker_env.common.transport.ssh import SSH, RemoteCommandError, RemoteError, inspect_hosts, ssh_options
 from lurker_env.common.version import tools_identity
+
 from . import ansible, homebrew_bootstrap, xcode_bootstrap
 from .bootstrap import external_paths, invalid_paths, resolve
 from .doctor import checklist, display

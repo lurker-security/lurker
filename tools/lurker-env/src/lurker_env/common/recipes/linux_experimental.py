@@ -1,10 +1,10 @@
 """Stage optional Linux drivers with their verified sources. Never install or load them."""
 
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.downloads import extract_sdk, fetch_pinned
 from lurker_env.common.linux_kernel import matching_release

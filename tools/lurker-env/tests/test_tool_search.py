@@ -1,8 +1,8 @@
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-import unittest
 
 from lurker_env.common.inventory import load_site
 from lurker_env.environment.probes import resolve_tool, tool_environment

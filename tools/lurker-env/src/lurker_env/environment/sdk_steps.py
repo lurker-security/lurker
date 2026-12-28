@@ -1,8 +1,8 @@
 """Journal login-user build commands and their executable identities."""
 
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.records import atomic_json, sha256_file
 

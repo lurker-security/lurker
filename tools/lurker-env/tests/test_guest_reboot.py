@@ -1,19 +1,30 @@
+import subprocess
+import tempfile
+import unittest
 from dataclasses import replace
 from pathlib import Path
-import tempfile
-import subprocess
 from types import SimpleNamespace
-import unittest
 from unittest.mock import Mock, patch
 
 from lurker_env.common.inventory import load_site
+from lurker_env.common.transport.guest_reboot import (
+    CONFIRM_HANDOFF,
+    HANDOFF_REBOOT,
+    HANDOFF_SCRIPTS,
+    LINUX_CONFIRM_HANDOFF,
+    LINUX_HANDOFF_REBOOT,
+    LINUX_ROOT_HANDOFF_REBOOT,
+    PREFLIGHT,
+    REBOOT,
+    ROOT_HANDOFF_REBOOT,
+    ROOT_REBOOT,
+    confirm_locked_handoff,
+    launch_locked_reboot,
+    observe_new_boot,
+    owner_record,
+)
 from lurker_env.common.transport.ssh import Identity
 from lurker_env.environment.guest_reboot import run
-from lurker_env.common.transport.guest_reboot import (
-    CONFIRM_HANDOFF, HANDOFF_REBOOT, HANDOFF_SCRIPTS, LINUX_CONFIRM_HANDOFF, LINUX_HANDOFF_REBOOT, LINUX_ROOT_HANDOFF_REBOOT,
-    PREFLIGHT, REBOOT, ROOT_HANDOFF_REBOOT, ROOT_REBOOT,
-    confirm_locked_handoff, launch_locked_reboot, observe_new_boot, owner_record,
-)
 
 
 class GuestRebootTests(unittest.TestCase):

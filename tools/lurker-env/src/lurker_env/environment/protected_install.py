@@ -3,11 +3,12 @@
 import hashlib
 import inspect
 import os
-from pathlib import Path
 import stat
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.records import atomic_json, json_bytes, read_json, sha256_file
+
 from .native_processes import freebsd_executable_users, linux_executable_users
 from .profiles import bsd_python
 

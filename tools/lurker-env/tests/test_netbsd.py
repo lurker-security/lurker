@@ -1,16 +1,15 @@
 import json
-from pathlib import Path
 import stat
-from types import SimpleNamespace
 import tempfile
-from unittest.mock import Mock, patch
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
+from lurker_env.environment import netbsd
 from lurker_env.environment.doctor import checklist
 from lurker_env.environment.netbsd import MIN_SOCKBUF, prepare, snapshot
-from lurker_env.environment import netbsd
 from lurker_env.environment.profiles import load_profile
-
 
 EXPECTED = netbsd.expected("builder", "builder")
 

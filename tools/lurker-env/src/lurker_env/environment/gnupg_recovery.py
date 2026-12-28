@@ -1,13 +1,13 @@
 """Reconcile only the failed setup operation's recorded private GnuPG fixture."""
 
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
-from lurker_env.common.records import atomic_json, read_json, sha256_file
 from lurker_env.common.checks.gnupg_probe import close_agent
 from lurker_env.common.checks.probe_commands import ProbeCommands
+from lurker_env.common.records import atomic_json, read_json, sha256_file
 
 
 def references(home):

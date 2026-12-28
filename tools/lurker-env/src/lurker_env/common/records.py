@@ -3,9 +3,9 @@
 import hashlib
 import json
 import os
-from pathlib import Path
-import tempfile
 import stat
+import tempfile
+from pathlib import Path
 
 
 def json_bytes(value):

@@ -4,7 +4,6 @@ import re
 
 from .packages import command
 
-
 OPENBSD_INFO = "/usr/sbin/pkg_info"
 NETBSD_INFO = "/usr/pkg/sbin/pkg_info"
 

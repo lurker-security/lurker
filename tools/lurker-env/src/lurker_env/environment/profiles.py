@@ -1,9 +1,9 @@
 """Combine release requirements with the package list used by Ansible."""
 
 import hashlib
-from importlib.resources import files
 import json
 import re
+from importlib.resources import files
 
 from lurker_env.common.assets import read_test_modules
 from lurker_env.common.inventory import HOST_IDS, default_site_path

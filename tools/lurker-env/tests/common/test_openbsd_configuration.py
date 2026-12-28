@@ -1,6 +1,6 @@
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import call, patch
 
 from lurker_env.common.openbsd_configuration import memory_configuration, native_python

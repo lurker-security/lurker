@@ -3,11 +3,10 @@
 import contextlib
 import importlib.util
 import io
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
-
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "src/standalone"
 

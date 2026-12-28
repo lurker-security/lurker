@@ -1,7 +1,7 @@
 """Observe DragonFly FUSE access without applying boot or device settings."""
 
-from pathlib import Path
 import stat
+from pathlib import Path
 
 
 def last_setting(path, key):

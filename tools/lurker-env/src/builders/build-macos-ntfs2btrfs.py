@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
 import platform
 import signal
 import stat
@@ -14,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import time
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/lurker-env/src"))

@@ -1,10 +1,10 @@
-from dataclasses import asdict, replace
-from contextlib import ExitStack
 import os
-from pathlib import Path
 import tempfile
-from unittest.mock import patch
 import unittest
+from contextlib import ExitStack
+from dataclasses import asdict, replace
+from pathlib import Path
+from unittest.mock import patch
 
 from lurker_env.common.inventory import load_site
 from lurker_env.common.records import atomic_json, read_json

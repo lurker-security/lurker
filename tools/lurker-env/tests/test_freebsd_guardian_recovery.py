@@ -1,11 +1,16 @@
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from lurker_env.common.records import atomic_json, read_json, sha256_file
-from lurker_env.environment.freebsd_guardian import GUARDIAN_INPUTS, ROLE, recover_completed_output, release_inputs
+from lurker_env.environment.freebsd_guardian import (
+    GUARDIAN_INPUTS,
+    ROLE,
+    recover_completed_output,
+    release_inputs,
+)
 
 
 class FreeBSDGuardianRecoveryTests(unittest.TestCase):

@@ -4,13 +4,13 @@ import hashlib
 import json
 import lzma
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tarfile
 import tempfile
 import urllib.request
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]
 DEPENDENCIES = Path(__file__).resolve().with_name("dependencies")

@@ -2,11 +2,12 @@
 
 import ctypes as c
 import json
-from pathlib import Path
 import secrets
 import sys
+from pathlib import Path
 
 from lurker_env.common.records import sha256_file
+
 from .age_probe import PAYLOAD
 
 

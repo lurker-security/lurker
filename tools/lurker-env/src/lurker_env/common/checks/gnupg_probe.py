@@ -1,6 +1,5 @@
 """Exercise GnuPG passphrase and required-PQC modes with disposable keys."""
 
-from pathlib import Path
 import os
 import re
 import secrets
@@ -8,11 +7,13 @@ import shutil
 import socket
 import tempfile
 import time
+from pathlib import Path
 from urllib.parse import unquote
 
-from lurker_env.common.transport.jobs import process_identity
 from lurker_env.common.records import atomic_json
 from lurker_env.common.scratch import scratch_root
+from lurker_env.common.transport.jobs import process_identity
+
 from .age_probe import PAYLOAD
 from .probe_commands import ProbeCommands
 from .probes import capability, resolve_tool

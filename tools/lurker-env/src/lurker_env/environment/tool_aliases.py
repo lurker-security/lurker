@@ -1,12 +1,13 @@
 """Give configured native executables their command names in the lab workspace."""
 
 import os
-from pathlib import Path
 import re
 import tempfile
+from pathlib import Path
 
 from lurker_env.common.records import atomic_json, read_json
 from lurker_env.common.source import private_directory
+
 from .probes import capability
 
 

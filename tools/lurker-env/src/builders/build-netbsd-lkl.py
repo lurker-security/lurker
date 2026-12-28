@@ -5,7 +5,6 @@ import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path
 import platform
 import re
 import shutil
@@ -14,12 +13,12 @@ import subprocess
 import sys
 import tarfile
 import time
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/lurker-env/src"))
 from lurker_env.common.dependencies import inputs
 from lurker_env.common.downloads import fetch_pinned
-
 
 LKL = inputs("linux-filesystem", ROOT)["lkl"]
 REVISION = LKL["revision"]

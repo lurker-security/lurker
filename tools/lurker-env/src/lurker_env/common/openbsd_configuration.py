@@ -32,8 +32,8 @@ def memory_configuration(data):
 
 
 def protected_path(value, directory=False):
-    from pathlib import Path
     import stat
+    from pathlib import Path
     path = Path(value)
     if not path.is_absolute() or path.resolve(strict=True) != path:
         raise ValueError('OpenBSD setup path is not canonical')
@@ -61,10 +61,10 @@ def observe_memory(uid, owner, publish=None):
     import hashlib
     import json
     import os
-    from pathlib import Path
     import platform
     import stat
     import subprocess
+    from pathlib import Path
 
     if platform.system() != 'OpenBSD' or os.geteuid() != 0 or type(uid) is not int or uid <= 0:
         raise ValueError('OpenBSD memory settings require the native administrator')

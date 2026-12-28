@@ -1,15 +1,21 @@
-from pathlib import Path
 import runpy
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import URLError
 
 from lurker_env.common.records import atomic_json, read_json, sha256_file
 from lurker_env.environment.build_inputs import fingerprint
-from lurker_env.environment.freebsd_guardian import ROLE, checkout_recipe, prepare, release_inputs, stage_archive, verify_output
-
+from lurker_env.environment.freebsd_guardian import (
+    ROLE,
+    checkout_recipe,
+    prepare,
+    release_inputs,
+    stage_archive,
+    verify_output,
+)
 
 CHECKOUT = Path(__file__).resolve().parents[3]
 

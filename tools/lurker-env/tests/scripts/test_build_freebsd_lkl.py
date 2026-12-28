@@ -1,13 +1,12 @@
 import hashlib
 import importlib.util
 import os
-from pathlib import Path
 import platform
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
-
 
 SCRIPT = Path(__file__).resolve().parents[2] / "src/builders/build-freebsd-lkl.py"
 SPEC = importlib.util.spec_from_file_location("build_freebsd_lkl", SCRIPT)

@@ -1,10 +1,10 @@
+import unittest
 from subprocess import CompletedProcess
 from unittest.mock import patch
-import unittest
 
 from lurker_env.environment.packages import satisfies
-from lurker_env.environment.profiles import load_profile
 from lurker_env.environment.pkg_packages import PKG, installed
+from lurker_env.environment.profiles import load_profile
 
 
 class PkgTests(unittest.TestCase):

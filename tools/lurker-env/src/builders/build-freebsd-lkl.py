@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path, PurePosixPath
 import platform
 import re
 import shutil
@@ -15,6 +14,7 @@ import subprocess
 import sys
 import tarfile
 import urllib.request
+from pathlib import Path, PurePosixPath
 
 SCRIPT = Path(__file__).resolve()
 # The shipped sources can be rebuilt directly, without fetching the port again.

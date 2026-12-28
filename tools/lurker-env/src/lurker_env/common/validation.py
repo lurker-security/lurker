@@ -1,7 +1,7 @@
 """Limit Git commands to the remaining operation time."""
 
-from datetime import datetime, timezone
 import re
+from datetime import datetime, timezone
 
 
 def timestamp(value):

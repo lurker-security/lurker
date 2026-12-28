@@ -1,6 +1,6 @@
+import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-import unittest
 
 from lurker_env.common.macos import capabilities
 

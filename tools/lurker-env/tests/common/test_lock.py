@@ -1,14 +1,14 @@
-from pathlib import Path
-from unittest.mock import patch
 import json
 import os
-import tempfile
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from lurker_env.common.inventory import load_site
-from lurker_env.common.lock import HostLock, LOCK_SCRIPT, availability
-from lurker_env.common.transport.ssh import Identity, SSH
+from lurker_env.common.lock import LOCK_SCRIPT, HostLock, availability
+from lurker_env.common.transport.ssh import SSH, Identity
 
 
 class LockTests(unittest.TestCase):

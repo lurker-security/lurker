@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
+from lurker_env.common.checks.xcode import inspect
 from lurker_env.common.records import atomic_json, read_json
 from lurker_env.common.transport.ssh import RemoteCommandError
-from lurker_env.common.checks.xcode import inspect
 
 
 def prepare(transport, identity, journal):

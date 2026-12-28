@@ -4,15 +4,15 @@ import hashlib
 import inspect
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.records import atomic_json, json_bytes
+
 from .native_processes import netbsd_library_mappings
 from .netbsd import NATIVE_PYTHON
 from .netbsd_library_transaction import BACKUPS, NAMES, rollback_selection, validate
 from .protected_install import trusted_path
-
 
 ROOT_SCRIPT = r'''
 import hashlib,json,os,platform,re,shutil,stat,subprocess,sys,tempfile

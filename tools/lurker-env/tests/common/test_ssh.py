@@ -1,12 +1,18 @@
-from pathlib import Path
-from unittest.mock import patch
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from lurker_env.common.inventory import load_site
-from lurker_env.common.transport.ssh import RemoteCommandError, RemoteError, RemoteTimeout, SSH, inspect_hosts, parse_identity
-
+from lurker_env.common.transport.ssh import (
+    SSH,
+    RemoteCommandError,
+    RemoteError,
+    RemoteTimeout,
+    inspect_hosts,
+    parse_identity,
+)
 
 SITE = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example")
 

@@ -4,10 +4,10 @@ Run on the owned native remote host. These tests never execute a formatter.
 """
 import importlib.util
 import io
-from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[2] / "src/builders/build-macos-xfsprogs.py"

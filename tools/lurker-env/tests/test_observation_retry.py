@@ -2,11 +2,11 @@ import contextlib
 import hashlib
 import io
 import json
-from pathlib import Path
 import tempfile
+import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-import unittest
 
 from lurker_env.common.records import atomic_json, json_bytes
 from lurker_env.common.transport.ssh import RemoteCommandError, RemoteError, RemoteTimeout

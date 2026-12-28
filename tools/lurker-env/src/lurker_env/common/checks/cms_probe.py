@@ -1,15 +1,15 @@
 """Check matching libcrypto and native CMS ML-KEM recipient operations."""
 
 import json
-from pathlib import Path
 import re
 import tempfile
+from pathlib import Path
 
 from lurker_env.common.records import atomic_json
+
 from .age_probe import PAYLOAD
 from .probe_commands import ProbeCommands
 from .probes import capability, resolve_tool
-
 
 LIBRARY_CHILD = "import sys; sys.path.insert(0,sys.argv.pop(1)); from lurker_env.common.checks.cms_library_probe import main; raise SystemExit(main())"
 

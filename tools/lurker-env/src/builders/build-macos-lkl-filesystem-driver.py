@@ -6,19 +6,21 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/lurker-env/src"))
 try:
     from lurker_env.common.dependencies import inputs
+    from lurker_env.common.macos_fuse import MACFUSE3 as MACFUSE_LIBRARY
     from lurker_env.common.macos_fuse import (
-        MACFUSE3 as MACFUSE_LIBRARY, macfuse_sdk_package, require_build_library,
+        macfuse_sdk_package,
+        require_build_library,
     )
 finally:
     sys.path.pop(0)

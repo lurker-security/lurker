@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import pytest
 
-from lurker_env.common.inventory import parse_site, load_site
-from lurker_env.common.transport.ssh import SSH, parse_identity, inspect_hosts
+from lurker_env.common.inventory import load_site, parse_site
+from lurker_env.common.transport.ssh import SSH, inspect_hosts, parse_identity
 from lurker_env.environment.cli import main
 
 

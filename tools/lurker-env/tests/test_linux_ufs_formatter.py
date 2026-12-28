@@ -1,7 +1,7 @@
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 from lurker_env.environment.linux_ufs_formatter import BINARY, ROLE, find_formatter, prepare_formatter

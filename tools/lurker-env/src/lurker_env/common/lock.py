@@ -5,7 +5,6 @@ import re
 
 from lurker_env.common.transport.ssh import RemoteError
 
-
 LOCK_SCRIPT = r'''
 set -eu
 umask 077

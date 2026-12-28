@@ -1,12 +1,13 @@
 """Inspect the user Rust toolchain and its required components."""
 
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 
-from lurker_env.common.records import atomic_json
-from .probes import capability, resolve_tool, tool_environment
 from lurker_env.common.checks.probes import observe
+from lurker_env.common.records import atomic_json
+
+from .probes import capability, resolve_tool, tool_environment
 
 
 def active_toolchain(rustup, environment):

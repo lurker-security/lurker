@@ -1,6 +1,6 @@
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from lurker_env.common.dependencies import DIRECTORY
 from lurker_env.common.records import atomic_json, sha256_file

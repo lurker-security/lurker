@@ -1,12 +1,12 @@
 """Match Fedora's relocated Go notices to the native compiler RPM."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 from lurker_env.common.records import sha256_file
+
 from .protected_install import trusted_path
 from .rpm_packages import RPM, query
-
 
 GOROOT = Path("/usr/lib/golang")
 LICENSE_DIRECTORY = Path("/usr/share/licenses/golang")

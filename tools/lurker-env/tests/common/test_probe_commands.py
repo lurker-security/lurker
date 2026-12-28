@@ -1,9 +1,9 @@
 import os
-from pathlib import Path
 import secrets
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 from lurker_env.common.checks.probe_commands import ProbeCommands
 

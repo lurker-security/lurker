@@ -1,19 +1,27 @@
 """Continue one assigned guest reboot through a persistent machine lock."""
 
-from datetime import datetime, timezone
 import hashlib
-from pathlib import Path
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 
 from lurker_env.common.dependencies import check_release
 from lurker_env.common.layout import prepare_layout
 from lurker_env.common.lock import HostLock
 from lurker_env.common.records import atomic_json, read_json
-from lurker_env.common.transport.ssh import Identity, RemoteError, SSH
-from lurker_env.common.version import tools_identity
 from lurker_env.common.transport.guest_reboot import (
-    PREFLIGHT, REBOOT, capture, launch_locked_reboot, observe_new_boot, owner_record, same_machine, validate_target,
+    PREFLIGHT,
+    REBOOT,
+    capture,
+    launch_locked_reboot,
+    observe_new_boot,
+    owner_record,
+    same_machine,
+    validate_target,
 )
+from lurker_env.common.transport.ssh import SSH, Identity, RemoteError
+from lurker_env.common.version import tools_identity
+
 from .profiles import target_profile
 
 

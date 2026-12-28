@@ -3,7 +3,6 @@
 import os
 import subprocess
 
-
 BREW = "/opt/homebrew/bin/brew"
 
 

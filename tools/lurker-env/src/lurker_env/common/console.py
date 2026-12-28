@@ -1,11 +1,7 @@
 """Terminal progress and durable, plain-text operation logs."""
 
-from collections import Counter
-from contextlib import contextmanager, suppress
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import signal
@@ -13,10 +9,13 @@ import sys
 import threading
 import time
 import traceback
+from collections import Counter
+from contextlib import contextmanager, suppress
+from datetime import datetime, timezone
+from pathlib import Path
 
 from .records import atomic_bytes, atomic_json
 from .source import private_directory
-
 
 _active = None
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)")

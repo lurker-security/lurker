@@ -8,7 +8,6 @@ from lurker_env.common.dependencies import DIRECTORY, inputs
 from lurker_env.common.downloads import fetch_pinned
 from lurker_env.common.records import sha256_file
 
-
 ROLE = "linux-filesystem"
 BUILDER = "tools/lurker-env/src/builders/build-host-filesystem.py"
 RECIPE = (BUILDER, "tools/lurker-env/src/lurker_env/common/linux_sources.py", f"{DIRECTORY}/{ROLE}.json",

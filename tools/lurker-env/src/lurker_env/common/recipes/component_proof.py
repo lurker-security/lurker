@@ -1,9 +1,9 @@
 """Match protected build inputs to the executable currently on the host."""
 
+import stat
 from pathlib import Path
 
 from lurker_env.common.records import read_json, sha256_file
-import stat
 
 
 def trusted_path(path):

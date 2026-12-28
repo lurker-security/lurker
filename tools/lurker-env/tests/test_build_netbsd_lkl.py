@@ -4,7 +4,6 @@ import hashlib
 import importlib.util
 import io
 import os
-from pathlib import Path
 import platform
 import re
 import subprocess
@@ -12,6 +11,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 SPEC = importlib.util.spec_from_file_location("netbsd_lkl", (Path(__file__).parents[1] / "src/builders/build-netbsd-lkl.py"))

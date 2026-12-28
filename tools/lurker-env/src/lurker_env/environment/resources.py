@@ -1,13 +1,12 @@
 """Measure native build capacity before changing packages or host settings."""
 
 import os
-from pathlib import Path
 import resource
 import shutil
 import subprocess
+from pathlib import Path
 
 from .probes import capability
-
 
 MEMORY = {
     "Darwin": ("/usr/sbin/sysctl", "hw.memsize"),

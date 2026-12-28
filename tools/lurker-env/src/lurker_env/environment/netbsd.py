@@ -2,19 +2,19 @@
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 from lurker_env.common.checks.probes import capability
 from lurker_env.common.dependencies import inputs
 from lurker_env.common.downloads import fetch_pinned
 from lurker_env.common.records import atomic_json
 from lurker_env.common.scratch import NETBSD_PRIVATE_TMP
+
 from .packages import command
 from .profiles import bsd_python
 from .protected_install import trusted_path
-
 
 NATIVE_PYTHON = bsd_python("netbsd")
 MIN_SOCKBUF = 4194304

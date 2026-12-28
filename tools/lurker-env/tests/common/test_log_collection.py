@@ -1,15 +1,15 @@
-from contextlib import redirect_stdout
 import io
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 from lurker_env.common.console import operation
-from lurker_env.common.log_collection import HostLogs, READ_LOGS
+from lurker_env.common.log_collection import READ_LOGS, HostLogs
 from lurker_env.common.transport.ssh import RemoteError
 
 

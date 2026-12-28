@@ -1,13 +1,12 @@
 """Read installed filesystem tool identities without invoking their builders."""
 
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.dependencies import inputs
 from lurker_env.common.recipes.component_proof import trusted_path
 from lurker_env.common.recipes.linux_experimental import source_record
-
 
 UFS2_SOURCE = source_record(inputs("linux-experimental")["fuse-ufs"]["source"])
 

@@ -1,12 +1,12 @@
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 from lurker_env.common.checks.cms_probe import LIBRARY_CHILD, libraries, openssl_version
 from lurker_env.common.checks.probe_commands import ProbeCommands

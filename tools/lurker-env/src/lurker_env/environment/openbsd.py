@@ -11,8 +11,9 @@ from pathlib import Path
 
 from lurker_env.common.dependencies import inputs
 from lurker_env.common.downloads import fetch_pinned
-from lurker_env.common.records import atomic_json
 from lurker_env.common.openbsd_configuration import OBSERVE, native_python, observe_memory, protected_path
+from lurker_env.common.records import atomic_json
+
 from .packages import command
 
 
@@ -38,9 +39,9 @@ def openssl_path(default):
 def publish_memory(original, updated, identity, check_owner, read_configuration):
     import hashlib
     import os
-    from pathlib import Path
     import stat
     import tempfile
+    from pathlib import Path
     check_owner()
     if read_configuration() != (original, identity):
         raise ValueError('OpenBSD sysctl configuration changed before publication')

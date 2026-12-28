@@ -1,30 +1,31 @@
 """Execute one setup operation on its assigned native host."""
 
-from dataclasses import replace
-from datetime import datetime, timezone
 import os
-from pathlib import Path
 import subprocess
 import sys
 import traceback
+from dataclasses import replace
+from datetime import datetime, timezone
+from pathlib import Path
 
+from lurker_env.common import linux_kernel
+from lurker_env.common.checks import age_probe, cms_probe, gnupg_probe
 from lurker_env.common.control import Aborted, Gate
 from lurker_env.common.dependencies import check_release
-from lurker_env.common.layout import prepare_layout, tool_environment_paths
 from lurker_env.common.inventory import Host
-from lurker_env.common.transport.jobs import start_worker
+from lurker_env.common.layout import prepare_layout, tool_environment_paths
 from lurker_env.common.lock import HostLock
 from lurker_env.common.records import atomic_json, read_json, sha256_file
 from lurker_env.common.source import checkout_source, observe_checkout, private_directory
+from lurker_env.common.transport.jobs import start_worker
 from lurker_env.common.transport.ssh import IDENTITY_PROBE, parse_identity
-from lurker_env.common import linux_kernel
+
+from . import activation, build_inputs, dmg_runtime, freebsd_guardian, linux_filesystem, sdks, tool_aliases
 from .packages import observe as observe_packages
-from .probes import capability, probe_capabilities, tool_environment, ntfs_fallback
+from .probes import capability, ntfs_fallback, probe_capabilities, tool_environment
 from .profiles import select_tools
 from .receipt_changes import compare as compare_capabilities
 from .resources import measure as measure_resources
-from lurker_env.common.checks import age_probe, cms_probe, gnupg_probe
-from . import activation, build_inputs, freebsd_guardian, linux_filesystem, dmg_runtime, sdks, tool_aliases
 
 
 class LocalTransport:

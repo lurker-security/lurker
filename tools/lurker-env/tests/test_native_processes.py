@@ -1,9 +1,13 @@
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
-from lurker_env.environment.native_processes import freebsd_executable_users, linux_executable_users, netbsd_library_mappings
+from lurker_env.environment.native_processes import (
+    freebsd_executable_users,
+    linux_executable_users,
+    netbsd_library_mappings,
+)
 
 
 class NativeProcessTests(unittest.TestCase):

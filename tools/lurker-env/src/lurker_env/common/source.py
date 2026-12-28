@@ -1,17 +1,17 @@
 """Transfer an exact Git revision and preserve the developer's existing checkout."""
 
-import os
 import hashlib
-from pathlib import Path
+import os
 import stat
 import subprocess
 import tempfile
 import zipfile
+from pathlib import Path
 
 from .records import json_bytes, sha256_file
-from .version import worker_files, worker_tools as worker_tools
 from .validation import seconds_left
-
+from .version import worker_files
+from .version import worker_tools as worker_tools
 
 SOURCE_REF = "refs/heads/lurker-source"
 

@@ -1,8 +1,8 @@
 """Keep prerequisite builds separate from the editable development clone."""
 
 import hashlib
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.recipes import checkout_scripts, prerequisite_scripts
 from lurker_env.common.records import json_bytes, sha256_file

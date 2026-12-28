@@ -1,10 +1,10 @@
-from dataclasses import replace
 import json
-from pathlib import Path
 import subprocess
 import tempfile
-from types import SimpleNamespace
 import unittest
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from lurker_env.common.inventory import load_site
@@ -87,6 +87,7 @@ class AnsibleTests(unittest.TestCase):
     def test_raw_bootstrap_prepares_private_directories_before_module_transfer(self):
         import os
         import shlex
+
         import yaml
         from jinja2 import Environment
 

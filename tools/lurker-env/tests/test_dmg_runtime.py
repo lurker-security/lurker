@@ -1,6 +1,6 @@
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from lurker_env.common.runtime_inputs import inputs, inventory
 from lurker_env.environment.dmg_runtime import inspect

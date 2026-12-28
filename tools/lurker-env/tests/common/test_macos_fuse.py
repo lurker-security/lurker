@@ -1,7 +1,7 @@
-from pathlib import Path
 import stat
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from lurker_env.common import macos_fuse as fuse

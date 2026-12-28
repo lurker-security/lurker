@@ -1,18 +1,18 @@
 """Build and install the approved external Linux protocol-5 filesystem helper."""
 
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 from lurker_env.common.checks.filesystem_probes import linux_marker as marker
 from lurker_env.common.dependencies import DIRECTORY, checkout_dependencies
 from lurker_env.common.recipes.linux_filesystem import RECIPE, ROLE, share_lkl_archives
 from lurker_env.common.records import atomic_json, read_json
 from lurker_env.common.source import private_directory
+
 from .build_inputs import compatible_retained_inputs, fingerprint, script_input
 from .probes import capability
 from .protected_install import install, observe_installation
 from .sdk_steps import command
-
 
 RESERVE = 10 * 1024**3
 

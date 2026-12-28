@@ -1,8 +1,7 @@
 """Validate the fixed native targets and byte identities for library recovery."""
 
-from pathlib import PurePosixPath
 import re
-
+from pathlib import PurePosixPath
 
 NAMES = ("libpuffs.so.2", "libperfuse.so.0", "librefuse.so.2")
 BACKUPS = "/srv/build/lurker/protected/lab/install-backups/netbsd-fuse"

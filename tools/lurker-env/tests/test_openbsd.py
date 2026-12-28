@@ -1,12 +1,12 @@
 import json
-from pathlib import Path
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from lurker_env.environment.profiles import load_profile
 from lurker_env.environment.openbsd import configure_memory, openssl_path, prepare
+from lurker_env.environment.profiles import load_profile
 
 
 class OpenbsdSetupControls(unittest.TestCase):

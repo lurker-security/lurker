@@ -1,9 +1,8 @@
 import importlib.util
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
-
 
 SCRIPT = Path(__file__).parents[1] / "src/builders/build-linux-hammer2.py"
 SPEC = importlib.util.spec_from_file_location("build_linux_hammer2", SCRIPT)

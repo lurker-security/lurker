@@ -1,7 +1,7 @@
-from dataclasses import asdict, replace
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import asdict, replace
+from pathlib import Path
 from unittest.mock import patch
 
 from lurker_env.common.inventory import load_site

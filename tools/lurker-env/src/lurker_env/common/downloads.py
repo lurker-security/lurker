@@ -1,10 +1,7 @@
 """Fetch pinned HTTPS inputs and extract regular-file SDK archives."""
 
-from datetime import timezone
-from email.utils import parsedate_to_datetime
 import hashlib
 import os
-from pathlib import Path, PurePosixPath
 import random
 import re
 import shutil
@@ -14,10 +11,12 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path, PurePosixPath
 
 from .records import sha256_file
 from .source import private_directory
-
 
 DOWNLOAD_ATTEMPTS = 8
 MAX_BACKOFF = 5 * 60

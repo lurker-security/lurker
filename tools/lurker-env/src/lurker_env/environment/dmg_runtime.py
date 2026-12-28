@@ -1,10 +1,11 @@
 """Check the macOS packaging libraries installed by Ansible."""
 
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.runtime_inputs import DMG_PROBE, inputs, inventory
+
 from .probes import capability
 
 

@@ -1,16 +1,16 @@
 """Check the selected Go compiler and its runtime notices."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 from subprocess import SubprocessError
 
 from lurker_env.common.checks.probes import observe
 from lurker_env.common.dependencies import inputs
 from lurker_env.common.records import sha256_file
+
 from . import fedora_go
 from .probes import capability, resolve_tool, tool_environment
 from .sdk_inputs import at_least
-
 
 LICENSE_SDKS = {"fedora", "gentoo"}
 GO_MINIMUM = inputs("folders")["gocryptfs"]["go_minimum"]

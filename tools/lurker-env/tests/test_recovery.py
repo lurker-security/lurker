@@ -1,8 +1,8 @@
+import tempfile
+import unittest
 from pathlib import Path
 from subprocess import CompletedProcess
-import tempfile
 from unittest.mock import patch
-import unittest
 
 from lurker_env.common.records import atomic_json
 from lurker_env.environment.recovery import observe_recovery

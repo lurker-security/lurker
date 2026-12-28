@@ -1,7 +1,7 @@
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from lurker_env.environment.build_inputs import checkout, compatible_retained_inputs, fingerprint

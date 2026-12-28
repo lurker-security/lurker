@@ -1,10 +1,9 @@
 """Check installed Gentoo atoms and plan missing package USE flags."""
 
 import os
-from pathlib import Path
 import stat
 import subprocess
-
+from pathlib import Path
 
 PORTAGEQ = "/usr/bin/portageq"
 

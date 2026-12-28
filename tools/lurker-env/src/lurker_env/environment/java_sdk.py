@@ -4,9 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from lurker_env.common.checks.probes import observe
+
 from .probes import capability, tool_environment, tool_probe
 from .sdk_inputs import JDK_MINIMUM
-
 
 MODULES = ("java.base", "java.compiler", "java.naming", "java.xml", "jdk.net", "jdk.unsupported")
 CAPABILITY = "sdk.java-runtime-image"

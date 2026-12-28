@@ -3,15 +3,14 @@
 
 import argparse
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lurker_env.common.dependencies import inputs
 from lurker_env.common.recipes.linux_experimental import prepare_sources, publish
-
 
 SOURCES = inputs("linux-experimental")["apfs"]["sources"]
 

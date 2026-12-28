@@ -1,11 +1,11 @@
-from pathlib import Path
 import subprocess
 import tempfile
 import time
 import unittest
+from pathlib import Path
 
-from lurker_env.common.transport.ssh import RemoteCommandError
 from lurker_env.common.transport.bootstrap_jobs import identity, observe
+from lurker_env.common.transport.ssh import RemoteCommandError
 
 
 class LocalShell:

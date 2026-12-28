@@ -1,11 +1,10 @@
 """Pinned runtime inputs and file inventory without installer operations."""
 
-from importlib.resources import files
 import json
+from importlib.resources import files
 from pathlib import Path
 
 from .records import sha256_file
-
 
 DMG_PROBE = '''import importlib.metadata as metadata,json,os,pathlib,sys,tempfile
 site=pathlib.Path(sys.argv[1]);sys.path.insert(0,str(site))

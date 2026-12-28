@@ -3,7 +3,6 @@
 import os
 import subprocess
 
-
 RPM = "/usr/bin/rpm"
 
 

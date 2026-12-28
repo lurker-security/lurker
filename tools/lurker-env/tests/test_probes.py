@@ -1,14 +1,21 @@
-from pathlib import Path
-from dataclasses import replace
 import subprocess
 import tempfile
-from unittest.mock import patch
-from types import SimpleNamespace
 import unittest
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from lurker_env.common.inventory import load_site
+from lurker_env.environment.probes import (
+    jdk_tool,
+    ntfs_fallback,
+    probe_capabilities,
+    resolve_tool,
+    tool_environment,
+    tool_probe,
+)
 from lurker_env.environment.profiles import load_profile
-from lurker_env.environment.probes import jdk_tool, ntfs_fallback, probe_capabilities, resolve_tool, tool_environment, tool_probe
 
 
 class ProbeTests(unittest.TestCase):

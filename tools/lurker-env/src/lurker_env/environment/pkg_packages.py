@@ -2,7 +2,6 @@
 
 import subprocess
 
-
 PKG = "/usr/local/sbin/pkg"
 
 

@@ -1,7 +1,7 @@
 """Locate an existing compatible Python without installing or invoking Git."""
 
-from pathlib import PurePosixPath
 import shlex
+from pathlib import PurePosixPath
 
 from lurker_env.common.transport.ssh import RemoteError
 

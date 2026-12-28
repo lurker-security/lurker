@@ -1,15 +1,15 @@
 import contextlib
-from dataclasses import replace
 import io
-from pathlib import Path
 import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-import unittest
 
 from lurker_env.common.inventory import load_site
-from lurker_env.environment.cli import main, run
 from lurker_env.common.records import read_json
+from lurker_env.environment.cli import main, run
 
 
 class CLITests(unittest.TestCase):

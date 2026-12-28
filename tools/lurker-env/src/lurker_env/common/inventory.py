@@ -1,13 +1,12 @@
 """Validate all site data before making a connection to any host."""
 
-from dataclasses import dataclass, replace
 import hashlib
 import ipaddress
 import json
-from pathlib import Path, PurePosixPath
 import re
 import tomllib
-
+from dataclasses import dataclass, replace
+from pathlib import Path, PurePosixPath
 
 HOST_IDS = (
     "archlinux", "debian", "ubuntu", "fedora", "opensuse", "gentoo",

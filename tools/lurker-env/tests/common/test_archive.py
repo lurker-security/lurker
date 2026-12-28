@@ -1,12 +1,12 @@
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 import pytest
 
 from lurker_env.common.source import package_tools, worker_tools
 from lurker_env.common.version import worker_files
-from pathlib import Path
 
 
 def test_worker_is_standalone_and_includes_only_env(tmp_path):

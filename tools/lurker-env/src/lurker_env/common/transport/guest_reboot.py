@@ -8,7 +8,6 @@ import time
 from .bootstrap_jobs import observe
 from .ssh import IDENTITY_PROBE, RemoteError, identify, parse_identity
 
-
 PREFLIGHT = r'''
 set -eu
 test "$(uname -s)" = "$1"

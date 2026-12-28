@@ -1,23 +1,25 @@
 """Build the native FreeBSD guardian from the selected checkout's release inputs."""
 
-from pathlib import Path
 import os
 import re
 import shutil
+from pathlib import Path
 from urllib.error import URLError
 
-from lurker_env.common.dependencies import checkout_dependencies, inputs as dependency_inputs
+from lurker_env.common.checks.filesystem_probes import GUARDIAN_PROTOCOL
+from lurker_env.common.checks.filesystem_probes import guardian_marker as marker
+from lurker_env.common.dependencies import checkout_dependencies
+from lurker_env.common.dependencies import inputs as dependency_inputs
 from lurker_env.common.downloads import fetch_pinned
 from lurker_env.common.layout import setup_directory
-from lurker_env.common.checks.filesystem_probes import GUARDIAN_PROTOCOL, guardian_marker as marker
-from lurker_env.common.transport.jobs import live_identity
 from lurker_env.common.records import atomic_json, read_json, sha256_file
 from lurker_env.common.source import private_directory
+from lurker_env.common.transport.jobs import live_identity
+
 from .build_inputs import compatible_retained_inputs, fingerprint, script_input
 from .probes import capability
 from .protected_install import artifact_inventory, install, observe_installation
 from .sdk_steps import command
-
 
 ROLE = "freebsd-guardian"
 RESERVE = 10 * 1024**3

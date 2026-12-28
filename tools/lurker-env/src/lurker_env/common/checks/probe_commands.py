@@ -1,9 +1,9 @@
 """Run fixed capability probes without retaining credential or key output."""
 
 import hashlib
-from pathlib import Path
 import subprocess
 import time
+from pathlib import Path
 
 
 class ProbeCommands:

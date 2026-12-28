@@ -1,14 +1,13 @@
-from pathlib import Path
 import subprocess
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from lurker_env.common.records import read_json
 from lurker_env.common.transport.ssh import RemoteCommandError
 from lurker_env.environment.xcode_bootstrap import prepare
-
 
 MAC = SimpleNamespace(system="Darwin", arch="arm64", machine="mac", boot="boot", uid=501)
 ABSENT = {"developer": "", "sdk": "", "compiler": "", "ready": "no"}

@@ -1,9 +1,9 @@
 """Read host tools and describe capabilities without provisioning."""
 
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.records import sha256_file
 

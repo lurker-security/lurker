@@ -1,6 +1,6 @@
+import unittest
 from subprocess import CompletedProcess
 from unittest.mock import patch
-import unittest
 
 from lurker_env.environment.rpm_packages import installed
 

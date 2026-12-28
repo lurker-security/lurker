@@ -1,9 +1,8 @@
 """Inspect the X11 socket directory prepared by Ansible."""
 
 import os
-from pathlib import Path
 import stat
-
+from pathlib import Path
 
 DIRECTORY = Path('/tmp/.X11-unix')
 EXPECTED = {'directory': True, 'uid': 0, 'mode': 0o1777}

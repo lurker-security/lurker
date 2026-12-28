@@ -1,9 +1,8 @@
 import importlib.util
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
-
 
 SCRIPT = Path(__file__).parents[1] / "src/builders/build-linux-apfs.py"
 SPEC = importlib.util.spec_from_file_location("build_linux_apfs", SCRIPT)

@@ -1,11 +1,10 @@
 """Release inputs from the selected checkout or the installed lab tool."""
 
+import re
 from importlib.resources import files
 from pathlib import Path
-import re
 
 from .records import load_json
-
 
 DIRECTORY = "tools/lurker-env/src/lurker_env/common/dependencies"
 PREVIOUS_DIRECTORY = "tools/common/src/lurker_lab/common/dependencies"

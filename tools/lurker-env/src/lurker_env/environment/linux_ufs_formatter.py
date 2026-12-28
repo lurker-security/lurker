@@ -1,22 +1,22 @@
 """Provide the native FreeBSD makefs port for Linux UFS cases."""
 
-from http.client import HTTPException
 import os
-from pathlib import Path
 import shutil
 import stat
 import subprocess
 import tempfile
+from http.client import HTTPException
+from pathlib import Path
 
 from lurker_env.common.checks.filesystem_probes import BINARY, find_formatter
 from lurker_env.common.dependencies import inputs
 from lurker_env.common.downloads import extract_sdk, fetch_pinned
 from lurker_env.common.recipes.linux_experimental import source_record
 from lurker_env.common.records import atomic_json, sha256_file
+
 from .probes import capability
 from .protected_install import install, observe_installation
 from .sdk_steps import command
-
 
 ROLE = "linux-ufs-formatter"
 BUILD_OPTIONS = ("USE_HAMMER2=0", "USE_EXFAT=0")

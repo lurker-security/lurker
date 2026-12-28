@@ -1,8 +1,8 @@
+import tempfile
+import unittest
 from contextlib import ExitStack
 from pathlib import Path
 from types import SimpleNamespace
-import tempfile
-import unittest
 from unittest.mock import patch
 
 from lurker_env.common.inventory import Host

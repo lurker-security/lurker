@@ -38,8 +38,8 @@ def decode_linux_process_stat(raw,pid):
 
 
 def linux_process_boot():
-    from pathlib import Path
     import uuid
+    from pathlib import Path
     with Path('/proc/sys/kernel/random/boot_id').open('rb') as stream:raw=stream.read(65)
     try:
         value=raw.decode('ascii').strip();valid=len(raw)<=64 and str(uuid.UUID(value))==value and uuid.UUID(value).int>0

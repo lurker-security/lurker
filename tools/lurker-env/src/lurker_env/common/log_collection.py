@@ -2,12 +2,11 @@
 
 import base64
 import json
-from pathlib import Path
 import time
+from pathlib import Path
 
 from . import console
 from .records import atomic_json, read_json
-
 
 READ_LOGS = r'''
 import base64,json,os,pathlib,stat,sys

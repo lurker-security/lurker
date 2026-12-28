@@ -1,9 +1,9 @@
 import hashlib
 import io
-from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import call, patch
 from urllib.error import HTTPError
 

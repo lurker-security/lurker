@@ -1,7 +1,7 @@
 """Identify active native host tools before replacing their installed paths."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 
 def freebsd_executable_users(data, identity, binary):

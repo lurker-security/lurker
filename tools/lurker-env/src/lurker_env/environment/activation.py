@@ -3,14 +3,15 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shlex
 import shutil
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.records import atomic_bytes, atomic_json, read_json, sha256_file
 from lurker_env.common.source import private_directory
+
 from .probes import capability
 
 

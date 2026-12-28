@@ -1,8 +1,8 @@
 """Build the optional Linux UFS2 driver with the selected release patches."""
 
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.checks.filesystem_probes import UFS2_SOURCE as SOURCE
 from lurker_env.common.dependencies import inputs as release_inputs
@@ -10,11 +10,11 @@ from lurker_env.common.downloads import extract_sdk, fetch_pinned
 from lurker_env.common.recipes.linux_experimental import source_record
 from lurker_env.common.records import atomic_json, read_json, sha256_file
 from lurker_env.common.source import private_directory
+
 from .build_inputs import compatible_retained_inputs, fingerprint
 from .probes import capability
 from .protected_install import artifact_inventory, install, observe_installation
 from .sdk_steps import command
-
 
 ROLE = "linux-ufs2"
 PATCH_DIR = "lurker/native/linux/ufs2"

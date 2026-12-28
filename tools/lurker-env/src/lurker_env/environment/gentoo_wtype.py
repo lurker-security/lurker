@@ -4,6 +4,7 @@ import shutil
 import subprocess
 
 from lurker_env.common.records import sha256_file
+
 from .probes import capability
 from .protected_install import trusted_path
 

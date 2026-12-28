@@ -1,11 +1,10 @@
 """Check the NetBSD private provider inputs without a native build."""
 
 import importlib.util
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
-
 
 SCRIPT = Path(__file__).resolve().parents[1] / "src/builders/build-netbsd-fuse-prerequisite.py"
 spec = importlib.util.spec_from_file_location("netbsd_fuse_builder", SCRIPT)

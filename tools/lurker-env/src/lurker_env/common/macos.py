@@ -1,12 +1,11 @@
 """Read macOS approvals and native prerequisites without changing the machine."""
 
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.checks import xcode
 from lurker_env.common.checks.probes import capability
-
 
 # The FUSE-T installer redirects this link on upgrades.
 FUSE_T_HELPER = Path("/Library/Application Support/fuse-t/bin/go-nfsv4")

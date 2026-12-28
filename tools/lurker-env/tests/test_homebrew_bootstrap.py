@@ -1,11 +1,10 @@
-from pathlib import Path
 import subprocess
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 from lurker_env.environment.homebrew_bootstrap import inspect
-
 
 ABSENT = {"path": "/opt/homebrew/bin/brew", "state": "absent"}
 READY = ABSENT | {"state": "ready"}

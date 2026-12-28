@@ -1,8 +1,8 @@
 import gzip
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from lurker_env.common.linux_kernel import matching_release, module, probe, ufs_boot_configuration

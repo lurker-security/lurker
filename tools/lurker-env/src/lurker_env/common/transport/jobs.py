@@ -3,14 +3,23 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import subprocess
+from pathlib import Path
 
 from lurker_env.common.control import Gate
 from lurker_env.common.layout import prepare_layout, tool_environment_paths
 from lurker_env.common.linux_process_birth import linux_process_boot, linux_process_stat
-from lurker_env.common.records import atomic_bytes, atomic_json, bounded_regular_file, load_json, read_json, reject_constant, sha256_file, unique_object
+from lurker_env.common.records import (
+    atomic_bytes,
+    atomic_json,
+    bounded_regular_file,
+    load_json,
+    read_json,
+    reject_constant,
+    sha256_file,
+    unique_object,
+)
 from lurker_env.common.source import private_directory
 
 

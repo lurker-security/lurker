@@ -1,10 +1,10 @@
 """Freeze just the Env worker package, never operator files or client dependencies."""
 
 import hashlib
-from importlib.resources import files
 import json
-from pathlib import Path
 import subprocess
+from importlib.resources import files
+from pathlib import Path
 
 from .records import sha256_file
 

@@ -1,9 +1,9 @@
-from pathlib import Path
-from dataclasses import replace
 import subprocess
 import tempfile
-from types import SimpleNamespace
 import unittest
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 
 from lurker_env.common.inventory import load_site
 from lurker_env.environment.bootstrap import resolve

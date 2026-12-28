@@ -1,12 +1,12 @@
 """Use verified OpenSSH connections and a base-system identity probe."""
 
-from dataclasses import asdict, dataclass
 import hashlib
 import os
-from pathlib import Path
 import shlex
 import subprocess
 import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
 from lurker_env.common.inventory import Host
 

@@ -2,13 +2,12 @@
 
 import gzip
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
-from lurker_env.common.records import atomic_json, sha256_file
 from lurker_env.common.checks.probes import capability
 from lurker_env.common.recipes.component_proof import trusted_path
-
+from lurker_env.common.records import atomic_json, sha256_file
 
 MODULES = ("dm_crypt", "btrfs", "ext4", "xfs", "exfat", "vfat", "fuse", "ufs", "ntfs3", "hammer2", "zfs", "apfs")
 EXPERIMENTAL = {"ufs", "hammer2", "apfs"}

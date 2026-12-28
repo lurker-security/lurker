@@ -1,9 +1,9 @@
-from pathlib import Path
-import subprocess
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from lurker_env.environment.activation import prepare

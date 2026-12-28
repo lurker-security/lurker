@@ -1,14 +1,15 @@
 """Read installed package state without deploying a persistent native worker."""
 
-from dataclasses import asdict, replace
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
+from dataclasses import asdict, replace
+from pathlib import Path
 
 from lurker_env.common.dependencies import check_release
 from lurker_env.common.records import read_json, sha256_file
+
 from .packages import observe
 from .profiles import select_tools
 

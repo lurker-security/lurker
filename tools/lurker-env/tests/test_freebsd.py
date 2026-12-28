@@ -1,7 +1,7 @@
-from types import SimpleNamespace
 import tempfile
-from unittest.mock import patch
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from lurker_env.environment.freebsd import CONFIGURE, EXPECTED, prepare, snapshot
 
