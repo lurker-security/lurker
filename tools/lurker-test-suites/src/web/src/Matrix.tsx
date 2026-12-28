@@ -24,6 +24,10 @@ export function variantName(variant: string) {
     .join(" · ")
 }
 
+function hostCell(row: Row, name: string) {
+  return Object.hasOwn(row.cells, name) ? row.cells[name] : undefined
+}
+
 type Change = (marks: Set<string>) => void
 function Toggle({
   label,
@@ -74,14 +78,14 @@ export const CaseMatrix = memo(function CaseMatrix({ campaign, revision, hostIds
     const term = query.toLowerCase().trim()
     return (data ?? []).filter(
       (row) =>
-        hosts.some((name) => row.cells[name]) &&
+        hosts.some((name) => hostCell(row, name)) &&
         (row.variant + " " + row.label + " " + variantName(row.variant)).toLowerCase().includes(term) &&
         (!selected || hosts.some((name) => marks.has(name + "/" + row.variant))),
     )
   }, [data, hosts, query, selected, marks])
   function keys(row: Row) {
     return hosts
-      .filter((name) => row.cells[name] && !row.cells[name]!.excluded)
+      .filter((name) => hostCell(row, name)?.excluded === "")
       .map((name) => name + "/" + row.variant)
   }
   const eligible = rows.flatMap(keys)
@@ -177,7 +181,7 @@ export const CaseMatrix = memo(function CaseMatrix({ campaign, revision, hostIds
                   </div>
                 </th>
                 {hosts.map((name) => {
-                  const cell = row.cells[name]
+                  const cell = hostCell(row, name)
                   const id = name + "/" + row.variant
                   if (!cell)
                     return (

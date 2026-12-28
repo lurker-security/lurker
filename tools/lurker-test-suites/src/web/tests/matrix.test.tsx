@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { api } from "../src/api"
 import { App } from "../src/App"
+import type { Row } from "../src/model"
 import { dashboard, hosts, jobs } from "./fixtures"
 
 afterEach(cleanup)
@@ -20,9 +21,9 @@ const rows = [
   },
 ]
 
-async function openMatrix() {
-  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, hosts, jobs: [] })
-  vi.spyOn(api, "matrix").mockResolvedValue(rows)
+async function openMatrix(inventory = hosts, assignments: Row[] = rows) {
+  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, hosts: inventory, jobs: [] })
+  vi.spyOn(api, "matrix").mockResolvedValue(assignments)
   const run = vi.spyOn(api, "run").mockResolvedValue(jobs)
   const user = userEvent.setup()
   render(<App />)
@@ -71,4 +72,19 @@ test("no unchecked or stale cells survive changing host set and campaign", async
   await screen.findByText("0 cells selected")
   expect(run.disabled).toBe(true)
   expect(api.matrix).toHaveBeenCalledWith("files", "abc", expect.any(AbortSignal))
+})
+
+test("a host named constructor gets only the cells explicitly assigned to it", async () => {
+  const alias = { ...hosts[0]!, id: "constructor" }
+  const { user } = await openMatrix(
+    [alias, hosts[1]!],
+    [
+      { ...rows[0]!, cells: { constructor: eligible, ubuntu: eligible } },
+      { ...rows[1]!, cells: { ubuntu: eligible } },
+    ],
+  )
+  expect(screen.getByRole("checkbox", { name: "constructor/" + age })).toBeTruthy()
+  expect(screen.queryByRole("checkbox", { name: "constructor/" + gpg })).toBeNull()
+  await user.click(screen.getByRole("checkbox", { name: "Select all visible cells" }))
+  expect(screen.getByText("3 cells selected")).toBeTruthy()
 })
