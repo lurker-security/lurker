@@ -56,7 +56,7 @@ def register(commands):
         command.set_defaults(handler=jobs)
         if command is not logs:
             command.add_argument("--json", action="store_true")
-    for action in ("pause", "resume", "abort", "retry"):
+    for action in ("pause", "resume", "abort", "retry", "reconnect"):
         command = commands.add_parser(action, help=f"{action} one job by ID")
         command.set_defaults(handler=jobs)
         command.add_argument("job")
@@ -129,6 +129,8 @@ def jobs(args):
         print(f"{'JOB':<26} {'HOST':<16} {'ACTION':<10} {'STATUS':<14} PROGRESS")
         for job in rows:
             detail = job["detail"].splitlines()
+            if job.get("can_reconnect"):
+                detail = [f"Worker state unknown. Use reconnect {job['id']}"]
             print(
                 f"{job['id']:<26} {job['host']:<16} {job['kind']:<10} {job['status']:<14} "
                 f"{detail[0] if detail else ''}"

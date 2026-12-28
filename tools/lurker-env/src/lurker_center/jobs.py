@@ -44,6 +44,11 @@ def operation_root(site, job):
     return base / job["id"]
 
 
+def worker_request_exists(site, job):
+    path = operation_root(site, job) / "hosts" / job["host"] / "request.json"
+    return job["kind"] == "setup" and not path.is_symlink() and path.is_file()
+
+
 def active(job):
     return job["started_at"] is not None and job["status"] not in TERMINAL
 
@@ -63,7 +68,7 @@ def finish(job, status, detail, **result):
 
 
 def visible(job, directory):
-    row = {k: v for k, v in job.items() if k not in {"repo", "target_sha256"}}
+    row = {k: v for k, v in job.items() if k not in {"repo", "target_sha256", "observe_only"}}
     if active(job):
         progress = directory / "progress.json"
         if progress.exists():
@@ -122,6 +127,7 @@ class Center(Workspace):
                     "interrupted",
                     "Coordinator lost. Inspect the operation before retrying.",
                     lock_retained=job["kind"] != "doctor",
+                    can_reconnect=worker_request_exists(site, job),
                 )
                 changed = True
         slots = site.parallel_hosts - sum(active(job) for job in jobs.values())
@@ -218,6 +224,7 @@ class Center(Workspace):
                 "current": None,
                 "total": None,
                 "lock_retained": False,
+                "can_reconnect": False,
             }
             jobs[identifier] = job
             submitted.append(job)
@@ -234,7 +241,11 @@ class Center(Workspace):
             job = jobs[identifier]
             directory = self.state(site) / identifier
             status = visible(job, directory)["status"]
+            if action == "reconnect" and status in RETRYABLE and job.get("can_reconnect"):
+                return self._reconnect(site, jobs, job, directory)
             if action == "retry" and status in RETRYABLE:
+                if job.get("can_reconnect"):
+                    raise ValueError("Reconnect to the existing worker before retrying.")
                 (host,) = site.selected(job["host"])
                 if fingerprint(host) != job["target_sha256"]:
                     raise ValueError("Host settings have changed. Start a new job for the updated target.")
@@ -261,6 +272,35 @@ class Center(Workspace):
             self._save(site, jobs)
             self._advance(site, jobs)
             return visible(job, directory)
+
+    def _reconnect(self, site, jobs, job, directory):
+        (host,) = site.selected(job["host"])
+        if fingerprint(host) != job["target_sha256"] or not worker_request_exists(site, job):
+            raise ValueError("Reconnection requires the original host and setup request")
+        if any(other["host"] == host.id and other["status"] not in TERMINAL for other in jobs.values()):
+            raise ValueError(f"{host.id} already has an active job")
+        if sum(active(other) for other in jobs.values()) >= site.parallel_hosts:
+            raise ValueError("No free coordinator slot. Retry when a job finishes.")
+        # Preserve the operation ID, original start time and last control intent.
+        intent = Gate(directory).intent()["action"]
+        status = {"run": "running", "pause": "pausing", "abort": "aborting"}[intent]
+        previous = dict(job)
+        job.update(
+            status=status,
+            detail="Reconnecting to the original worker",
+            observe_only=True,
+            finished_at=None,
+            can_reconnect=False,
+            code=None,
+        )
+        self._save(site, jobs)
+        try:
+            spawn(self.path, job["id"], directory)
+        except OSError:
+            jobs[job["id"]] = previous
+            self._save(site, jobs)
+            raise
+        return visible(job, directory)
 
     @staticmethod
     def _send(directory, job, action, status):

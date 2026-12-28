@@ -124,7 +124,7 @@ def application(center, token, dist=DIST):
     app.router.add_get("/api/state", state)
     app.router.add_post("/api/hosts", hosts)
     app.router.add_post("/api/jobs", submit)
-    app.router.add_post("/api/jobs/{job}/{action:pause|resume|retry|abort}", control)
+    app.router.add_post("/api/jobs/{job}/{action:pause|resume|retry|abort|reconnect}", control)
     app.router.add_get("/api/jobs/{job}/logs", logs)
     return app
 

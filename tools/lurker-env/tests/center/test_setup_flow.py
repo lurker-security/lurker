@@ -79,3 +79,33 @@ def test_setup_reaches_isolated_worker_and_controls_only_one_target(setup_center
     assert "Fixture checking first" in log and "Fixture checking second" not in log
     assert "Fixture checking second" in center.logs(second["id"])["text"]
     assert read_json(root_a / "manifest.json")["source"]["commit"] == first["commit"]
+
+
+def test_reconnect_paused_worker_after_monitor_loss_without_a_second_launch(setup_center, tmp_path):
+    center = setup_center
+    (job,) = center.submit("setup", ["first"])
+    name = job["id"]
+    wait_for_worker(center, job)
+    center.control(name, "pause")
+    wait_for(center, name, "paused")
+    remote = tmp_path / "remote-first/environment" / name
+    original = read_json(remote / "worker.json")
+    (tmp_path / "disconnect").touch()
+    lost = wait_for(center, name, "failed")
+    assert lost["lock_retained"] and lost["can_reconnect"]
+    with pytest.raises(ValueError, match="Reconnect"):
+        center.control(name, "retry")
+    (tmp_path / "disconnect").unlink()
+    new_client = Center(center.path)
+    new_client.control(name, "reconnect")
+    wait_for(new_client, name, "paused")
+    new_client.control(name, "resume")
+    wait_for(new_client, name, "running")
+    (tmp_path / "complete").touch()
+    complete = wait_for(new_client, name, "succeeded")
+    assert not complete["can_reconnect"] and not complete["lock_retained"]
+    assert complete["attempt"] == 1 and complete["started_at"] == job["started_at"]
+    assert read_json(remote / "worker.json") == original
+    assert len(center.snapshot()["jobs"]) == 1
+    assert (tmp_path / "ansible.calls").read_text().splitlines() == ["fixture-one"]
+    assert center.logs(name)["text"].count("TASK [Installing packages on fixture-one]") == 1

@@ -46,6 +46,8 @@ else:
 ANSIBLE = """
 import json, pathlib, sys
 target = json.loads(pathlib.Path(sys.argv[2]).read_text())["lurker"]["children"]["debian"]["hosts"]["env_target"]
+with pathlib.Path(__file__).with_name("ansible.calls").open("a") as actions:
+    print(target["ansible_host"], file=actions)
 print("TASK [Installing packages on " + target["ansible_host"] + "]")
 if pathlib.Path(__file__).with_name("fail").exists():
     print('fatal: [env_target]: FAILED! => {"msg": "fixture failed package"}')
