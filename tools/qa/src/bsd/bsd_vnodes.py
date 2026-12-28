@@ -40,7 +40,7 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
         result = query([*argv, '-o', 'pid=', '-o', 'stat=', '-o', 'lstart=', '-o', 'comm='])
         if pid is not None and result == {'exit': 1, 'stdout': '', 'stderr': ''}:
             return {}
-        if result['exit'] != 0 or result['stderr']:
+        if result['exit'] != 0 or result['stderr'] or (system == 'OpenBSD' and not result['stdout']):
             raise ValueError(f'{system} native process inventory is unavailable')
         observed = {}
         for line in result['stdout'].splitlines():
@@ -70,29 +70,27 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
                 raise ValueError(f'{system} native process identity has an unknown format')
         return observed
 
-    observed = snapshot()
-    if not observed or len(observed) > 100000:
-        raise ValueError(f'{system} native process inventory is empty or exceeds its bound')
-    products = {'lurker', 'lurker-helper', 'lurker-desktop'}
-    mapped, retired = 0, 0
-    for pid, process in sorted(observed.items()):
-        if pid == 0 or process['state'].startswith('Z'):
-            continue
-        if product_wide and (Path(process['command']).name in products
-                             or process['command'].startswith(prefix+'/libexec/lurker/')):
-            busy.add(pid)
+    def check_identity(process, current):
+        if (current is None or current['state'].startswith('Z') or process['signature'] is None
+                or current['signature'] != process['signature']
+                or (system == 'OpenBSD' and current['command'] != process['command'])):
+            raise ValueError(f'{system} native process identity changed during mapped-file observation')
+
+    def inspect_map(pid, process):
         result = query([map_tool, '-l', '-v', str(pid)]) if process['signature'] is not None else None
         current = snapshot(pid).get(pid)
         if current is not None and current['signature'] is None and not current['state'].startswith('Z'):
             current = snapshot(pid).get(pid)
         if current is None or current['state'].startswith('Z'):
-            retired += 1
-            continue
-        if result is None or current['signature'] != process['signature']:
-            raise ValueError(f'{system} native process identity changed during mapped-file observation')
-        if result['exit'] != 0 or result['stderr'] or not result['stdout'].strip():
+            return 'retired'
+        check_identity(process, current)
+        # OpenBSD procmap's _KDEREF can lose a kernel address during a read.
+        # Require the exact libkvm diagnostic, including the repeated address.
+        retry = (system == 'OpenBSD' and result['exit'] == 1 and re.fullmatch(
+            r'procmap: invalid address \(([0-9a-f]{1,16})\) == -1 vs\. [1-9][0-9]* @ \1\n',
+            result['stderr']) is not None)
+        if not retry and (result['exit'] != 0 or result['stderr'] or not result['stdout'].strip()):
             raise ValueError(f'{system} mapped-file inventory is unavailable for a live process')
-        mapped += 1
         for line in result['stdout'].splitlines():
             match = re.fullmatch(map_pattern, line)
             if match is None:
@@ -100,6 +98,38 @@ def bsd_active_references(paths, query, system, *, product_wide=True):
             identity = (int(match[1], 16), int(match[2], 16), int(match[3]))
             if identity[2] > 0 and identity in identities:
                 busy.add(pid)
+        return 'retry' if retry else 'mapped'
+
+    # Share one restart across all PIDs. Keep the original file identities and
+    # every positive reference, including any rows from a partial procmap.
+    products = {'lurker', 'lurker-helper', 'lurker-desktop'}
+    failed_probe = None
+    for attempt in range(2):
+        observed = snapshot()
+        if not observed or len(observed) > 100000:
+            raise ValueError(f'{system} native process inventory is empty or exceeds its bound')
+        if failed_probe is not None:
+            retry_pid, original = failed_probe
+            check_identity(original, observed.get(retry_pid))
+        mapped, retired = 0, 0
+        for pid, process in sorted(observed.items()):
+            if pid == 0 or process['state'].startswith('Z'):
+                continue
+            if product_wide and (Path(process['command']).name in products
+                                 or process['command'].startswith(prefix+'/libexec/lurker/')):
+                busy.add(pid)
+            status = inspect_map(pid, process)
+            if status == 'retry':
+                if attempt:
+                    raise ValueError('OpenBSD mapped-file inventory is unavailable after a procmap retry')
+                failed_probe = (pid, process)
+                break
+            if status == 'retired':
+                retired += 1
+            else:
+                mapped += 1
+        else:
+            break
 
     pending, length = [], 0
 

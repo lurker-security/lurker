@@ -9,6 +9,9 @@ from lurker_lab.suites.openbsd.openbsd_processes import active_references, refus
 
 
 class OpenbsdProcessControls(unittest.TestCase):
+    invalid_address = {'exit': 1, 'stdout': '',
+                       'stderr': 'procmap: invalid address (ffff800012340000) == -1 vs. 128 @ ffff800012340000\n'}
+
     def test_only_the_exact_terminal_warning_can_follow_a_known_refusal(self):
         argv = ['/usr/local/bin/sudo', '-n', '--', '/usr/local/bin/lurker', 'create']
         diagnostic = {'existing-destination': 'File exists'}
@@ -88,6 +91,125 @@ class OpenbsdProcessControls(unittest.TestCase):
             return {'exit': 1, 'stdout': '', 'stderr': 'not permitted'} if argv[0] == '/usr/sbin/procmap' else self.query(argv)
         with self.assertRaises(ValueError):
             self.observe(failed)
+
+    def test_invalid_address_restarts_the_whole_fixture_scan_once(self):
+        self.lines += '234 S Mon Dec 7 17:00:00 2026 smtpd-ca\n'
+        self.mapping = self.mapping.replace(str(self.inode)+' ', '0 ')
+        failed = ['/usr/sbin/procmap', '-l', '-v', '234']
+
+        def query(argv):
+            result = self.query(argv)
+            if argv == failed and self.commands.count(failed) == 1:
+                self.lines += '345 S Mon Dec 7 18:00:00 2026 new-process\n'
+                return self.invalid_address
+            return result
+
+        with patch('platform.system', return_value='OpenBSD'):
+            result = bsd_active_references([str(self.path)], query, 'OpenBSD', product_wide=False)
+        self.assertEqual((result['processes'], result['observed_processes'], result['mapped_processes']), ([], 4, 3))
+        self.assertEqual([argv[-1] for argv in self.commands if argv[0] == '/usr/sbin/procmap'],
+                         ['123', '234', '123', '234', '345'])
+        self.assertEqual([argv[1:3] for argv in self.commands if argv[0] == '/bin/ps'],
+                         [['-ax', '-o'], ['-p', '123'], ['-p', '234'],
+                          ['-ax', '-o'], ['-p', '123'], ['-p', '234'], ['-p', '345']])
+        self.assertEqual(self.commands[-1], ['/usr/bin/fstat', str(self.path)])
+
+    def test_rescan_preserves_partial_and_previous_mappings_and_checks_new_references(self):
+        self.lines += '234 S Mon Dec 7 17:00:00 2026 smtpd-ca\n'
+        self.header += f'root independent 456 4 / {self.inode} -rw-r--r-- 17 r {self.path}\n'
+
+        def query(argv):
+            result = self.query(argv)
+            if argv[0] == '/usr/sbin/procmap':
+                if self.commands.count(argv) == 2:
+                    result['stdout'] = self.mapping.replace(str(self.inode)+' ', '0 ')
+                elif argv[-1] == '234':
+                    self.lines += '345 S Mon Dec 7 18:00:00 2026 new-process\n'
+                    return self.invalid_address | {'stdout': self.mapping}
+            return result
+
+        self.assertEqual(self.observe(query)['processes'], [123, 234, 345, 456])
+
+    def test_retry_requires_the_same_process_birth_and_command_throughout(self):
+        for index in (2, 3, 4):
+            for old, new in (('16:00:00', '16:01:00'), ('independent-process', 'replacement')):
+                snapshots = 0
+
+                def query(argv):
+                    nonlocal snapshots
+                    result = self.query(argv)
+                    if argv[0] == '/bin/ps':
+                        snapshots += 1
+                        if snapshots == index:
+                            result['stdout'] = result['stdout'].replace(old, new)
+                    elif argv[0] == '/usr/sbin/procmap' and snapshots == 1:
+                        return self.invalid_address
+                    return result
+
+                with self.subTest(snapshot=index, replacement=new), self.assertRaisesRegex(ValueError, 'identity changed'):
+                    self.observe(query)
+
+    def test_incomplete_process_checks_cannot_clear_a_failed_probe(self):
+        for missing in ('-p', '-ax'):
+            self.commands.clear()
+
+            def query(argv):
+                result = self.query(argv)
+                if argv[0] == '/usr/sbin/procmap':
+                    return self.invalid_address
+                if argv[1] == missing and len(self.commands) > 1:
+                    result['stdout'] = '' if missing == '-p' else self.lines.splitlines()[0] + '\n'
+                return result
+
+            with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, 'process (identity|inventory)'):
+                self.observe(query)
+
+    def test_retry_budget_is_shared_across_all_processes(self):
+        self.lines += '234 S Mon Dec 7 17:00:00 2026 second-process\n'
+        for second in ('123', '234'):
+            self.commands.clear()
+
+            def query(argv):
+                result = self.query(argv)
+                if argv[0] == '/usr/sbin/procmap' and (self.commands.count(argv) == 1 or argv[-1] == second):
+                    return self.invalid_address
+                return result
+
+            with self.subTest(second=second), self.assertRaisesRegex(ValueError, 'after a procmap retry'):
+                self.observe(query)
+            self.assertEqual(sum(argv[1] == '-ax' for argv in self.commands), 2)
+            self.assertNotIn('/usr/bin/fstat', [argv[0] for argv in self.commands])
+
+    def test_only_the_exact_openbsd_read_error_permits_a_rescan(self):
+        message = self.invalid_address['stderr']
+        for system, change in (('NetBSD', {}), ('OpenBSD', {'exit': 2}), ('OpenBSD', {'exit': 0}),
+                               ('OpenBSD', {'stdout': 'unknown map row\n'}),
+                               ('OpenBSD', {'stderr': message + 'other error\n'}),
+                               ('OpenBSD', {'stderr': message.replace('@ ffff', '@ fffe')}),
+                               ('OpenBSD', {'stderr': 'procmap: Operation not permitted\n'})):
+            self.commands.clear()
+
+            def query(argv):
+                result = self.query(argv)
+                if argv[0] in ('/usr/sbin/procmap', '/usr/bin/pmap'):
+                    return self.invalid_address | change
+                return result
+
+            with self.subTest(system=system, change=change), patch('platform.system', return_value=system):
+                with self.assertRaises(ValueError):
+                    bsd_active_references([str(self.path)], query, system)
+                self.assertEqual(sum(argv[1] == '-ax' for argv in self.commands), 1)
+
+    def test_retry_cannot_rebind_the_fixture_after_a_change(self):
+        def query(argv):
+            result = self.query(argv)
+            if argv[0] == '/usr/sbin/procmap' and self.commands.count(argv) == 1:
+                self.path.write_bytes(b'changed')
+                return self.invalid_address
+            return result
+
+        with self.assertRaisesRegex(ValueError, 'payload identity changed'):
+            self.observe(query)
 
     def test_terminated_process_can_retire_but_pid_reuse_cannot_be_ignored(self):
         def vanished(argv):
