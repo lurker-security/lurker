@@ -1,6 +1,6 @@
 # Host inventory and setup
 
-Keep operator settings in [tools/conf/](../../tools/conf/). Copy the tracked
+Keep Setup and QA operator settings in [tools/conf/](../../tools/conf/). Copy the tracked
 [site](../../tools/conf/site.toml.example), [inventory](../../tools/conf/inventory.example.yml)
 and [Ansible configuration](../../tools/conf/ansible.cfg.example) examples to
 `site.toml`, `inventory.yml` and `ansible.cfg`. Git ignores these copies and
@@ -14,11 +14,12 @@ login in both files. The SSH alias can change without changing the host ID.
 Use one private copy of the [site template](../../tools/conf/site.toml.example)
 at `tools/conf/site.toml` for Setup and QA. Build reads its
 [own copy](../../tools/lurker-build/conf/site.toml.example) at
-`tools/lurker-build/conf/site.toml`. Keep the package roots and SSH assignments aligned. The scripts resolve this path from
-their own repository root. Use `--config PATH` to override the default for one command.
-A missing or invalid site file stops the operation before SSH dispatch.
-The template sets the mother host and each of the eleven SSH
-hosts to `/srv/build/lurker/workspace`. Each machine owns its local directory. The
+`tools/lurker-build/conf/site.toml`. Keep the package roots and SSH assignments aligned.
+Each tool resolves its default from the checkout. Use `--config PATH` to override
+it for one command. A missing or invalid site file stops dispatch before SSH.
+The [Build command center](../BUILD_AND_PACKAGING/COMMAND_CENTER.md#inventory)
+can create a missing inventory when the operator adds the first host.
+The examples use `/srv/build/lurker/workspace` and its canonical macOS equivalent. Each machine owns its local directory. The
 mother collects verified packages, reports and evidence over SSH.
 Keep the root outside the product checkout. The coordinator login must
 be able to create or use its own private directory (mode `0700`).
@@ -121,7 +122,7 @@ inspection can use a private system temporary directory.
 | `hosts.ID.output_root` | Use an absolute remote path or a path beginning with `~/` for the SSH account. |
 | `hosts.ID.test_in_home` | Optional boolean. The default is false. Use `~/.lurker-test/` only for Linux FUSE mount points when host policy requires the login home. Keep the other paths under the output root. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
-| `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
+| `hosts.ID.ssh` | Setup and QA require one SSH alias per ID. Build accepts a subset and optional `hosts.ID.port` values. Reject options, whitespace and duplicate assignments. |
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, `gpg` and `openssl`. Verify each configured path. |
 | `paths` | Use the names above or override individual names. Reject traversal, nested names and case-insensitive collisions. |
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
@@ -179,6 +180,6 @@ that host by installer. `argo` lists packages also supplied by Argo and
 uses both lists. Optional ZFS packages require `-e with_optional=true`.
 
 [Target profiles](../../tools/environment/src/profiles/) specify OS releases,
-minimum versions and tool paths. Doctor and the Setup worker use the same native
+minimum versions and tool paths. Build freezes its own [profiles](../../tools/lurker-build/conf/profiles/) from the product commit. Doctor and the Setup worker use the same native
 package lists as Ansible. Check installed versions and probe capabilities as
 the account that uses them. Explicit tool paths take precedence.

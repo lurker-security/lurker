@@ -28,7 +28,8 @@ Each dispatched worker uses the files frozen for its operation.
 ## Prepare the site file
 
 Copy `tools/conf/site.toml.example` to `tools/conf/site.toml`. Git ignores the private copy.
-The scripts use the site file in their checkout from any directory.
+Setup and QA find this file from any directory.
+[Build](../../tools/lurker-build/README.md#ssh-hosts) has its own inventory and Python environment.
 To select a different file, pass `--config /path/to/checkout/tools/conf/site.toml`.
 Keep the [platform package lists](../../tools/conf/group_vars/) beside the site file.
 For Apply, [configure Ansible](../../tools/ansible/README.md) in the same tools checkout.

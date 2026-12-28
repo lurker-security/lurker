@@ -2,10 +2,11 @@
 
 ## Outcome
 
-[Prepare the coordinator](../ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
+[Prepare the coordinator](../../tools/lurker-build/README.md#first-use).
+Use the [command center](COMMAND_CENTER.md) for a detached launch or interactive inspection.
 Run these examples from the repository root. Build reads `tools/lurker-build/conf/site.toml`
 by default. Set `--repo` to the checkout that contains the product commit.
-With the [site configuration](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout), this command starts a fresh build on all eleven targets.
+With all [eleven targets](../ENVIRONMENT_SETUP/INVENTORY.md#target-profiles) configured, this command starts a fresh build on each one.
 
 ```sh
 ./tools/lurker-build/lurker_build.py all --repo . --commit PRODUCT_COMMIT
@@ -81,7 +82,7 @@ create or manage a VM, resize storage or change persistent host configuration.
 
 ## Select release inputs
 
-Use the [target profile](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
+Use the [Build target profile](../../tools/lurker-build/conf/profiles/) at the selected product commit
 for native dependencies. Declare the runtime dependencies in the package.
 
 Read [bundled inputs](../SPECS/DEVELOPMENT.md#dependency-versions) from
@@ -97,7 +98,9 @@ including experimental drivers and helpers built during Setup.
 ## Build procedure
 
 Keep the normal path short. Check the target, prepare one checkout,
-compile once, package, verify, transfer and clean up. Do not add a framework, service or automatic rebuild.
+compile once, package, verify, transfer and clean up. The CLI and interactive
+clients share one coordinator. Client dependencies stay outside the worker
+archive. Every rebuild requires an explicit request.
 
 Use [the Build engine](../../tools/lurker-build/src/lurker_build/engine/) for orchestration,
 [common/](../../tools/lurker-build/src/lurker_build/common/) for Build file
@@ -134,7 +137,7 @@ collection, verification and any subsequent retry.
 
 | Target | Requirement | Check |
 | --- | --- | --- |
-| Physical Mac | In `build/workspace.py` and `build/prerequisites.py`, honor explicit tool paths. Include Homebrew's Rustup bin directory in discovery. Use the same Cargo and Rust compiler for the checks and the build. | With a minimal SSH PATH, find both tools under `/opt/homebrew/opt/rustup/bin`. A missing tool must block only this target. Show the paths checked. |
+| Physical Mac | In `engine/workspace.py` and `engine/prerequisites.py`, honor explicit tool paths. Include Homebrew's Rustup bin directory in discovery. Use the same Cargo and Rust compiler for the checks and the build. | With a minimal SSH PATH, find both tools under `/opt/homebrew/opt/rustup/bin`. A missing tool must block only this target. Show the paths checked. |
 | Fedora | In `tools/lurker-build/src/backends/linux_private_elf.py`, identify the `zlib-ng-compat` RPM that owns the bundled library. Match its architecture and verify the `zlib-ng` notice against its source and version. Do not assume a package name returns one row. | Accept a valid x86_64 library with both x86_64 and i686 packages installed. Reject an unrelated or absent notice. |
 | NetBSD | In `tools/lurker-build/src/packaging/build-bsd-package.py`, set the public build information file to mode `0644` before `pkg_create`. Keep the worker’s private `077` umask. | Verify that `+BUILD_INFO` has mode `0644` in the package. The audit must still reject `0600`. Keep private logs private. |
 
@@ -162,7 +165,7 @@ For `./tools/lurker-build/lurker_build.py all`, start the target's clock at disp
 absolute deadline. A queued host gets its own 45 minutes. The worker must
 enforce the same limit if the coordinator disconnects.
 
-- In `build/plan.py`, `dispatch.py` and `worker.py`, use the same deadline
+- In `engine/plan.py`, `dispatch.py` and `worker.py`, use the same deadline
   for that target across SSH, preparation, compilation, packaging, verification
   and normal transfer. Pass only the time left to each operation. A reconnect,
   restart or stage change must never reset the clock.
@@ -180,7 +183,7 @@ of unrelated processes. Check that other hosts finish independently.
 
 ### Publication and failure handling
 
-- In `build/collect.py`, `coordinator.py` and `report.py`, check the length
+- In `engine/collect.py`, `coordinator.py` and `report.py`, check the length
   and digest of each transfer. Publish the verified file by atomic rename.
   After each success, have one writer atomically replace `manifest.json`
   from verified local receipts in target ID order. Never wait for the last
@@ -194,7 +197,7 @@ of unrelated processes. Check that other hosts finish independently.
   stage, exit status and relevant log. Include the actual prerequisite that
   failed. For insufficient storage, show the path, required bytes and
   available bytes. Stop the affected target and report BLOCKED.
-- In `build/verify.py`, keep the original build result intact. Show a
+- In `engine/verify.py`, keep the original build result intact. Show a
   separate unsuccessful verification verdict and reason if the package,
   receipt or log fails verification. Never present that verification as PASS.
 - Write `results.json`, `report.html` and per-target logs under the operation
@@ -223,7 +226,7 @@ twice offline and compare the HTML bytes.
   dependency manifest and lockfile digests, tool version, controls, packaging inputs and
   target list. Permit a local commit. Exclude uncommitted edits. Reject
   invalid global input or a nonempty destination before dispatch. In
-  `build/plan.py`, isolate missing platform assets to the targets that use
+  `engine/plan.py`, isolate missing platform assets to the targets that use
   them. A missing Mac asset must leave Unix builds available.
 - Keep one detached worker per target within `parallel_hosts`. Honor
   `build_jobs`. Verify SSH identity, native OS, distribution, architecture,
@@ -259,7 +262,7 @@ Verify the staged inventory independently. Compare the native package with
 the staged inputs and distribution rules. Record each command, exit status,
 duration and log digest. Leave installation, B06 and product tests to QA.
 
-| Targets | Current files in `build/` or `common/` | Native procedure and checks |
+| Targets | Current files in `engine/` or `common/formats/` | Native procedure and checks |
 | --- | --- | --- |
 | All Unix targets | `release.py`, `unix_stage.py`, `staging_cleanup.py` | [Unix staging](packaging/unix-packaging.md) and [staging controls](CHECKS.md#unix-staging-controls). Remove only owned duplicate output. |
 | Debian, Ubuntu | `deb_build.py`, `deb_package.py` | [DEB](packaging/unix-packaging.md#debian-and-ubuntu-packages). Verify payload, control data and desktop integration. |

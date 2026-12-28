@@ -24,8 +24,9 @@ and the existing package on each target. Select a specific Build ID for
 each run. Repeat QA against that ID while the release is available.
 
 Run each command independently. Never start another tool automatically,
-including after an error or retry. Share the site configuration,
-package paths and common utilities. The coordinator identifies the suite
+including after an error or retry. Align host assignments and package paths
+across the [site files](../ENVIRONMENT_SETUP/INVENTORY.md#site-file). Setup and QA
+share common utilities. Build owns its worker library. The coordinator identifies the suite
 from its tools checkout. QA requires no Build report, product source
 checkout or Setup receipt. Record the product commit, package SHA-256 and
 suite revision separately.

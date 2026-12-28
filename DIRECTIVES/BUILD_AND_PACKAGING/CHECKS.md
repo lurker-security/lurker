@@ -12,7 +12,7 @@ with `./tools/lurker-build/lurker_build.py validate`. A release uses `./tools/lu
 | --- | --- | --- |
 | B01 | Run `cargo check --manifest-path lurker/Cargo.toml --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
 | B02 | Run `cargo test --manifest-path lurker/Cargo.toml --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
-| B03 | Run script unit tests from `tools/{build,environment,qa}/tests/scripts/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
+| B03 | Run script unit tests from `tools/{lurker-build,environment,qa}/tests/scripts/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 
 Build gives source checks a short, private `TMPDIR` in `workspace/tmp/`.
 Root checks use `protected/tmp/` and reject unsafe path components.
@@ -82,7 +82,7 @@ Verify both public programs, the helper, desktop integration, private engines,
 the private Java runtime where applicable, manifests, dependencies and permissions.
 Record the signing status and signer identity on macOS.
 
-For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `build/prerequisites.py` before the product builder.
+For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `engine/prerequisites.py` before the product builder.
 Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
 Block B04 for a missing prerequisite. Report a timed-out release probe as ERROR.
 Stop its process group. Retain the host lock if you cannot confirm exit.
@@ -132,7 +132,7 @@ be verified. This procedure does not apply to the macOS release adapter.
 
 ## Unix staging controls
 
-Run `python -m unittest discover -s tools/lurker-build/tests/scripts -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Omit startup and shutdown services from the package.
+Run `PYTHONPATH=tools/lurker-build/src python -m unittest discover -s tools/lurker-build/tests/scripts -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Omit startup and shutdown services from the package.
 
 For FreeBSD, admit `/libexec/ld-elf.so.1` as an external native dependency.
 Require that exact original and resolved path. Check administrator ownership, parent permissions, and the recorded digest.
@@ -186,7 +186,7 @@ These controls do not qualify Lurker or its encryption backends.
 
 ## Linux RPM controls
 
-Use `build/linux_build.py` and `common/rpm_package.py` for the Fedora and openSUSE build and audit stage of B05.
+Use `engine/linux_build.py` and `common/formats/rpm_package.py` for the Fedora and openSUSE build and audit stage of B05.
 Compare the native RPM header and CPIO payload with the verified staging files and frozen integration assets.
 Check the package identity, architecture, release, runtime dependencies, and compiled glibc floor.
 Reject scriptlets, verification hooks, triggers, extra paths, special files, capabilities, and changed payload bytes.
@@ -194,14 +194,14 @@ Read the CPIO stream without extracting it. Resolve each symbolic link within th
 
 ## Arch package controls
 
-Use `build/linux_build.py` and `common/arch_package.py` for native Arch packaging. Run makepkg as the login user.
+Use `engine/linux_build.py` and `common/formats/arch_package.py` for native Arch packaging. Run makepkg as the login user.
 Read the package through the native zstd tool. Do not extract its members during inspection.
 Match file bytes, links, permissions, metadata, dependencies, and mtree records to the verified stage and frozen assets.
 Reject install scripts, extra files, special files, unsafe attributes, and inconsistent mtree records.
 
 ## Gentoo package controls
 
-Use `build/linux_build.py` and `common/gentoo_package.py` to build and audit the repository bundle as the login user.
+Use `engine/linux_build.py` and `common/formats/gentoo_package.py` to build and audit the repository bundle as the login user.
 Check both archive layers without executing the ebuild or extracting payload members.
 Match the exact repository controls and ebuild to the fixed recipe.
 Match the distfile length, BLAKE2B, SHA-512, file bytes, links, and permissions to the verified inputs.
