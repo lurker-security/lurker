@@ -11,6 +11,11 @@ from .service import REPOSITORY, CommandCenter
 
 
 def add_commands(commands):
+    terminal = commands.add_parser("tui", help="open the terminal command center")
+    add_repo(terminal)
+    add_site_argument(terminal)
+    terminal.set_defaults(handle=tui_command)
+
     web = commands.add_parser("web", help="open a loopback command center with a private session link")
     add_repo(web)
     add_site_argument(web)
@@ -133,3 +138,12 @@ def web_command(args):
     from .web import serve
 
     return serve(CommandCenter(args.config, args.repo), args.port)
+
+
+def tui_command(args):
+    try:
+        from ..tui.app import BuildApp
+    except ImportError as error:
+        raise ValueError("Install terminal dependencies with uv sync --project tools/lurker-build") from error
+    BuildApp(CommandCenter(args.config, args.repo)).run()
+    return 0

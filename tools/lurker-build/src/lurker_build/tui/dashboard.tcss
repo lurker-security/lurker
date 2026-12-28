@@ -1,0 +1,50 @@
+Screen {
+    background: $background;
+    color: $text;
+}
+#brand-bar, #launcher, #actions, #filters, #host-run {
+    height: 1;
+    align-vertical: middle;
+}
+#brand-bar {
+    background: $surface;
+    height: 3;
+    padding: 1 2;
+}
+#wordmark { width: 18; text-style: bold; color: $primary; }
+#counts { width: 1fr; text-align: center; color: $muted; }
+#palette { width: 22; }
+#launcher { margin: 1 2; }
+#launcher .field { width: 10; }
+#revision { width: 1fr; margin-right: 1; }
+#kind { width: 17; margin-right: 1; }
+#run { width: 24; }
+#workbench { height: 1fr; margin: 0 1; overflow: hidden; }
+#workbench > Vertical { height: 1fr; overflow: hidden; border: round $line; background: $surface; }
+#workbench > Vertical:focus-within { border: round $primary; }
+#inventory { width: 27; margin-right: 1; }
+#inventory.wide { width: 36; }
+#history { width: 1fr; }
+#workbench .heading { height: 1; margin: 0 1; color: $text; text-style: bold; }
+#workbench Button { min-width: 5; padding: 0; height: 1; }
+#actions, #host-run { align-horizontal: center; margin-top: 1; }
+#host-run Button { width: 1fr; margin-right: 1; }
+#actions Button { margin: 0 1; }
+#filters { margin: 0 1 1 1; }
+#filters Button { margin-right: 1; }
+#filters .chosen { color: $primary; text-style: bold; background: $primary 14%; }
+#filter-gap {width: 1fr;}
+#workbench DataTable { height: 1fr; background: $surface; scrollbar-size: 1 1; }
+#workbench DataTable > .datatable--header { background: $panel; color: $muted; text-style: none; }
+#workbench DataTable > .datatable--cursor { background: $accent 22%; color: $text; }
+#workbench DataTable:blur > .datatable--cursor { background: $panel; color: $text; }
+#workbench DataTable > .datatable--hover { background: $primary 10%; }
+#host-table { margin-top: 1; }
+#job-empty, #host-empty { height: 1fr; content-align: center middle; text-align: center; color: $muted; padding: 0 1; }
+#detail {
+    height: 2; color: $muted; padding: 0 2; content-align: left middle;
+}
+#alert { height: auto; max-height: 2; color: $error; margin: 0 2; }
+Button.-primary { color: $on-accent; background: $primary; }
+Button.-primary:hover { background: $primary-lighten-1; }
+Footer { background: $surface; }
