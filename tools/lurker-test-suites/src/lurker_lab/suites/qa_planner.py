@@ -17,6 +17,7 @@ from lurker_lab.common.source import package_tools, private_directory
 from lurker_lab.common.version import tools_identity
 from lurker_lab.suites.reports.baseline import freeze_baseline
 from lurker_lab.common.commands import utc_now, utc_text
+from .build_files import snapshot
 from .fixtures import add_reader_bundle, qualification_fixtures
 from .frozen import freeze_archive
 from lurker_lab.suites.planning.experimental_filesystems import report_matrix
@@ -36,7 +37,8 @@ def qa_tools(version):
                                 if not path.startswith(("build/", "environment/")) and path != reader_bundle}}
 
 
-def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), selection=None, staging=None):
+def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), selection=None, staging=None,
+               build_files=None):
     hosts = sorted(site.hosts)
     if not hosts or not set(hosts).issubset(HOST_IDS):
         raise ValueError("package QA requires configured native targets")
@@ -54,6 +56,15 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
         if pilot not in hosts:
             raise ValueError("unknown pilot host")
         hosts = [pilot]
+    if build_files is None:
+        build_files = {}
+    if not isinstance(build_files, dict) or not build_files.keys() <= set(hosts):
+        raise ValueError("Specify build files only for the selected targets.")
+    if build_files and pilot is None:
+        pilot = "all"
+    published = [name for name in hosts if name not in build_files]
+    if published and build is None:
+        raise ValueError("Choose a published build or a build file for " + ", ".join(published) + ".")
     host_records = {name: asdict(site.hosts[name]) for name in hosts}
     for record in host_records.values():
         record.update(devices=[], allow_reboot=False, allow_physical_device_tests=False, allow_hardware_stress_tests=False)
@@ -72,11 +83,19 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
     root = private_directory(qa_base(site))
     with tempfile.TemporaryDirectory(prefix=".qa-inputs-", dir=root) as temporary:
         work = Path(temporary)
-        release = release_path(site.roots["package_root"], build)
-        if not release.is_dir():
-            raise ValueError(f"unknown build {build}")
-        assignments, origins = read_release(release, hosts)
-        inventory.update(build=build, origins=origins)
+        manual = work / "manual" if build_files else None
+        release = None
+        assignments, origins = {}, {}
+        if published:
+            release = release_path(site.roots["package_root"], build)
+            if not release.is_dir():
+                raise ValueError(f"unknown build {build}")
+            assignments, origins = read_release(release, published)
+        inventory.update(build=build if published else None, origins=origins)
+        if manual:
+            inventory["build_files"] = sorted(build_files)
+            for name, path in build_files.items():
+                assignments[name] = snapshot(name, path, manual)
         if "openbsd" in origins and "problem" not in assignments["openbsd"]:
             if proof := release_inputs(site.roots["build_root"], origins["openbsd"], assignments["openbsd"]):
                 inventory["openbsd_relink"] = proof
@@ -92,6 +111,8 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
                         "limits": ["Experimental filesystem tests are disabled."]}
         if kind == "pilot":
             presentation["limits"].append("This pilot covers only the selected cases.")
+        if manual:
+            presentation["limits"].append("Operator-selected package files for " + ", ".join(sorted(build_files)) + ".")
         if kind == "qualification" and "selection" in inventory:
             presentation["limits"].append("This round covers only the CLI on all eleven hosts.")
         package_tools(work / "tools.zip", version)
@@ -114,6 +135,9 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
             inputs["baseline.json"] = json_bytes(freeze_baseline(site.baseline_snapshot))
             plan["baseline_sha256"] = hashlib.sha256(inputs["baseline.json"]).hexdigest()
         destination = (staging or root) / (prefix + "s") / identifier
+        if release is None:
+            freeze_archive(destination, plan, inputs, manual=manual)
+            return destination
         # Serialize registration with expiry. Never recreate a deleted release.
         with collection_lock(release.parent, wait=True):
             if not release.is_dir() or release.is_symlink():
@@ -121,7 +145,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
             pin = release / (".using-" + identifier)
             pin.touch(mode=0o600, exist_ok=False)
             try:
-                freeze_archive(destination, plan, inputs)
+                freeze_archive(destination, plan, inputs, manual=manual)
             except Exception:
                 pin.unlink(missing_ok=True)
                 raise

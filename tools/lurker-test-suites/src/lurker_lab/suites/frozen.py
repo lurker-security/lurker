@@ -9,12 +9,13 @@ import tempfile
 import zipfile
 
 from lurker_lab.common.packages import SUFFIX, target, validate_manifest
-from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes
+from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, sync_directory
 from lurker_lab.common.source import SOURCE_REF, private_directory
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.reports.baseline import baseline_record
 from .bundles import EvidenceTimestampChanged, file_record, load_json, regular_bytes
 from lurker_lab.suites.packages.candidates import candidate_inputs
+from .build_files import check_name
 from .fixtures import validate_lock
 from .receipts import choice
 from .schema import PRODUCT_PRESENTATIONS, digest, evidence_path, fields, integer, round_plan, schema, sequence, slug
@@ -152,7 +153,21 @@ def verify_archive(root):
     if plan["schema"] == 3:
         if catalog["kind"] != "qa" or hashlib.sha256(data["packages.json"]).hexdigest() != plan["packages_sha256"]:
             raise ValueError("QA package inventory differs from the round plan")
-        verify_assignments(load_json(data["packages.json"]), plan["hosts"])
+        packages = load_json(data["packages.json"])
+        verify_assignments(packages, plan["hosts"])
+        inventory = load_json(data["inventory.json"])
+        if "build_files" in inventory:
+            manual = inventory["build_files"]
+            if (not isinstance(manual, list) or not manual or not all(isinstance(h, str) for h in manual)
+                    or manual != sorted(set(manual)) or not isinstance(inventory.get("origins"), dict)
+                    or not set(manual) <= packages.keys() or set(manual).intersection(inventory["origins"])
+                    or load_json(data["presentation.json"])["kind"] != "pilot"):
+                raise ValueError("invalid manual build file selection")
+            for name in manual:
+                item = packages[name]
+                if "problem" in item or item["version"] is not None or item["product_commit"] is not None:
+                    raise ValueError("manual package metadata must come from native inspection")
+                check_name(name, item["path"].split("/")[1])
     else:
         source = load_json(data["source.json"])
         fields(source, "commit tree ref sha256 bytes")
@@ -177,7 +192,7 @@ def verify_archive(root):
             "catalog": catalog, "presentation": presentation, "files": data}
 
 
-def freeze_archive(root, plan, inputs):
+def freeze_archive(root, plan, inputs, *, manual=None):
     round_plan(plan)
     if "round.json" in inputs or "inputs.json" in inputs:
         raise ValueError("the freezer owns the round manifest and input lock")
@@ -199,6 +214,11 @@ def freeze_archive(root, plan, inputs):
             atomic_bytes(temporary / name, content)
         atomic_json(temporary / "inputs.json", {"schema": 1, "round": plan["round"], "files": records})
         verified = verify_archive(temporary)
+        if manual is not None:
+            # Package bytes are private per target. Only their assignments travel in the shared TAR.
+            os.rename(manual, temporary / "manual")
+            sync_directory(temporary / "manual")
+            sync_directory(temporary)
         os.rename(temporary, root)
         descriptor = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
