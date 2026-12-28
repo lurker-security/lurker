@@ -19,7 +19,7 @@ from lurker_lab.common.commands import utc_now
 from lurker_lab.common.records import json_bytes, read_json
 from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.suites.control import host_stopping
-from lurker_lab.suites.coordinator import start_round
+from lurker_lab.suites.coordinator import execute_round
 from lurker_lab.suites.schema import timestamp
 
 from lurker_test_suites.history import Run, registry
@@ -133,7 +133,7 @@ def drive(site, run, lease):
             if current.output_root != site.output_root:
                 raise ValueError("The coordinator output root changed.")
             selected = execution_site(current, run)
-            run.finish(start_round(run.root, selected))
+            run.finish(execute_round(run.root, selected))
     except Exception as error:
         run.fail(error)
         raise

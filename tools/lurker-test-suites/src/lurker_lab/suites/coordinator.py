@@ -579,6 +579,13 @@ def run_pilot(site, build, host, *, suites, cases):
 
 
 def start_round(root, site):
+    if (root / "packages.json").is_file():
+        from lurker_test_suites.foreground import tracked
+        return tracked(site, root, execute_round)
+    return execute_round(root, site)
+
+
+def execute_round(root, site):
     print("qualification_round=" + root.name, flush=True)
     prepare_transfer(root)
     result = collect_round(root, site, wait=True)

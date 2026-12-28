@@ -178,6 +178,8 @@ def main(argv=None):
                 result = abort_round(available[0], site)
             else:
                 result = collect_round(available[0], site, wait=not args.no_wait, resume_only=True)
+            from lurker_test_suites.foreground import update_report
+            update_report(site, available[0], result)
             print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / result.get("report", "index.html")), flush=True)
         summary = {name: result[name] for name in ("round", "revision", "verdict", "counts")}
         if result.get("interrupted"):

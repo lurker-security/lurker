@@ -37,6 +37,12 @@ class PackageCommandTests(unittest.TestCase):
             self.assertEqual(ssh.call_count, len(HOST_IDS))
             self.assertEqual(retries.call_count, len(HOST_IDS))
             archive, = (root / "lab/test/rounds").iterdir()
+            from lurker_test_suites.center import Center
+            dashboard = Center(config)
+            jobs = dashboard.overview()["jobs"]
+            self.assertEqual({j["host"] for j in jobs}, set(HOST_IDS))
+            self.assertTrue(all(j["round"] == archive.name and j["status"] == "incomplete" for j in jobs))
+            self.assertEqual(dashboard.detail(archive.name + ".ubuntu")["log"], ["ubuntu collection error"])
             plan = read_json(archive / "round.json")
             self.assertEqual(read_json(archive / "inventory.json")["selection"], {"suites": ["cli"]})
             self.assertEqual({row["key"].split("/")[7] for row in plan["plan"]}, {"cli", "none"})
