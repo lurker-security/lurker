@@ -35,3 +35,37 @@ def test_terminal_launcher(lab):
         assert main(["tui", "--config", str(lab.path), "--theme", "monokai-light"]) == 0
         assert main(["tui", "--config", str(lab.path), "--theme", "unknown"]) == 64
         launch.assert_called_once()
+
+
+def test_host_editor_adds_updates_and_confirms_removal(lab):
+    from textual.widgets import Input
+
+    async def check():
+        center = Center(lab.path)
+        app = Console(center)
+        async with app.run_test(size=(85, 27)) as pilot:
+            await pilot.press("f3", "a")
+            form = app.screen
+            form.query_one("#host-id", Input).value = "ci-box"
+            form.query_one("#target", Select).value = "ubuntu"
+            form.query_one("#ssh", Input).value = "qa-ci"
+            form.query_one("#remote-path", Input).value = "~/test"
+            await pilot.click("#save")
+            await pilot.pause()
+            assert center.site().hosts["ci-box"].ssh == "qa-ci"
+            assert app.screen.query_one("#inventory", Table).current() == "ci-box"
+            await pilot.press("enter")
+            app.screen.query_one("#ssh", Input).value = "qa-2"
+            await pilot.click("#save")
+            await pilot.pause()
+            assert center.site().hosts["ci-box"].ssh == "qa-2"
+            await pilot.press("d", "escape")
+            assert "ci-box" in center.site().hosts
+            await pilot.press("d")
+            await pilot.click("#save")
+            await pilot.pause()
+            assert "ci-box" not in center.site().hosts
+            await pilot.press("escape")
+            assert app.screen is app.home_screen
+
+    asyncio.run(check())

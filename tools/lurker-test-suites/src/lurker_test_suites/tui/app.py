@@ -10,6 +10,7 @@ from textual.containers import Horizontal
 from textual.widgets import Footer, Select, Static
 
 from ..history import FINISHED, optional, registry
+from .dialogs import Inventory
 from .widgets import (
     ERRORS,
     THEMES,
@@ -27,6 +28,7 @@ class Console(App):
     CSS_PATH = "console.tcss"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar = [
+        ("f3", "inventory", "SSH hosts"),
         ("f4", "appearance", "Theme"),
         ("f5", "reload", "Refresh"),
         ("q", "quit", "Quit"),
@@ -121,8 +123,13 @@ class Console(App):
                 for job in jobs
             ],
         )
-        message = "Times shown in the local timezone." if jobs else "No jobs yet."
+        message = (
+            "Times shown in the local timezone." if jobs else "No jobs yet. Press F3 to manage SSH hosts."
+        )
         self.query_one("#message", Static).update(message)
+
+    def action_inventory(self):
+        self.push_screen(Inventory(), lambda _: self.action_reload())
 
     def action_appearance(self):
         picker = self.query_one("#theme", Select)

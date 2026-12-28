@@ -48,3 +48,43 @@ DataTable:focus > .datatable--cursor {
   height: auto;
   max-height: 5;
 }
+Popup {
+  align: center middle;
+  background: $background 70%;
+}
+.dialog, .workspace {
+  width: 64;
+  height: auto;
+  max-height: 100%;
+  padding: 1 2;
+  border: round $primary;
+  background: $surface;
+}
+.workspace {
+  width: 98%;
+  height: 95%;
+}
+.heading {
+  text-style: bold;
+  color: $primary;
+  height: 2;
+}
+.dialog Input, .dialog Select {
+  background: $panel;
+  margin-bottom: 1;
+}
+.buttons {
+  height: 1;
+  align-horizontal: right;
+}
+.buttons Button {
+  margin-left: 1;
+  min-width: 10;
+  width: auto;
+}
+#problem {
+  height: auto;
+  max-height: 4;
+  margin-top: 1;
+  color: $warning;
+}
