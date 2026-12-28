@@ -1,0 +1,44 @@
+import type { Action, Detail, Host, HostFields, Job, Overview, Row, Selection } from "./model"
+
+const sessionKey = "lurker.session"
+
+export function takeSession() {
+  const fragment = window.location.hash.slice(1)
+  if (fragment) {
+    history.replaceState(null, "", location.pathname)
+    sessionStorage.setItem(sessionKey, fragment)
+  }
+}
+
+async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const headers = new Headers()
+  headers.set("Authorization", "Bearer " + (sessionStorage.getItem(sessionKey) ?? ""))
+  if (body) headers.set("Content-Type", "application/json")
+  const response = await fetch("/api/" + path, {
+    method: body ? "POST" : "GET",
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+    signal,
+    mode: "same-origin",
+    credentials: "omit",
+    redirect: "error",
+    cache: "no-store",
+  })
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error || "The coordinator rejected this request.")
+  return data as T
+}
+
+export const api = {
+  overview: (signal: AbortSignal) => request<Overview>("overview", undefined, signal),
+  matrix: (campaign: string, revision: string, signal: AbortSignal) =>
+    request<Row[]>("matrix?" + new URLSearchParams({ campaign, revision }), undefined, signal),
+  job: (id: string, signal: AbortSignal) =>
+    request<Detail>("job?" + new URLSearchParams({ id }), undefined, signal),
+  log: (id: string, key: string, signal: AbortSignal) =>
+    request<string>("log?" + new URLSearchParams({ id, key }), undefined, signal),
+  host: (action: "add" | "edit" | "remove", name: string, fields: Partial<HostFields>, revision: string) =>
+    request<Host[]>("host", { action, name, fields, revision }),
+  run: (selection: Selection) => request<Job[]>("run", selection),
+  control: (id: string, action: Action) => request<Job[]>("control", { id, action }),
+}

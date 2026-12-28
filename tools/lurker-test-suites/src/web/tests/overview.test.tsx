@@ -1,0 +1,72 @@
+import { afterEach, expect, test, vi } from "vitest"
+import { cleanup, render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { App } from "../src/App"
+import { api, takeSession } from "../src/api"
+import { dashboard } from "./fixtures"
+import themes from "../../../conf/themes.json"
+
+afterEach(() => {
+  cleanup()
+  sessionStorage.clear()
+  localStorage.clear()
+  vi.unstubAllGlobals()
+})
+
+test("the fragment is removed before any authenticated request", async () => {
+  window.location.hash = "local-token"
+  takeSession()
+  expect(location.hash).toBe("")
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => dashboard })
+  vi.stubGlobal("fetch", fetch)
+  await api.overview(new AbortController().signal)
+  const [path, options] = fetch.mock.calls[0]!
+  expect(path).toBe("/api/overview")
+  expect(options.headers.get("Authorization")).toBe("Bearer local-token")
+  expect(options.redirect).toBe("error")
+})
+
+test("jobs filter by status and host without losing progress", async () => {
+  vi.spyOn(api, "overview").mockResolvedValue(dashboard)
+  const user = userEvent.setup()
+  render(<App />)
+  expect(
+    ((await screen.findByRole("progressbar", { name: "debian progress" })) as HTMLProgressElement).value,
+  ).toBe(1)
+  await user.click(screen.getByRole("button", { name: /Needs attention/ }))
+  expect(screen.queryByText("debian")).toBeNull()
+  await user.type(screen.getByRole("searchbox"), "unrelated")
+  await user.click(screen.getByRole("button", { name: "Clear filters" }))
+  expect(screen.getAllByRole("progressbar")).toHaveLength(2)
+})
+
+test("a failed refresh preserves evidence and can reconnect", async () => {
+  vi.spyOn(api, "overview")
+    .mockResolvedValueOnce(dashboard)
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockResolvedValue(dashboard)
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText("Live")
+  await user.click(screen.getByRole("button", { name: "Refresh jobs" }))
+  await screen.findByText("Offline")
+  expect(screen.getAllByRole("progressbar")).toHaveLength(2)
+  await user.click(screen.getByRole("button", { name: "Reconnect" }))
+  await screen.findByText("Live")
+})
+
+test("all six themes are selectable and survive a reload", async () => {
+  vi.spyOn(api, "overview").mockResolvedValue(dashboard)
+  const user = userEvent.setup()
+  const view = render(<App />)
+  for (const [key, theme] of Object.entries(themes)) {
+    await user.click(screen.getByRole("button", { name: "Choose theme" }))
+    await user.click(screen.getByText(theme.name))
+    expect(document.documentElement.dataset.theme).toBe(key)
+    expect(document.documentElement.style.getPropertyValue("--accent")).toBe(theme.accent)
+  }
+  view.unmount()
+  render(<App />)
+  await screen.findByText("Live")
+  expect(document.documentElement.dataset.theme).toBe("solarized-light")
+})

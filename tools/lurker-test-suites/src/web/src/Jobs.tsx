@@ -1,0 +1,188 @@
+import { useState } from "react"
+import {
+  Activity,
+  Ban,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CirclePause,
+  CircleX,
+  Clock3,
+  LoaderCircle,
+  Search,
+  Server,
+  X,
+} from "lucide-react"
+import { buildName, dateText, group, label, plural } from "./model"
+import type { Job } from "./model"
+
+export function Status({ status }: { status: string }) {
+  const normalized = status.toLowerCase()
+  const [Icon, tone] = ["passed", "pass"].includes(normalized)
+    ? [CircleCheck, "positive"]
+    : ["failed", "fail", "error"].includes(normalized)
+      ? [CircleX, "negative"]
+      : ["paused", "pausing"].includes(normalized)
+        ? [CirclePause, "warning"]
+        : ["incomplete", "interrupted", "blocked", "aborting"].includes(normalized)
+          ? [CircleAlert, "warning"]
+          : ["aborted", "not run", "not applicable"].includes(normalized)
+            ? [Ban, "muted"]
+            : normalized === "queued"
+              ? [Clock3, "muted"]
+              : ["preparing", "resuming", "collecting"].includes(normalized)
+                ? [LoaderCircle, "accent spin"]
+                : normalized === "running"
+                  ? [Activity, "accent"]
+                  : [CircleDashed, "muted"]
+  return (
+    <span className={"status " + tone}>
+      <Icon size={16} />
+      {label(status)}
+    </span>
+  )
+}
+
+export function Progress({ job }: { job: Job }) {
+  return (
+    <div className={"progress " + group(job)}>
+      <progress value={job.completed} max={job.planned} aria-label={job.host + " progress"} />
+      <span>
+        {job.completed} / {job.planned}
+      </span>
+    </div>
+  )
+}
+
+export function SearchField({
+  value,
+  setValue,
+  placeholder,
+}: {
+  value: string
+  setValue: (s: string) => void
+  placeholder: string
+}) {
+  return (
+    <div className="search">
+      <Search size={16} />
+      <input
+        type="search"
+        placeholder={placeholder}
+        aria-label={placeholder}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      {value && (
+        <button className="icon" aria-label="Clear search" onClick={() => setValue("")}>
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+const filters = [
+  ["all", "All jobs"],
+  ["active", "Active"],
+  ["passed", "Passed"],
+  ["attention", "Needs attention"],
+] as const
+
+export function Jobs({ jobs }: { jobs: Job[] }) {
+  const [filter, setFilter] = useState<string>("all")
+  const [query, setQuery] = useState("")
+  const search = query.trim().toLowerCase()
+  const matches = jobs.filter((j) =>
+    [j.id, j.build, j.platform, j.label, j.ssh, j.status].some((part) => part.toLowerCase().includes(search)),
+  )
+  const visible = matches.filter((j) => filter === "all" || filter === group(j))
+
+  if (!jobs.length)
+    return (
+      <section className="empty">
+        <Activity size={30} />
+        <h2>No jobs yet</h2>
+        <p>Jobs appear here as soon as you start a run.</p>
+      </section>
+    )
+
+  return (
+    <section aria-label="Host jobs">
+      <div className="toolbar">
+        <div className="filters">
+          {filters.map(([key, name]) => (
+            <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              {name}
+              <span>{matches.filter((j) => key === "all" || group(j) === key).length}</span>
+            </button>
+          ))}
+        </div>
+        <SearchField value={query} setValue={setQuery} placeholder="Search jobs" />
+      </div>
+      <div className="table-frame">
+        <table className="jobs">
+          <thead>
+            <tr>
+              <th>Host</th>
+              <th>Campaign &amp; build</th>
+              <th>Status</th>
+              <th>Progress</th>
+              <th>Submitted</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((job) => (
+              <tr key={job.id}>
+                <td>
+                  <div className="identity">
+                    <Server size={18} />
+                    <div>
+                      <strong>{job.host}</strong>
+                      <small>{job.platform}</small>
+                    </div>
+                  </div>
+                </td>
+                <td className="campaign">
+                  <strong>{job.label}</strong>
+                  <small title={job.build} className="mono">
+                    {buildName(job.build)}
+                  </small>
+                </td>
+                <td className="state">
+                  <Status status={job.status} />
+                </td>
+                <td className="metric">
+                  <Progress job={job} />
+                </td>
+                <td className="submitted">
+                  <time title={job.created} dateTime={job.created}>
+                    {dateText(job.created)}
+                  </time>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!visible.length && (
+          <div className="empty">
+            <Search size={22} />
+            <h2>No matching jobs</h2>
+            <button
+              className="subtle"
+              onClick={() => {
+                setQuery("")
+                setFilter("all")
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="footnote">
+        {plural(visible.length, "job")} · Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}
+      </div>
+    </section>
+  )
+}
