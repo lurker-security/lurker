@@ -1,9 +1,9 @@
 """Independent native release publication and offline Build report replay."""
 
 import argparse
+from contextlib import ExitStack
 import os
 from pathlib import Path
-import re
 import signal
 import subprocess
 import sys
@@ -16,7 +16,7 @@ from .coordinator import coordinate
 from .dispatch import notice
 from .retention import prune_builds
 from lurker_build.common.retention import attempt
-from .plan import DEFAULT_OUTPUT, build_base, prepare, read_plan
+from .plan import DEFAULT_OUTPUT, prepare, read_plan
 from .report import exit_code, publish, render
 
 
@@ -60,8 +60,6 @@ def main(argv=None):
     add_commands(commands)
     args = parser.parse_args(argv)
     code = 64
-    previous = None
-    output = None
     try:
         if hasattr(args, "handle"):
             return args.handle(args)
@@ -79,20 +77,36 @@ def main(argv=None):
             atomic_bytes(destination, render(results))
             print(destination)
             return exit_code(results)
-        site = load_site(args.config)
-        if args.command in {"all", "validate"}:
-            root = prepare(site.select(args.host), args.repo, args.commit, args.output)
-        else:
-            if not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", args.operation):
-                raise ValueError("invalid operation ID")
-            root = build_base(site) / args.operation
-            if root.is_symlink() or not root.is_dir():
-                raise ValueError("unknown Build operation")
-            if args.command == "retry":
-                with collection_lock(root):
-                    original = site.select(read_plan(root)["hosts"])
-                    root = prepare(original, args.repo, args.commit, args.output, previous=root)
+        from ..center.history import operation_root
+        from ..center.hosts import site_lock
+        from ..center.service import check_available
 
+        with ExitStack() as ownership:
+            with site_lock(args.config):
+                site = load_site(args.config)
+                if args.command in {"all", "validate"}:
+                    selected = site.select(args.host)
+                    check_available(site, selected.hosts)
+                    root = prepare(selected, args.repo, args.commit, args.output)
+                else:
+                    root = operation_root(site, args.operation)
+                    if args.command == "retry":
+                        with collection_lock(root):
+                            original = site.select(read_plan(root)["hosts"])
+                            check_available(site, original.hosts)
+                            root = prepare(original, args.repo, args.commit, args.output, previous=root)
+                ownership.enter_context(collection_lock(root))
+            code = 2
+            return execute(root, site, args.command)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        print(f"{parser.prog}: {console.clean(error)}", file=sys.stderr)
+        return code
+
+
+def execute(root, site, command):
+    """Run under the caller's exclusive collection lock, foreground or detached."""
+    previous = None
+    try:
         def terminated(signum, frame):
             # Keep the signal exit status even if the console has gone away.
             signal.signal(signum, signal.SIG_DFL)
@@ -105,10 +119,9 @@ def main(argv=None):
         previous = signal.signal(signal.SIGTERM, terminated)
         plan = read_plan(root)
         selected = site.select(plan["hosts"])
-        with console.operation(root, "Build", list(selected.hosts)) as output, collection_lock(root):
-            output.note("INFO", f"{args.command} · process {os.getpid()} · {root.name}")
-            code = 2
-            records = coordinate(root, plan, site, collecting=args.command == "collect")
+        with console.operation(root, "Build", list(selected.hosts)) as output:
+            output.note("INFO", f"{command} · process {os.getpid()} · {root.name}")
+            records = coordinate(root, plan, site, collecting=command == "collect")
             code = publish(root, plan, records)
             published = read_json(root / "results.json")
             for name, record in published["hosts"].items():
@@ -119,10 +132,6 @@ def main(argv=None):
                         ("\nPackages " + plan["output"] if plan["output"] else ""))
             output.finish()
             return code
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        if output is None:
-            print(f"{parser.prog}: {error}", file=sys.stderr)
-        return code
     finally:
         if previous is not None:
             signal.signal(signal.SIGTERM, previous)

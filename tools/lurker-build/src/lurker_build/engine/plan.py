@@ -110,7 +110,7 @@ def build_base(site):
     return site.roots["build_root"]
 
 
-def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previous=None):
+def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previous=None, retry_of=None):
     selected = ordered_hosts(site.hosts)
     if previous is not None and set(read_plan(previous)["hosts"]) != set(selected):
         raise ValueError("Retry must keep the original Build targets")
@@ -181,6 +181,8 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
                     value["hammer2"] = receipt["hammer2"]["path"]
             elif "netbsd" in hosts:
                 value["hammer2"] = hammer2_path(load_json(content(f"{directory}/netbsd-hammer2.json"))["version"])
+        if retry_of is not None:
+            value["retry_of"] = retry_of
         atomic_json(work / "plan.json", value)
         atomic_json(work / "plan-sha256.json", {"sha256": sha256_file(work / "plan.json")})
         os.rename(work, root / identifier)

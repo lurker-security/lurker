@@ -61,6 +61,8 @@ thead{background:#edf2fa}pre,td{white-space:pre-wrap;overflow-wrap:anywhere}
 
 def publish(root, plan, records):
     results = {key: plan[key] for key in ("schema", "operation", "version", "product", "tools", "lockfile_sha256")}
+    if "retry_of" in plan:
+        results["retry_of"] = plan["retry_of"]
     if "reused" in plan:
         results["reused"] = plan["reused"]
     hosts = results["hosts"] = {}
