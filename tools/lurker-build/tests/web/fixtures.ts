@@ -9,16 +9,14 @@ export function snapshot(): Snapshot {
   }));
   return {
     targets,
-    hosts: targets
-      .slice(0, 2)
-      .map((t) => ({
-        id: t.id,
-        ssh: "build-" + t.id,
-        port: null,
-        output_root: t.output_root,
-        build_jobs: 2,
-        busy: false,
-      })),
+    hosts: targets.slice(0, 2).map((t) => ({
+      id: t.id,
+      ssh: "build-" + t.id,
+      port: null,
+      output_root: t.output_root,
+      build_jobs: 2,
+      busy: false,
+    })),
     jobs: [],
     warnings: [],
     config_version: "v1",
@@ -40,5 +38,37 @@ export function client(data: Snapshot): Api {
       start: 0,
       text: "",
     })),
+  };
+}
+
+export function job(
+  host: string,
+  status: string,
+): import("../../src/web/api").Job {
+  const active = status === "RUNNING" || status === "PAUSED";
+  return {
+    id: "build-example:" + host,
+    operation: "build-example",
+    host,
+    ssh: "build-" + host,
+    status,
+    active,
+    uncertain: false,
+    detail: "Native release",
+    commit: "abcdef12345",
+    kind: "build",
+    version: "1.0.0",
+    created: "2026-03-15T08:12:15Z",
+    updated: null,
+    current: 2,
+    total: 4,
+    retry_of: null,
+    package: "",
+    problem: status === "FAIL" ? "Compiler failed" : "",
+    actions: active
+      ? [status === "PAUSED" ? "resume" : "pause", "abort"]
+      : status === "FAIL"
+        ? ["retry"]
+        : [],
   };
 }
