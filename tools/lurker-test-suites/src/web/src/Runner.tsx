@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ChevronDown, FileUp, Info, Play, Server } from "lucide-react"
 import { api } from "./api"
-import { BuildFiles, BuildSelect } from "./BuildFiles"
+import { BuildFiles, BuildSelect, FileLabel } from "./BuildFiles"
 import { CaseMatrix, selections, variantName } from "./Matrix"
 import { Dialog } from "./Dialog"
 import { explain, plural } from "./model"
@@ -146,7 +146,7 @@ export function ConfirmRun({
               const file = selection.files?.get(host)
               return (
                 <li key={host}>
-                  <div className="review-host">
+                  <div>
                     {selection.matrix ? (
                       <details>
                         <summary>
@@ -161,11 +161,7 @@ export function ConfirmRun({
                     ) : (
                       <strong>{host}</strong>
                     )}
-                    {selection.files && (
-                      <small className="file-name">
-                        {file ? file.name + " · " + plural(file.size, "byte") : "Published build"}
-                      </small>
-                    )}
+                    {file ? <FileLabel file={file} /> : selection.files && <small>Published build</small>}
                   </div>
                   {!selection.matrix && <span>Full campaign</span>}
                 </li>
@@ -301,7 +297,9 @@ export function Runner({
             <Info size={15} />
             {files.size ? (
               <span>
-                {plural(included.size, "build file")} in this run.{" "}
+                {matrix && !requested.length
+                  ? "Only files for marked hosts will upload."
+                  : plural(included.size, "build file") + " in this run."}{" "}
                 {build ? "Other selected hosts use the published build." : "Only hosts with a file can run."}
               </span>
             ) : !data.builds.length ? (

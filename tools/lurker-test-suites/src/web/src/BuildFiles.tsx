@@ -41,6 +41,23 @@ function validate(file: File, suffix: string) {
   return ""
 }
 
+export function FileLabel({ file }: { file: File }) {
+  const bytes = plural(file.size, "byte")
+  const units = ["KiB", "MiB", "GiB"]
+  let size = file.size
+  let label = bytes
+  for (const unit of units) {
+    if (size < 1024) break
+    size /= 1024
+    label = size.toLocaleString(undefined, { maximumFractionDigits: 1 }) + "\u00a0" + unit
+  }
+  return (
+    <small className="file-name" title={bytes}>
+      {file.name} · {label}
+    </small>
+  )
+}
+
 export function BuildFiles({
   data,
   files,
@@ -81,17 +98,13 @@ export function BuildFiles({
             const suffix = data.package_suffixes[target]!
             return (
               <li key={id}>
-                <div>
+                <div id={"file-info-" + id}>
                   <strong>{id}</strong>
                   <small>
                     {platform} · {suffix}
                     {reserved_by && " · Reserved"}
                   </small>
-                  {file && (
-                    <small className="file-name">
-                      {file.name} · {plural(file.size, "byte")}
-                    </small>
-                  )}
+                  <div aria-live="polite">{file && <FileLabel file={file} />}</div>
                   {errors.has(id) && (
                     <small className="negative" role="alert">
                       {errors.get(id)}
@@ -104,6 +117,8 @@ export function BuildFiles({
                     {file ? "Change" : "Choose"}
                     <input
                       aria-label={"Choose build file for " + id}
+                      aria-describedby={"file-info-" + id}
+                      aria-invalid={errors.has(id)}
                       type="file"
                       disabled={!!reserved_by}
                       accept={suffix}
@@ -140,7 +155,7 @@ export function BuildFiles({
             disabled={(!draft.size && !files.size) || !!errors.size}
             onClick={() => apply(draft, draft.size ? fallback : (build?.id ?? data.builds[0]?.id ?? ""))}
           >
-            {draft.size ? "Apply " + plural(draft.size, "file") : "Clear files"}
+            {draft.size ? "Apply " + plural(draft.size, "file") : files.size ? "Clear files" : "Apply files"}
           </button>
         </div>
       </div>

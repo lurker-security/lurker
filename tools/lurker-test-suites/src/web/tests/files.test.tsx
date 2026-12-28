@@ -63,6 +63,15 @@ test("opt into a published fallback and supply a file for its missing target", a
   )
 })
 
+test("describe the current file, format and readable size including the exact byte count", async () => {
+  const { user } = await open()
+  const input = picker("ubuntu")
+  await user.upload(input, new File([new Uint8Array(1024 * 1024)], "release.deb"))
+  const description = document.getElementById(input.getAttribute("aria-describedby")!)!
+  expect(description.textContent).toContain("Ubuntu · .deb")
+  expect(within(description).getByTitle("1048576 bytes").textContent).toContain("release.deb · 1\u00a0MiB")
+})
+
 test("reject empty or mismatched packages, respect reservations and allow clearing", async () => {
   const { user, run } = await open({ hosts: dashboard.hosts, builds: [] })
   expect(picker("debian").disabled).toBe(true)
