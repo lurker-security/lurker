@@ -6,7 +6,8 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "format:check": "prettier --check src/web tests/web"
+    "format:check": "prettier --check src/web tests/web",
+    "build": "npm run check && vite build src/web --outDir ../../dist --emptyOutDir"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
