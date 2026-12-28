@@ -2,6 +2,11 @@
 
 ## Product mission
 
+Make encrypted storage easy to use across operating systems. Let users
+open the same vault wherever its format and filesystem are supported.
+Maintain the [extensions](#product-philosophy) that make this possible
+for as long as users need them.
+
 Protect the user's data and leave the smallest possible footprint on the
 host. **Create no file or directory unless the operation requires it.**
 This rule applies on every platform to the CLI, desktop, core, helpers and
@@ -55,12 +60,12 @@ patches for three reasons.
   [VeraCrypt](CATALOGS/VAULTS.md#linux-unprivileged-veracrypt) file vaults on Linux.
 - Port an engine or driver to a new OS or let users open the same vault
   across platforms without converting it.
-- Make a small, isolated integration fix, such as replacing an obsolete
+- Make a straightforward, isolated fix, such as replacing an obsolete
   tool or library with a supported equivalent that preserves behavior.
 
 **We own our integrations and every patch we ship.** We assume upstream
-will never accept our changes. We carry a patch only if we are willing
-to maintain and test it across releases.
+will never accept our changes. We are willing to maintain a justified
+patch indefinitely.
 
 Upstream maintainers know their engines and drivers best. They retain
 responsibility for core functionality, correctness, security and stability.

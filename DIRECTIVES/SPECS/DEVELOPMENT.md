@@ -100,9 +100,18 @@ folder backings.
 ## Delivery of patches and extensions
 
 Apply the [product philosophy](ARCHITECTURE.md#product-philosophy) to each
-local patch. Explain what users gain, what the upstream release lacks
-and how we will maintain and verify the change across upgrades. A failing
-test alone does not justify changing upstream internals.
+patch, including backports. Either maintain it locally across releases
+or leave the component unchanged. Assume no upstream acceptance.
+
+Explain what users gain, what the current release lacks and which tests
+verify the change on each affected platform. Prefer a Lurker adapter when
+it can provide the same behavior. Changes to engine or driver internals
+need a specific justification for the additional risk. A failing test
+alone is insufficient.
+
+On each dependency upgrade, recheck the need for the patch and rerun its
+regression tests. Retire it when the unmodified release provides the same
+behavior and passes those checks.
 
 Document any platform or upstream packages and OS settings users need.
 If those cannot supply a required component, **include its source and
