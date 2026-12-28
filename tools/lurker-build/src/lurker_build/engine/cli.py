@@ -95,7 +95,7 @@ def main(argv=None):
                         # The history reader uses the collector lock to recognize live work.
                         # Check before taking it ourselves, including for pre-dashboard releases.
                         original = site.select(read_plan(root)["hosts"])
-                        check_available(site, original.hosts)
+                        check_available(site, original.hosts, reuse_from=root.name)
                         with collection_lock(root):
                             root = prepare(original, args.repo, args.commit, args.output, previous=root)
                 ownership.enter_context(collection_lock(root))

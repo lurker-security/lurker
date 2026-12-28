@@ -17,6 +17,28 @@ class BuildCliTests(unittest.TestCase):
         self.assertEqual(load.call_count, 1)
         self.assertEqual(load.call_args.args[0].resolve(), Path(__file__).resolve().parents[1] / "conf/site.toml")
 
+    def test_release_retry_checks_only_hosts_that_need_workers(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        site = root / "site.toml"
+        site.write_bytes((Path(__file__).parent / "fixtures/local-site.toml").read_bytes())
+        original = root / "results/build" / ("build-20260101T000000Z-" + "a" * 32)
+        original.mkdir(parents=True, mode=0o700)
+        plan = {"hosts": {"debian": {}, "openbsd": {}}}
+        jobs = [dict(operation=original.name, host=name, status=status, active=False, uncertain=False)
+                for name, status in (("debian", "PASS"), ("openbsd", "ERROR"))]
+        jobs.append(dict(operation="other", host="debian", status="RUNNING", active=True, uncertain=False))
+        self.enterContext(patch("lurker_build.center.history.jobs", return_value=(jobs, [])))
+        self.enterContext(patch.object(cli, "read_plan", return_value=plan))
+        prepare = self.enterContext(patch.object(cli, "prepare", return_value=root / "retry"))
+        self.enterContext(patch.object(cli, "execute", return_value=0))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        args = ["retry", "--config", str(site), "--repo", ".", "--commit", "HEAD", "--operation", original.name]
+        self.assertEqual(cli.main(args), 0)
+        self.assertEqual(set(prepare.call_args.args[0].hosts), set(plan["hosts"]))
+        jobs[-1]["host"] = "openbsd"
+        self.assertEqual(cli.main(args), 64)
+        prepare.assert_called_once()
+
     def test_source_validation_reports_without_package_directory(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         site = Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"

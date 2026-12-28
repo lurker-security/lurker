@@ -10,9 +10,13 @@ from . import history, hosts, runner
 REPOSITORY = Path(__file__).resolve().parents[5]
 
 
-def check_available(site, names):
+def check_available(site, names, *, reuse_from=None):
     """Serialize new assignments locally. Native machine locks remain authoritative."""
     jobs, _ = history.jobs(site)
+    if reuse_from:
+        # prepare() verifies these saved packages or rejects the retry. No SSH work is scheduled for them.
+        names = set(names) - {job["host"] for job in jobs
+                              if job["operation"] == reuse_from and job["status"] == "PASS"}
     for job in jobs:
         if job["host"] in names and (job["active"] or job["uncertain"]):
             raise ValueError(f"{job['host']} already has outstanding work in {job['operation']}")
