@@ -1,10 +1,11 @@
 # Host inventory and setup
 
-Keep operator settings in [tools/lurker-env/conf/](../../tools/lurker-env/conf/). Copy the tracked
-[site](../../tools/lurker-env/conf/site.toml.example), [inventory](../../tools/lurker-env/conf/inventory.example.yml)
+Keep Env settings in [tools/lurker-env/conf/](../../tools/lurker-env/conf/).
+Add hosts in the [command center](COMMAND_CENTER.md) or copy the
+[site example](../../tools/lurker-env/conf/site.toml.example) to `site.toml`.
+For standalone Ansible, copy the [inventory](../../tools/lurker-env/conf/inventory.example.yml)
 and [Ansible configuration](../../tools/lurker-env/conf/ansible.cfg.example) examples to
-`site.toml`, `inventory.yml` and `ansible.cfg`. Git ignores these copies and
-private keys in `keys/`.
+`inventory.yml` and `ansible.cfg`. Git ignores these copies and private keys in `keys/`.
 
 The standalone Ansible inventory groups hosts by platform. Env generates a
 private inventory with one target from the selected site's connection settings.
@@ -18,7 +19,7 @@ Lurker Env uses its own [site template](../../tools/lurker-env/conf/site.toml.ex
 and reads `tools/lurker-env/conf/site.toml`. Build and QA continue to
 use [tools/conf/site.toml](../../tools/conf/site.toml.example) by default. The scripts resolve this path from
 their own repository root. Use `--config PATH` to override the default for one command.
-A missing or invalid site file stops the operation before SSH dispatch.
+A missing site file opens an empty command center. Dispatch requires a valid site with hosts.
 The template sets the mother host and each of the eleven SSH
 hosts to `/srv/build/lurker/workspace`. Each machine owns its local directory. The
 mother collects verified packages, reports and evidence over SSH.

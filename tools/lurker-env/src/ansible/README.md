@@ -4,7 +4,8 @@ Run from the repository root in the [coordinator environment](../../../../DIRECT
 coordinator. The full Ansible distribution includes this collection.
 
 ```sh
-uv pip install ansible
+uv sync --project tools/lurker-env --locked --extra ansible
+. tools/lurker-env/.venv/bin/activate
 workspace=/srv/build/lurker/workspace
 cp -n tools/lurker-env/conf/ansible.cfg.example tools/lurker-env/conf/ansible.cfg
 cp -n tools/lurker-env/conf/inventory.example.yml tools/lurker-env/conf/inventory.yml
@@ -60,7 +61,12 @@ custom paths, match the inventory and the local Ansible configuration.
 Ansible uses `tmp/` for transfers and `tools/` for private commands.
 It leaves native packages and the shared Rust toolchain in place.
 
-## Run through Setup
+## Run through Lurker Env
+
+Use `./tools/lurker-env/lurker_env.py run ansible --host debian` for a managed
+package job in the [command center](../../README.md). The foreground
+`./tools/lurker-env/lurker_env.py ansible --host debian` waits for completion.
+Neither requires a standalone inventory. Both accept `--upgrade`.
 
 [`./tools/lurker-env/lurker_env.py apply`](../../../README.md#environment-setup) runs the same playbook with
 the selected host and workspace paths, then configures the host and checkout.

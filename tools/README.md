@@ -4,7 +4,7 @@ Run **three independent tools** from the coordinator. Start with the command tha
 
 | Command | Use it to | Main output |
 | --- | --- | --- |
-| [`./tools/lurker-env/lurker_env.py`](#environment-setup) | Check or prepare the build hosts | Readiness checklist and development checkouts |
+| [Lurker Env](lurker-env/README.md) | Manage SSH hosts, check readiness and prepare development environments | Per-host progress, logs, reports and development checkouts |
 | [`./tools/build/lurker_build.py`](#build) | Build a committed revision on each target | Native packages, manifest and build report |
 | [`./tools/qa/lurker_test.py`](#package-tests) | Test existing packages on their target systems | Per-case results, logs and an all-host HTML report |
 
@@ -14,37 +14,45 @@ Run Setup initially and when prerequisites change. Build once and test the same 
 ## First use
 
 Run the scripts directly from the repository root on a Unix coordinator with
-Git, OpenSSH and Python 3.11 or later. If your active Python environment
-already has the [dependencies](pyproject.toml), skip the dependency step.
+Git, OpenSSH and Python 3.11 or later. For Env alone, follow the
+[command center quick start](lurker-env/README.md#start-here). To use all
+three tools in one active Python environment, install both sets of
+dependencies and prepare the private settings.
 
 ```sh
 uv pip install -r tools/pyproject.toml
 cp -n tools/conf/site.toml.example tools/conf/site.toml
-uv pip install -r tools/lurker-env/pyproject.toml
+uv pip install -r tools/lurker-env/pyproject.toml --extra ansible
 cp -n tools/lurker-env/conf/site.toml.example tools/lurker-env/conf/site.toml
 ```
 
 For a new environment, [prepare the coordinator](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
-Only Apply and standalone package provisioning need [Ansible](lurker-env/src/ansible/README.md).
+Package installation and environment setup need [Ansible](lurker-env/src/ansible/README.md).
 
 Edit [Env settings](lurker-env/conf/site.toml.example) in `tools/lurker-env/conf/site.toml`.
 Build and QA use `tools/conf/site.toml`. Git ignores both private copies.
 
-- Set all 11 SSH aliases for Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and the physical Mac.
+- Env accepts any subset of the targets and multiple hosts on the same platform. Build and QA use all 11 SSH aliases for Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and the physical Mac.
 - Verify each host key. Use a non-root SSH account that can log in without a prompt and run `sudo -n` as root.
 - Choose an `output_root` outside the checkout on each machine. The coordinator login needs write access. On each target, `./tools/lurker-env/lurker_env.py apply` uses sudo to create the directory (default example `/srv/build/lurker/workspace`) with mode `0700`. Protected lab inputs and components live in the root-owned sibling `/srv/build/lurker/protected`, with root-owned ancestry. macOS uses its canonical `/opt/srv/build/lurker/protected` equivalent. Existing host installations are not moved by a source update.
 - The target directory belongs to the SSH login. To require the same login on all targets, set `setup_owner = "developer"` at the top of the site file. Setup leaves the group unchanged. Parent directories may be symbolic links.
 
 Keep the coordinator and target clocks within 60 seconds of each other.
 Each command resolves its site file from the checkout.
-To use another file, pass `--config /path/to/checkout/tools/conf/site.toml` after the subcommand.
+To use another file, pass `--config /path/to/site.toml` after the subcommand.
 See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and
 [site settings](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
 
 ## Environment setup
 
-Check readiness before changing a host. The first command checks all 11 hosts.
-The second checks only Debian and prints JSON.
+Open `./tools/lurker-env/lurker_env.py tui` or
+[build the web app](lurker-env/README.md#start-here) and run
+`./tools/lurker-env/lurker_env.py web`. You can also queue a check with
+`./tools/lurker-env/lurker_env.py run doctor --all`. The three clients share
+the [job queue](../DIRECTIVES/ENVIRONMENT_SETUP/COMMAND_CENTER.md).
+
+For a foreground readiness check use the commands below. The first checks
+every configured host. The second checks only Debian and prints JSON.
 
 The terminal shows colour and inline progress. It prints errors, warnings
 and useful notes. Successful check details stay in each host's detailed log.
@@ -56,7 +64,7 @@ Every run ends with a result for all selected hosts. See
 ./tools/lurker-env/lurker_env.py doctor --host debian --json
 ```
 
-Before the first Apply, [configure Ansible](lurker-env/src/ansible/README.md). Apply runs the package
+Before the first Apply, [install Ansible](lurker-env/src/ansible/README.md). Apply runs the package
 playbook, applies host settings and prepares the development checkout. It preserves
 existing development changes.
 

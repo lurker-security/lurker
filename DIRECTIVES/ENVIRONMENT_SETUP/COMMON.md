@@ -44,12 +44,12 @@ VM configuration and storage capacity to the administrator.
 
 | Use | What the administrator must provide |
 | --- | --- |
-| Run the scripts | Provide Unix, Git, uv and Python 3.11 or later. [Prepare the coordinator](TOOL.md#prepare-the-coordinator) with the checkout and its [dependencies](../../tools/lurker-env/pyproject.toml). |
-| Install or upgrade host packages | Provide `ansible-playbook` and the `community.general` collection. [Configure Ansible](../../tools/lurker-env/src/ansible/README.md) for standalone use or `./tools/lurker-env/lurker_env.py apply`. |
+| Run the scripts | Provide Unix, Git, uv and Python 3.11 or later. [Prepare the coordinator](TOOL.md#prepare-the-coordinator) with the checkout and the dependencies for [Env](../../tools/lurker-env/pyproject.toml) or [Build and QA](../../tools/pyproject.toml). |
+| Install or upgrade host packages | Provide `ansible-playbook` and the `community.general` collection. [Standalone Ansible](../../tools/lurker-env/src/ansible/README.md) uses a separate inventory. Env derives playbook targets from its site file. |
 | Send a source revision | Supply the selected product commit for Setup operations that provide a clone and for Build. [QA](../TEST_SUITES/SCOPE.md#independent-tools) uses Git on the coordinator to identify the suite. It requires no product source on the test hosts. |
 | Connect to the targets | Install the OpenSSH client. Provide a network route, SSH alias, verified server key, and credentials for each of the eleven hosts. Login must work without a prompt. Each remote login must be a non-root account with passwordless sudo to root. |
 | Keep test times correct | Synchronize the clocks of the coordinator and targets. Before a new test run takes the host lock, it checks the target clock over SSH. If the difference is more than 60 seconds, correct the clocks and run the command again. |
-| Select hosts and paths | Configure the private `tools/lurker-env/conf/site.toml` file. Map each managed host to its SSH alias. Set the remote paths, local `output_root`, and number of concurrent hosts. See the [inventory fields and example](INVENTORY.md#site-file). |
+| Select hosts and paths | Configure `tools/lurker-env/conf/site.toml` for Env and `tools/conf/site.toml` for Build and QA. Map each managed host to its SSH alias. Set the remote paths, local `output_root`, and number of concurrent hosts. See the [inventory fields and example](INVENTORY.md#site-file). |
 | Save operation results | Give the operator writable temporary space and a private output directory (mode `0700`). Require Unix permissions, locks and atomic rename. Allow space for the selected inputs, logs and retained results. Build and QA use the same configured package root on each machine. |
 | Supply QA inputs | Provide the target packages. The suite includes the PDFs and [reader fixtures](../TEST_SUITES/FIXTURES.md#reader-fixtures). Retain the complete QA round for offline replay. |
 

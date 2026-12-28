@@ -15,14 +15,14 @@ Run the Python scripts directly from the repository root. They use
 `python3` on `PATH`. For a fresh checkout without a Python environment, run
 
 ```sh
-uv venv --python '>=3.11'
-. .venv/bin/activate
-uv pip install -r tools/lurker-env/pyproject.toml
+uv sync --project tools/lurker-env --locked --extra ansible
+. tools/lurker-env/.venv/bin/activate
 ```
 
-Activate the environment in each shell or use direnv. If you already have
-an environment, install only missing dependencies. For Apply, also
-[prepare Ansible](../../tools/lurker-env/src/ansible/README.md).
+Activate the environment in each shell or use direnv. Omit the Ansible
+extra if a suitable `ansible-playbook` already exists on `PATH` or you only
+run Doctor. The [independent playbook](../../tools/lurker-env/src/ansible/README.md)
+uses its own inventory when invoked directly.
 
 Commit the tool sources before dispatch. The coordinator records the Git
 revision, tree ID and file digests. Source updates need no installation.
@@ -30,11 +30,12 @@ Each dispatched worker uses the files frozen for its operation.
 
 ## Prepare the site file
 
-Copy `tools/lurker-env/conf/site.toml.example` to `tools/lurker-env/conf/site.toml`. Git ignores the private copy.
+Add a host in the command center or copy `tools/lurker-env/conf/site.toml.example`
+to `tools/lurker-env/conf/site.toml`. Git ignores the private copy.
 The scripts use the site file in their checkout from any directory.
 To select a different file, pass `--config /path/to/checkout/tools/lurker-env/conf/site.toml`.
 Env uses the [platform package lists](../../tools/lurker-env/conf/group_vars/) unless a site supplies its own `group_vars/`.
-For Apply, [configure Ansible](../../tools/lurker-env/src/ansible/README.md) in the same tools checkout.
+For Ansible and Apply, Env creates a one-host inventory for each selected target.
 Follow the [inventory contract](INVENTORY.md).
 Include the hosts you manage. Give each named host a supported platform.
 Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.
