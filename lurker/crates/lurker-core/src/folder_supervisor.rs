@@ -325,10 +325,26 @@ pub(super) fn check_close(dir: &Path, backend: VolumeType) -> AppResult<()> {
     if accepted {
         return Ok(());
     }
-    Err(AppError::new(format!(
-        "Directory backend close failed. Backend did not confirm a clean close (exit {:?}, signal {:?}, close acknowledgment {}).",
-        result.code, result.signal, result.closed_ack
-    )))
+    Err(result.close_failure())
+}
+
+impl BackendResult {
+    fn close_failure(&self) -> AppError {
+        AppError::new(format!(
+            "Directory backend close failed. Backend did not confirm a clean close (exit {:?}, signal {:?}, close acknowledgment {}).",
+            self.code, self.signal, self.closed_ack
+        ))
+    }
+
+    #[cfg(any(target_os = "freebsd", test))]
+    pub(super) fn confirmed_crash(&self) -> Option<AppError> {
+        // A missing result, conflicting status or close receipt cannot
+        // authorize detaching a managed filesystem without the provider.
+        match (self.code, self.signal, self.closed_ack) {
+            (None, Some(1..=127), false) | (Some(1..=255), None, false) => Some(self.close_failure()),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(target_os = "freebsd")]

@@ -24,4 +24,14 @@ or unavailable exit result produces a nonzero CLI/helper result. Lurker
 reports the failure to the caller and removes the private runtime files.
 A busy close keeps the state needed for retry.
 
+On FreeBSD, a live Cryptomator JVM always uses managed close. If a mounted
+JVM dies, Lurker requires a recorded signal or nonzero exit without a close
+acknowledgement, the original boot, both recorded processes gone and an
+unchanged journal and encrypted directory. The cached mount table must show
+one writable FUSE mount matching the login user, FSID, source nonce and
+mountpoint. Lurker requests ordinary unmount by FSID only. It checks the
+table again before inspecting the original underlying directory. Busy or
+uncertain release preserves the journal. Confirmed cleanup removes the
+journal and reports the abnormal exit as a failure.
+
 See the [worker loss and recovery checks](../TEST_SUITES/REGRESSION.md).

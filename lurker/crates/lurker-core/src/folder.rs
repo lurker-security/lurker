@@ -21,6 +21,8 @@ mod supervisor;
 #[cfg(any(target_os = "freebsd", test))]
 #[path = "folder/managed.rs"]
 mod managed;
+#[cfg(any(target_os = "freebsd", test))]
+mod managed_crash;
 #[path = "folder/fence.rs"]
 mod fence;
 #[cfg(target_os = "netbsd")]
@@ -76,6 +78,25 @@ pub(crate) fn requires_managed_protocol(kind: VolumeType, freebsd: bool) -> bool
     freebsd && matches!(kind, VolumeType::Auto | VolumeType::Cryptomator)
 }
 
+fn resolve_close_target(target: &Path, _sessions: &[(PathBuf, Session)]) -> std::io::Result<PathBuf> {
+    // An exact managed mountpoint can identify the session even when
+    // realpath would have to enter a disconnected FUSE root. The cached
+    // FSID checks in managed_crash still have to authorize any release.
+    #[cfg(target_os = "freebsd")]
+    for (_, session) in _sessions {
+        if session.managed.is_some() && session.mount_identity.is_some()
+            && session.mountpoint.as_os_str() == target.as_os_str()
+        {
+            if let Some(worker) = &session.process {
+                if process_snapshot(worker.pid).map_err(std::io::Error::other)?.is_none() {
+                    return Ok(target.to_owned());
+                }
+            }
+        }
+    }
+    fs::canonicalize(target)
+}
+
 pub(crate) fn handles(command: &CommandAction) -> AppResult<bool> {
     let kind = command.volume_type();
     if is_folder(kind) {
@@ -91,7 +112,7 @@ pub(crate) fn handles(command: &CommandAction) -> AppResult<bool> {
             if sessions.is_empty() {
                 return Ok(false);
             }
-            let target = match fs::canonicalize(&c.target) {
+            let target = match resolve_close_target(&c.target, &sessions) {
                 Ok(target) => target,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
                 Err(error) => return Err(AppError::io("Cannot resolve unmount target", error)),
@@ -1591,9 +1612,9 @@ fn unmount_generic(runtime: &Runtime, c: UnmountCommand, output: Output, source_
             "Directory unmount does not accept mapper tags.",
         ));
     }
-    let target = fs::canonicalize(&c.target)
-        .map_err(|e| AppError::io("Cannot resolve session target", e))?;
     let sessions = runtime.sessions()?;
+    let target = resolve_close_target(&c.target, &sessions)
+        .map_err(|e| AppError::io("Cannot resolve session target", e))?;
     let matches: Vec<_> = sessions
         .into_iter()
         .filter(|(_, s)| s.source == target || (!source_only && s.mountpoint == target))
@@ -1741,6 +1762,11 @@ fn unmount_managed(dir: &Path, session: &Session, output: Output) -> AppResult<(
             .ok_or_else(|| AppError::new("Managed backend identity unavailable; session retained."))?;
         &recovered_process
     };
+    // Only a previously mounted, now absent JVM is a crash candidate.
+    // A live peer's busy, failed or missing reply never authorizes a detach.
+    if session.mount_identity.is_some() && process_snapshot(process.pid)?.is_none() {
+        return managed_crash::close(dir, session);
+    }
     let mut state = managed::request(dir, lease, process, managed::Command::Close)?;
     let started = Instant::now();
     while state == managed::State::Closing && started.elapsed() < WAIT {
