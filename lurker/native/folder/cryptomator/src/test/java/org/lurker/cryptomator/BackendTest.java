@@ -113,6 +113,30 @@ class BackendTest {
         }
     }
 
+    @Test void managedWrongPasswordReportsOnlyPreMountFailureAfterControlStops() throws Exception {
+        var source = Files.createDirectory(vault.resolve("source"));
+        Main.initialize(source, "correct".toCharArray());
+        var point = Files.createDirectory(vault.resolve("point"));
+        var directory = Files.createDirectory(vault.resolve("managed"));
+        Files.setPosixFilePermissions(directory, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+        var stdout = new java.io.ByteArrayOutputStream();
+        var original = System.in;
+        String property = "org.lurker.cryptomator.session";
+        String previous = System.getProperty(property);
+        try {
+            System.setIn(new ByteArrayInputStream(("c".repeat(64) + "\n").getBytes(StandardCharsets.US_ASCII)));
+            assertThrows(Exception.class, () -> Main.mountManaged(source, point, "wrong".toCharArray(),
+                    false, directory, new java.io.PrintStream(stdout)));
+        } finally {
+            System.setIn(original);
+            if (previous == null) System.clearProperty(property);
+            else System.setProperty(property, previous);
+        }
+        assertEquals("{\"protocol\":1,\"status\":\"unlock-failed\"}\n", stdout.toString(StandardCharsets.US_ASCII));
+        assertTrue(Files.exists(directory.resolve(ManagedClose.SOCKET_NAME)));
+        assertThrows(IOException.class, () -> managedRequest(directory, "c".repeat(64), "status", "1".repeat(32)));
+    }
+
     @Test void managedStartupFailureRetainsCryptoFsAndReturnsOnlyAfterLiveClosedReply() throws Exception {
         var directory = Files.createDirectory(vault.resolve("managed"));
         Files.setPosixFilePermissions(directory, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
