@@ -173,3 +173,76 @@ def test_matrix_excludes_unavailable_and_site_excluded_cells(lab):
                 assert not app.screen.marks
 
     asyncio.run(check())
+
+
+def test_inspector_controls_and_abort_confirmation(lab, run):
+    import os
+
+    from lurker_test_suites.tui.inspector import Confirm, Inspector
+
+    async def check():
+        center = Center(lab.path)
+        app = Console(center)
+        async with app.run_test(size=(90, 26)) as pilot:
+            await pilot.press("enter")
+            screen = app.screen
+            assert isinstance(screen, Inspector) and screen.job["host"] == "debian"
+            for key, status in (("p", "pausing"), ("p", "queued")):
+                await pilot.press(key)
+                await app.workers.wait_for_complete()
+                assert center.detail(screen.identifier)["status"] == status
+                assert screen.job["status"] == status
+            await pilot.press("a")
+            assert isinstance(app.screen, Confirm)
+            await pilot.press("escape")
+            assert screen.job["status"] == "queued"
+            await pilot.press("a")
+            await pilot.click("#confirm")
+            await app.workers.wait_for_complete()
+            assert screen.job["status"] == "aborting"
+            assert center.detail(run.id + ".ubuntu")["status"] == "queued"
+
+    lease = run.acquire()
+    try:
+        asyncio.run(check())
+    finally:
+        os.close(lease)
+
+
+def test_terminal_reviews_case_output_then_opens_new_retry(lab, run):
+    from lurker_test_suites.tui.inspector import CaseLog, Confirm
+
+    async def check():
+        center = Center(lab.path)
+        failed = run.detail("debian") | {
+            "status": "failed",
+            "actions": ["retry"],
+            "report": "path",
+            "cases": [{"id": "S01", "key": "debian/S01", "title": "CLI", "status": "FAIL", "log": "abc"}],
+        }
+        replacement = run.detail("ubuntu") | {
+            "status": "queued",
+            "actions": ["pause", "abort"],
+            "id": "retry.debian",
+        }
+        app = Console(center)
+        with (
+            patch.object(
+                center, "detail", side_effect=lambda key: replacement if key == "retry.debian" else failed
+            ),
+            patch.object(center, "case_log", return_value="output") as case_log,
+            patch.object(center, "control", return_value=[replacement]) as control,
+        ):
+            async with app.run_test(size=(90, 26)) as pilot:
+                await pilot.press("enter", "c", "enter")
+                await app.workers.wait_for_complete()
+                assert isinstance(app.screen, CaseLog)
+                case_log.assert_called_once_with(failed["id"], "debian/S01")
+                await pilot.press("escape", "r")
+                assert isinstance(app.screen, Confirm)
+                await pilot.click("#confirm")
+                await app.workers.wait_for_complete()
+                control.assert_called_once_with(failed["id"], "retry")
+                assert app.screen.job["id"] == "retry.debian"
+
+    asyncio.run(check())

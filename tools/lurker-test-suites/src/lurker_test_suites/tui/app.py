@@ -11,6 +11,7 @@ from textual.widgets import Footer, Select, Static
 
 from ..history import FINISHED, optional, registry
 from .dialogs import Inventory
+from .inspector import Inspector
 from .launch import LaunchPanel
 from .matrix import Matrix
 from .widgets import (
@@ -133,11 +134,17 @@ class Console(App):
             ],
         )
         message = (
-            "Times shown in the local timezone." if jobs else "No jobs yet. Press F3 to manage SSH hosts."
+            "Enter opens logs, results and controls. Times shown in the local timezone."
+            if jobs
+            else "No jobs yet. Press F3 to manage SSH hosts."
         )
         if self.data["hosts"] and not self.data["builds"]:
             message = "Publish a build to " + self.data["package_root"]
         self.query_one("#message", Static).update(text(message))
+
+    @on(Table.RowSelected, "#jobs")
+    def inspect_job(self, event):
+        self.push_screen(Inspector(event.row_key.value), lambda _: self.action_reload())
 
     def action_matrix(self):
         launcher = self.query_one(LaunchPanel)
