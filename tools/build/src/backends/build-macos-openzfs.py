@@ -65,7 +65,7 @@ def compile_creator(work, roots):
     run(openssl, "make", "-j2", "install_dev")
     intl = roots["gettext"] / "gettext-runtime"
     run(intl, "./configure", f"--prefix={prefix}", "--disable-shared", "--enable-static",
-        "--with-included-gettext", "--disable-java", "--disable-csharp")
+        "--with-included-libintl", "--disable-java", "--disable-csharp")
     run(intl, "make", "-j2", "-C", "intl", "install")
     for name in ("libssl.a", "libcrypto.a", "libintl.a"):
         if not (prefix / "lib" / name).is_file():
