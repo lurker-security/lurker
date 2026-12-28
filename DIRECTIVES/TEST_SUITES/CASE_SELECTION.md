@@ -32,8 +32,8 @@ formats for `cli-filesystem`.
 
 ## CSV selection
 
-The [example](../../tools/lurker-test-suites/conf/examples/test-selection.csv) selects all
-eligible assignments. Copy it to `tools/lurker-test-suites/conf/test-selection.csv`
+The [example](../../tools/lurker-test-suites/conf/examples/test-selection.csv) selects 207
+host assignments. Copy it to `tools/lurker-test-suites/conf/test-selection.csv`
 before editing your local selection. Git ignores this file. Run the command from the repository root.
 
 ```bash

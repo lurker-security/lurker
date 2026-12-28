@@ -1,12 +1,10 @@
-# Copy this example to conf/site.toml and replace the sample SSH aliases.
-# Coordinator. The original product checkout is supplied with --repo.
-output_root = "/srv/build/lurker/workspace"
+# Replace /path/to/lab and the sample SSH aliases before use.
+output_root = "/path/to/lab/workspace"
 parallel_hosts = 11
 keep_builds = 5
 
-# Directory names relative to each machine's output_root.
 [paths]
-source_root = "source" # Build hosts only. Each build uses source/build-<id>/.
+source_root = "source"
 setup_root = "environment"
 build_root = "build"
 package_root = "packages"
@@ -22,47 +20,47 @@ build_jobs = 2
 
 [hosts.archlinux]
 ssh = "qa-arch"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.debian]
 ssh = "qa-debian"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.ubuntu]
 ssh = "qa-ubuntu"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.fedora]
 ssh = "qa-fedora"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.opensuse]
 ssh = "qa-suse"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.gentoo]
 ssh = "qa-gentoo"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.freebsd]
 ssh = "qa-freebsd"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.netbsd]
 ssh = "qa-netbsd"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.openbsd]
 ssh = "qa-openbsd"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.dragonflybsd]
 ssh = "qa-dragonfly"
-output_root = "/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.macos]
 ssh = "qa-mac"
-output_root = "/opt/srv/build/lurker/workspace"
+output_root = "/path/to/lab/workspace"
 
 [hosts.macos.tools]
 uv = "/opt/homebrew/bin/uv"
