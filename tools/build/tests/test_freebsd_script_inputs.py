@@ -124,7 +124,7 @@ class FreeBSDSourceInputControls(unittest.TestCase):
 
         child = execute([sys.executable, '-c', 'import json, os; print(json.dumps(dict(os.environ)))'],
                         self.source, result, self.root / 'unittest-exit', 10,
-                        utc_text(utc_now() + timedelta(minutes=1)))
+                        utc_text(utc_now() + timedelta(minutes=1)), build=True)
         self.assertEqual(child['exit'], 0)
         child_environment = json.loads(Path(child['log']).read_text())
         for name, value in result.items():
