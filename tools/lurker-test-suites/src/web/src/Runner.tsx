@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from "react"
-import { ChevronDown, Info, Play, Server } from "lucide-react"
+import { ChevronDown, FileUp, Info, Play, Server } from "lucide-react"
 import { api } from "./api"
+import { BuildFiles, BuildSelect } from "./BuildFiles"
 import { CaseMatrix, selections, variantName } from "./Matrix"
 import { Dialog } from "./Dialog"
-import { buildName, explain, plural } from "./model"
+import { explain, plural } from "./model"
 import type { Build, Host, Overview, Selection } from "./model"
 
-type Choice = Host & { reason: string }
+type Choice = Host & { reason: string; file?: File }
 
-function choices(data: Overview, build?: Build): Choice[] {
-  return data.hosts.map((host) => ({
-    ...host,
-    reason: host.reserved_by ? "Reserved" : build && !build.targets.includes(host.target) ? "No package" : "",
-  }))
+function choices(data: Overview, files: Map<string, File>, build?: Build): Choice[] {
+  return data.hosts.map((host) => {
+    const file = files.get(host.id)
+    const missing = !file && (build ? !build.targets.includes(host.target) : files.size > 0)
+    return { ...host, file, reason: host.reserved_by ? "Reserved" : missing ? "No package" : "" }
+  })
 }
 
 function HostPicker({
@@ -89,7 +91,7 @@ function HostPicker({
                 />
                 <span>
                   {host.id}
-                  <small>{host.reason || host.platform}</small>
+                  <small>{host.reason || host.file?.name || host.platform}</small>
                 </span>
               </label>
             ))}
@@ -128,34 +130,47 @@ export function ConfirmRun({
   return (
     <Dialog title={"Run " + label + "?"} onClose={close} pending={pending}>
       <div className="review">
-        <div>
-          <span className="muted">Published build</span>
-          <code>{selection.build}</code>
-        </div>
+        {selection.build && (
+          <div>
+            <span className="muted">Published build</span>
+            <code>{selection.build}</code>
+          </div>
+        )}
+        {selection.files && (
+          <p>Only use trusted packages. This pilot saves a copy of each uploaded file for retries.</p>
+        )}
         <div>
           <span className="muted">{plural(selection.hosts.length, "host")}</span>
           <ul>
-            {selection.hosts.map((host) => (
-              <li key={host}>
-                {selection.matrix ? (
-                  <details>
-                    <summary>
-                      <strong>{host}</strong> · {plural(selection.matrix[host]!.length, "case")}
-                    </summary>
-                    {selection.matrix[host]!.map((variant) => (
-                      <div className="review-variant" key={variant} title={variant}>
-                        {variant.split("/")[0]} · {variantName(variant)}
-                      </div>
-                    ))}
-                  </details>
-                ) : (
-                  <>
-                    <strong>{host}</strong>
-                    <span>Full campaign</span>
-                  </>
-                )}
-              </li>
-            ))}
+            {selection.hosts.map((host) => {
+              const file = selection.files?.get(host)
+              return (
+                <li key={host}>
+                  <div className="review-host">
+                    {selection.matrix ? (
+                      <details>
+                        <summary>
+                          <strong>{host}</strong> · {plural(selection.matrix[host]!.length, "case")}
+                        </summary>
+                        {selection.matrix[host]!.map((variant) => (
+                          <div className="review-variant" key={variant} title={variant}>
+                            {variant.split("/")[0]} · {variantName(variant)}
+                          </div>
+                        ))}
+                      </details>
+                    ) : (
+                      <strong>{host}</strong>
+                    )}
+                    {selection.files && (
+                      <small className="file-name">
+                        {file ? file.name + " · " + plural(file.size, "byte") : "Published build"}
+                      </small>
+                    )}
+                  </div>
+                  {!selection.matrix && <span>Full campaign</span>}
+                </li>
+              )
+            })}
           </ul>
         </div>
         <p>
@@ -172,7 +187,7 @@ export function ConfirmRun({
           </button>
           <button className="primary" onClick={() => void submit()} disabled={pending}>
             <Play size={15} />
-            {pending ? "Preparing…" : "Start run"}
+            {pending ? (selection.files ? "Uploading & preparing…" : "Preparing…") : "Start run"}
           </button>
         </div>
       </div>
@@ -193,11 +208,13 @@ export function Runner({
 }) {
   const [campaign, setCampaign] = useState("default")
   const [chosenBuild, setBuild] = useState(data.builds[0]?.id ?? "")
+  const [files, setFiles] = useState(new Map<string, File>())
+  const [editing, setEditing] = useState(false)
   const [picked, setPicked] = useState<string[] | null>(null)
   const [marks, setMarks] = useState<Set<string>>(() => new Set())
   const [review, setReview] = useState<Selection | null>(null)
   const build = data.builds.find((item) => item.id === chosenBuild)
-  const options = choices(data, build)
+  const options = choices(data, files, build)
   const names = options
     .filter((host) => !host.reason && (!picked || picked.includes(host.id)))
     .map((host) => host.id)
@@ -205,10 +222,25 @@ export function Runner({
   const label = data.campaigns[campaign]!.label
   const matrix = matrixPage ? selections(marks, names) : null
   const requested = matrix ? Object.keys(matrix) : names
+  const included = new Map([...files].filter(([name]) => requested.includes(name)))
   const unavailable = matrix && marks.size !== Object.values(matrix).flat().length
   function filterHosts(hosts: string[]) {
     setPicked(hosts)
     setMarks(new Set([...marks].filter((key) => hosts.includes(key.split("/")[0]!))))
+  }
+  function applyFiles(next: Map<string, File>, fallback: string) {
+    setEditing(false)
+    setFiles(next)
+    setBuild(fallback)
+    const assigned = [...next.keys()].filter((id) => files.get(id) !== next.get(id))
+    if (picked) setPicked([...new Set([...picked, ...assigned])])
+    const options = choices(
+      data,
+      next,
+      data.builds.find((item) => item.id === fallback),
+    )
+    const usable = new Set(options.filter((host) => !host.reason).map((host) => host.id))
+    setMarks(new Set([...marks].filter((key) => usable.has(key.split("/")[0]!))))
   }
 
   return (
@@ -231,37 +263,29 @@ export function Runner({
               ))}
             </select>
           </label>
-          <label>
-            Published build
-            <select
-              title={chosenBuild}
-              disabled={!data.builds.length}
+          <div className="build-picker">
+            <BuildSelect
+              builds={data.builds}
               value={chosenBuild}
-              onChange={(e) => {
-                setBuild(e.target.value)
-                setMarks(new Set())
-              }}
-            >
-              {!build && (
-                <option value={chosenBuild} disabled>
-                  {data.builds.length ? "Choose a build" : "No published builds"}
-                </option>
-              )}
-              {data.builds.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {buildName(item.id)}
-                </option>
-              ))}
-            </select>
-          </label>
+              files={files.size > 0}
+              change={(id) => applyFiles(files, id)}
+            />
+            <button className={"subtle" + (files.size ? " has-files" : "")} onClick={() => setEditing(true)}>
+              <FileUp size={16} />
+              Build files{files.size ? " (" + files.size + ")" : ""}
+            </button>
+          </div>
           <HostPicker hosts={options} names={names} change={filterHosts} />
           <button
             className="primary"
-            disabled={!requested.length || !build || offline || !!unavailable}
+            disabled={
+              !requested.length || (!build && included.size !== requested.length) || offline || !!unavailable
+            }
             onClick={() =>
               setReview({
                 hosts: requested,
-                build: chosenBuild,
+                build: included.size === requested.length ? null : chosenBuild,
+                ...(included.size ? { files: included } : {}),
                 campaign,
                 matrix,
                 revision: data.revision,
@@ -272,12 +296,17 @@ export function Runner({
             {matrixPage ? "Run selected" : "Run campaign"}
           </button>
         </div>
-        {(!data.builds.length || available < data.hosts.length) && (
+        {(files.size > 0 || !data.builds.length || available < data.hosts.length) && (
           <div className="launch-note">
             <Info size={15} />
-            {!data.builds.length ? (
+            {files.size ? (
               <span>
-                Publish a build to <code>{data.package_root}</code> to run tests.
+                {plural(included.size, "build file")} in this run.{" "}
+                {build ? "Other selected hosts use the published build." : "Only hosts with a file can run."}
+              </span>
+            ) : !data.builds.length ? (
+              <span>
+                Choose build files or publish a build to <code>{data.package_root}</code> to run tests.
               </span>
             ) : (
               <span>
@@ -291,6 +320,15 @@ export function Runner({
           <div className="launch-note warning">
             A selected host became unavailable. Clear the selection or adjust the host list.
           </div>
+        )}
+        {editing && (
+          <BuildFiles
+            data={data}
+            files={files}
+            build={build}
+            close={() => setEditing(false)}
+            apply={applyFiles}
+          />
         )}
         {review && (
           <ConfirmRun
