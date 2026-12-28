@@ -15,6 +15,9 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
+
+mod process;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub(super) struct PoolIdentity {
@@ -59,15 +62,21 @@ fn authorized_command(sudo: &Path, program: &Path, arguments: &[OsString], tty: 
 
 fn output_path(program: &Path, arguments: &[OsString]) -> AppResult<std::process::Output> {
     let program = crate::trusted_privileged_executable(program)?;
-    if crate::effective_uid() == 0 {
-        execute(&program, arguments, None)
+    let mut command = if crate::effective_uid() == 0 {
+        let mut command = Command::new(&program);
+        command
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+            .env("LC_ALL", "C")
+            .args(arguments)
+            .stdin(Stdio::null());
+        command
     } else {
         let sudo = crate::trusted_privileged_executable(Path::new("/usr/bin/sudo"))?;
         let tty = std::io::stdin().is_terminal() || std::io::stderr().is_terminal();
         authorized_command(&sudo, &program, arguments, tty)
-            .output()
-            .map_err(|e| AppError::io("Authorize native ZFS operation", e))
-    }
+    };
+    process::output(&mut command, Duration::from_secs(180))
 }
 
 fn command_error(program: &Path, output: &std::process::Output) -> AppError {
