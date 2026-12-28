@@ -20,7 +20,7 @@ from .source import private_directory
 
 _active = None
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07]*(?:\x07|\x1b\\)")
-FINAL = {"READY", "PASS", "FAIL", "FAILED", "BLOCKED", "ERROR", "INTERRUPTED"}
+FINAL = {"READY", "PASS", "FAIL", "FAILED", "BLOCKED", "ERROR", "INTERRUPTED", "ABORTED"}
 GOOD = {"READY", "PASS"}
 LABELS = {"archlinux": "Arch Linux", "opensuse": "openSUSE", "freebsd": "FreeBSD",
           "netbsd": "NetBSD", "openbsd": "OpenBSD", "dragonflybsd": "DragonFly BSD", "macos": "macOS"}
@@ -283,7 +283,8 @@ class Output:
             ready = sum(counts[state] for state in GOOD)
             failed = sum(counts[state] for state in ("FAIL", "FAILED", "ERROR"))
             blocked = counts["BLOCKED"]
-            verdict = "INTERRUPTED" if interrupted else "FAILED" if failed else "BLOCKED" if blocked else "SUCCESS"
+            verdict = ("INTERRUPTED" if interrupted else "FAILED" if failed else "ABORTED" if counts["ABORTED"]
+                       else "BLOCKED" if blocked else "SUCCESS")
             elapsed = max(0, int(time.monotonic() - self.started))
             lines = ["LURKER / " + self.title.upper(), f"Operation {self.root.name}",
                      f"Duration  {elapsed // 60}m {elapsed % 60:02d}s", "", "HOST RESULTS", ""]
@@ -297,6 +298,8 @@ class Output:
                           f"Hosts    {self.root / 'hosts' / '<host>' / 'host.log'}",
                           f"Summary  {self.root / 'summary.log'}", "",
                           f"{self.title.upper()} {verdict} — {ready} ready, {blocked} blocked, {failed} failed"])
+            if counts["ABORTED"]:
+                lines[-1] += f", {counts['ABORTED']} aborted"
             text = "\n".join(lines) + "\n"
             atomic_bytes(self.root / "summary.log", text.encode("utf-8"))
             self.detail("coordinator", text)

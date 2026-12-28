@@ -32,6 +32,15 @@ class BuildWorkerControls(unittest.TestCase):
         self.checkout = self.enterContext(patch.object(worker, "checkout"))
         self.produce = self.enterContext(patch.object(worker, "produce"))
 
+    def test_confirmed_abort_still_releases_the_matching_host_lock(self):
+        from lurker_build.common.control import deliver
+        deliver(self.job, {"action": "abort", "sequence": 1})
+        result = worker.execute(self.request, self.job)
+        self.assertEqual(result["status"], "ABORTED")
+        self.assertFalse(result["lock_retained"])
+        self.lock.release.assert_called_once()
+        self.produce.assert_not_called()
+
     def test_blocked_build_retires_scratch_under_its_assigned_parent(self):
         self.host.roots["temp_root"] = str(self.job / "scratch")
         self.observe.side_effect = BuildStopped("BLOCKED", "offline")

@@ -16,7 +16,7 @@ def verify_host(root, name, plan, item, packages, directory, *, collected=False)
     plan = plan | plan.get("reused", {}).get(name, {})
     if item["host"] != name or item["operation"] != plan["operation"]:
         raise ValueError("unexpected host or operation")
-    if item["status"] not in {"PASS", "FAIL", "ERROR", "BLOCKED"}:
+    if item["status"] not in {"PASS", "FAIL", "ERROR", "BLOCKED", "ABORTED"}:
         raise ValueError("unknown Build outcome")
     folder = root / "hosts" / name
     counts = Counter()

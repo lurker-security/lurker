@@ -97,7 +97,7 @@ def fetch_files(host, files, timeout):
 def collect(root, plan, host, remote, result, timeout):
     name = host.id
     if (result["operation"] != plan["operation"] or result["host"] != name
-            or result["status"] not in {"PASS", "FAIL", "ERROR", "BLOCKED"}):
+            or result["status"] not in {"PASS", "FAIL", "ERROR", "BLOCKED", "ABORTED"}):
         raise ValueError("terminal Build result differs from the requested operation")
     logs = []
     for stage in result["stages"]:

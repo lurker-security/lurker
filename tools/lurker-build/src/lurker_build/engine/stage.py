@@ -7,6 +7,7 @@ import time
 
 from lurker_build.common.assertions import compare
 from lurker_build.common.commands import execute, utc_now
+from lurker_build.common.control import Control
 from lurker_build.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_build.common.source import private_directory
 from lurker_build.common.validation import slug, timestamp
@@ -40,10 +41,13 @@ class Stage:
         self.cleanup, self.artifact_sha256 = "not-needed", None
         self.record = {"stage": name, "commands": [], "checks": [], "logs": [], "status": "RUNNING"}
         self.stop = None
+        self.control = Control(job)
 
     def guard(self):
         if self.stop:
             raise self.stop
+        if self.control.checkpoint(self.seconds_left) == "abort":
+            raise BuildStopped("ABORTED", "Aborted by operator")
         if json_bytes(self.recipe) != self.original:
             raise ValueError("Build recipe changed during execution")
 
@@ -101,14 +105,18 @@ class Stage:
                     "detail": ("Build" if self.prefix == "b04" else "Package") + " · " + label.replace("-", " "),
                     "current": 0 if self.prefix == "b04" else 1, "total": 2})
         result = execute(argv, cwd, environment, command, min(timeout_seconds or remaining, remaining),
-                         self.deadline, control_input, stop_on_timeout=release, build=True)
+                         self.deadline, control_input, stop_on_timeout=True, build=True, control=self.control)
         if result["retained"]:
             self.cleanup = "unknown"
             self.retained.append({"kind": "process", **result["process"], "operation": label})
         log = self.add_log(label, Path(result["log"]).read_bytes())
         self.record["commands"].append({"label": label, "argv": [redact(arg) for arg in argv],
                                         "exit": result["exit"], "duration_ms": result["duration_ms"], "log": log})
-        if release and result["status"] == "timeout":
+        if result["status"] == "aborted":
+            raise BuildStopped("ABORTED", "Aborted by operator")
+        if result["status"] == "control-error":
+            raise BuildStopped("ERROR", "Build control failed")
+        if result["status"] == "timeout":
             raise BuildStopped("ERROR", f"{label} timed out")
         return result | {"published_log": log}
 

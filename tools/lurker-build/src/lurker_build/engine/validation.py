@@ -42,15 +42,16 @@ def validate_sources(job, inputs, identity, roots, request, report, space):
 
         try:
             stage.run(run)
-        except BuildStopped:
-            pass
+        except BuildStopped as error:
+            if error.status == "ABORTED":
+                break
         except Exception as error:
             stage.record.update(status="ERROR", problem=redact(str(error)))
         finally:
             report["retained"].extend(stage.retained)
             if stage.cleanup in {"unknown", "retained"}:
                 report["retained"].append({"kind": "workspace", "stage": name})
-    for status in ("FAIL", "ERROR", "BLOCKED"):
+    for status in ("FAIL", "ERROR", "ABORTED", "BLOCKED"):
         for stage in report["stages"]:
             if stage["status"] == status:
                 raise BuildStopped(status, stage["stage"] + " " + stage["problem"])

@@ -257,6 +257,7 @@ class UnixBuild(unittest.TestCase):
         with mock.patch.object(builder.subprocess, "Popen", return_value=child), mock.patch.object(builder.os, "killpg") as kill:
             result = builder.execute([("compile", ["compiler"])], work, 1, "a" * 40)
         self.assertEqual(kill.call_args_list, [mock.call(child.pid, builder.signal.SIGTERM),
+                                               mock.call(child.pid, builder.signal.SIGCONT),
                                                mock.call(child.pid, builder.signal.SIGKILL)])
         child.wait.assert_called_with(timeout=2)
         self.assertEqual("cancelled", result["status"])

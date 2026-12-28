@@ -97,6 +97,8 @@ def stop_group(child):
         if os.getpgid(child.pid) != child.pid:
             return False
         os.killpg(child.pid, signal.SIGTERM)
+        # Deliver pending TERM even when an operator has stopped the group.
+        os.killpg(child.pid, signal.SIGCONT)
         # Let native wrappers cancel and reap their own stages before escalation.
         time.sleep(2)
         os.killpg(child.pid, signal.SIGKILL)
@@ -114,7 +116,7 @@ def stop_group(child):
     return False
 
 
-def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None, *, stop_on_timeout=False, build=False):
+def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, control_input=None, *, stop_on_timeout=False, build=False, control=None):
     """Stop an owned command group on request. Retain unverified processes."""
     sequence(argv, text)
     if not argv or not Path(argv[0]).is_absolute():
@@ -146,13 +148,38 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
                                    stderr=subprocess.STDOUT, start_new_session=True, close_fds=True)
         identity = {"pid": process.pid, "signature": process_identity(process.pid, "UTC"), "signature_tz": "UTC"}
         atomic_json(root / "process.json", identity)
+        payload = control_input
         try:
-            process.communicate(input=control_input, timeout=max(0, remaining - (time.monotonic() - beginning)))
-            exit_value = process.returncode
-            status = "completed"
+            while True:
+                left = remaining - (time.monotonic() - beginning)
+                if left <= 0:
+                    raise subprocess.TimeoutExpired(launch, timeout_seconds)
+                # The Unix release wrapper owns a separate compiler session and
+                # acknowledges its own pauses. The outer deadline stays live.
+                if control and control.update(process, delegate_pause="LURKER_BUILD_PROGRESS" in actual_env) == "abort":
+                    exit_value, status = None, "aborted"
+                    if not stop_group(process):
+                        _retained[process.pid] = (process, identity)
+                    break
+                try:
+                    process.communicate(input=payload, timeout=min(0.25, left) if control else left)
+                except subprocess.TimeoutExpired:
+                    payload = None  # communicate resumes the original input buffer.
+                    if not control:
+                        raise
+                else:
+                    exit_value = process.returncode
+                    status = "completed"
+                    break
         except subprocess.TimeoutExpired:
             exit_value, status = None, "timeout"
             if not stop_on_timeout or not stop_group(process):
+                _retained[process.pid] = (process, identity)
+        except (OSError, ValueError) as error:
+            # A broken control channel must never orphan a stopped compiler.
+            exit_value, status = None, "control-error"
+            output.write(f"Build control failed: {error}\n".encode())
+            if not stop_group(process):
                 _retained[process.pid] = (process, identity)
     # A timeout closes observation. The live child keeps its original output descriptor.
     with (root / "native.log").open("rb") as source:
@@ -163,7 +190,7 @@ def execute(argv, cwd, environment, root, timeout_seconds, round_deadline, contr
               "started": intent["started"], "ended": utc_text(utc_now()), "deadline": intent["deadline"],
               "duration_ms": max(0, int((time.monotonic() - beginning) * 1000)),
               "process": identity, "log": str(root / "observed.log"), "captured_native_bytes": len(captured),
-              "retained": status == "timeout" and process.pid in _retained}
+              "retained": process.pid in _retained}
     atomic_json(root / "result.json", result)
     return result
 

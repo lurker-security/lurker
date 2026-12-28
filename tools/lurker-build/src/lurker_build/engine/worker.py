@@ -13,6 +13,7 @@ from lurker_build.common.layout import build_directory, prepare_layout
 from lurker_build.common.build_cleanup import retire_build_target
 from lurker_build.common.build_temporary import prepare_temporary, retire_temporary
 from lurker_build.common.commands import utc_now, utc_text
+from lurker_build.common.control import Control
 from lurker_build.common.inventory import Host
 from lurker_build.common.transport.jobs import start_worker
 from lurker_build.common.transport.local import LocalTransport
@@ -21,7 +22,7 @@ from lurker_build.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_build.common.checks.physical_mac import hardware_problem
 from lurker_build.common.records import atomic_json, read_json, sha256_file
 from lurker_build.common.transport.ssh import IDENTITY_PROBE, Identity, parse_identity
-from lurker_build.common.validation import digest, fields, integer, timestamp
+from lurker_build.common.validation import digest, fields, integer, seconds_left, timestamp
 from lurker_build.common.version import tools_identity
 from .deb_build import ASSETS as LINUX_ASSETS
 from .netbsd_build import HAMMER2_ARTIFACT
@@ -89,6 +90,12 @@ def execute(request, job):
               "status": "ERROR", "started": utc_text(utc_now()), "stages": [], "retained": [],
               "lock_retained": True, "package": None}
     lock = temporary = None
+    control = Control(job)
+
+    def checkpoint():
+        if control.checkpoint(lambda: seconds_left(request["deadline"])) == "abort":
+            raise BuildStopped("ABORTED", "Aborted by operator")
+
     try:
         host, identity, roots = validate(request, job, local)
         report["identity"] = {key: request["identity"][key] for key in
@@ -96,6 +103,7 @@ def execute(request, job):
         owner = HostLock(local, identity, request["token"], request["operation"])
         owner.acquire()
         lock = owner
+        checkpoint()
         if identity.system == "OpenBSD":
             report["compiler_data_limit"] = compiler_data_limit()
         prepare_layout(roots, "temp_root", "cache_root")
@@ -111,8 +119,10 @@ def execute(request, job):
                                          profile=request["target"], source=source,
                                          deadline=None if source else request["deadline"])
         space = partial(check_space, job, roots, temporary["path"], env, report=report)
+        checkpoint()
         space("checkout")
         inputs = checkout(job, request, roots, selected, env)
+        checkpoint()
         if source:
             validate_sources(job, inputs, identity, roots, request, report, space)
         else:
@@ -121,6 +131,7 @@ def execute(request, job):
             assets = {name: request["assets"][name] for name in names}
             path, record = produce(job, inputs, identity, Path(roots["cache_root"]) / "product-builds",
                                    assets, runtimes, request["version"], request["deadline"], report, space)
+            checkpoint()
             release = private_directory(roots["package_root"]) / request["operation"]
             release.mkdir(mode=0o700)
             private_directory(release / host.id)
@@ -159,4 +170,4 @@ def main():
     start_worker(job)
     result = execute(read_json(request_path), job)
     atomic_json(job / "terminal.json", result)
-    return {"PASS": 0, "BLOCKED": 2, "FAIL": 1, "ERROR": 2}[result["status"]]
+    return {"PASS": 0, "BLOCKED": 2, "FAIL": 1, "ERROR": 2, "ABORTED": 2}[result["status"]]

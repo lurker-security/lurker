@@ -21,6 +21,7 @@ import time
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/lurker-build/src"))
 try:
+    from lurker_build.common.control import Control
     from lurker_build.common.layout import use_build_defaults
 finally:
     sys.path.pop(0)
@@ -234,6 +235,8 @@ def stop_child(process):
         return
     try:
         os.killpg(process.pid, signal.SIGTERM)
+        # Deliver pending TERM even when an operator has stopped the group.
+        os.killpg(process.pid, signal.SIGCONT)
         # Keep the leader unreaped until the entire group has stopped. A child
         # compiler can ignore TERM even if its parent exits immediately.
         time.sleep(1)
@@ -246,6 +249,7 @@ def stop_child(process):
 def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=None):
     result = {"schema": 1, "source_commit": commit, "status": "running", "stages": []}
     progress = os.environ.pop("LURKER_BUILD_PROGRESS", None)
+    control = Control(Path(progress).parent) if progress else None
     paths = resource_paths or [work]
     def shortage():
         for path in paths:
@@ -277,6 +281,10 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
                                 "detail": "Build · " + name.replace("-", " ") + f" · {index}/{len(stages)} steps complete",
                                 "current": index, "total": len(stages)})
                     while True:
+                        # This wrapper owns the actual compiler group. Keep the
+                        # wrapper awake to enforce deadlines and resource limits.
+                        if control:
+                            control.update(process)
                         if diagnostic := shortage():
                             stop_child(process)
                             status, code = "resource-stop", 70
@@ -296,7 +304,7 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
             except KeyboardInterrupt:
                 stop_child(process)
                 status, code, diagnostic = "cancelled", 130, "Build interrupted"
-            except OSError as error:
+            except (OSError, ValueError) as error:
                 stop_child(process)
                 status, code, diagnostic = "failed", 127, str(error)
             if diagnostic:
