@@ -1,4 +1,7 @@
+import fcntl
+import os
 from pathlib import Path
+from threading import Timer
 import unittest
 from unittest.mock import patch
 
@@ -29,6 +32,33 @@ class NativeHostPublicationTests(unittest.TestCase):
         self.assertEqual(bundle.read("host.json"), (self.facts / "host.json").read_bytes())
         with self.assertRaisesRegex(ValueError, "already exists"):
             publish_host_report(self.fixture.root, "debian", self.facts, self.destination, self.fixture.plan["deadline"])
+
+    def test_private_snapshot_waits_for_the_last_copy_of_its_ingest_descriptor(self):
+        from lurker_lab.suites.collection import ingest
+
+        # Simulate a different fixture thread forking a child during ingest.
+        # The kernel keeps the lock until the inherited descriptor is closed at exec.
+        def delayed_ingest(*args):
+            original = fcntl.flock
+            copies = []
+
+            def duplicate(fd, flags):
+                original(fd, flags)
+                copies.append(os.dup(fd))
+
+            with patch.object(fcntl, "flock", duplicate):
+                result = ingest(*args)
+            for fd in copies:
+                timer = Timer(0.1, os.close, args=(fd,))
+                timer.start()
+                self.addCleanup(timer.join)
+            self.assertTrue(copies)
+            return result
+
+        with patch("lurker_lab.suites.reports.native_report.ingest", delayed_ingest):
+            result = publish_host_report(self.fixture.root, "debian", self.facts, self.destination,
+                                         self.fixture.plan["deadline"])
+        self.assertEqual(result["results"]["verdict"], "PASS")
 
     def test_worker_renders_only_its_own_host_even_in_an_eleven_host_round(self):
         from lurker_lab.common.inventory import HOST_IDS

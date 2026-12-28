@@ -89,7 +89,9 @@ def revisions(root):
 
 def publish_snapshot(root, inputs, cutoff, *, native_host=None, interrupted=False):
     root = Path(root)
-    with collection_lock(root):
+    # Only a native snapshot owns a fresh, private destination. A child forked
+    # during ingest can briefly hold its previous lock descriptor until exec.
+    with collection_lock(root, wait=native_host is not None):
         frozen = verify_archive(root)
         existing = revisions(root)
         revision = existing[-1] + 1 if existing else 1
