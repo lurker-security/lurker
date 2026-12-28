@@ -67,8 +67,12 @@ Keep archived version 1 records readable. Version any record whose fields change
 ## Round archive
 
 Use the report presentation version saved with the round. Version 3 adds
-details for failed mount checks, rename checks and session checks. Replay
-version 2 without these details so the host reports stay byte-identical.
+details for failed mount checks, rename checks and session checks. Version 4
+includes BSD VeraCrypt namespace receipts and distinguishes a failed
+destination check from a successful read followed by a failed `fstat` on
+the original descriptor. Name the destination operation only when the
+receipt identifies it. Replay earlier versions with their original wording
+and evidence selection so the host reports stay byte-identical.
 
 Write the worker's current observations to `evidence/preflight.json`.
 In the version 1 host record, `setup_sha256` now contains the digest of that file.

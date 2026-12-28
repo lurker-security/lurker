@@ -94,6 +94,9 @@ and [jFUSE port](../../ROADMAP/DRAGONFLY_JFUSE_PORT/README.md).
   this use. Disk images use the system exFAT driver.
 - **OpenBSD and NetBSD CryFS** exclude exFAT backing because the required
   hard links are unavailable.
+- **OpenBSD CryFS** with NTFS backing has an
+  [open file limitation after rename](../../../docs/usage.md#renaming-open-files-on-openbsd)
+  on the plaintext mount.
 - **FreeBSD PEFS** excludes NTFS after nested access fails with `EBADF`
   and exFAT after symlink and lookup failures. With HAMMER2 ciphertext,
   exclude a ZFS plaintext mountpoint. Use a compatible mountpoint such

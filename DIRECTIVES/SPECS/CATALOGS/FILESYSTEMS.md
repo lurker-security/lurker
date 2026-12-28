@@ -76,6 +76,11 @@ Use FFSv1, FFSv2, NTFS or exFAT for creation. The automatic ext4 reader
 covers existing VeraCrypt files without the `64bit`, `metadata_csum_seed`
 and `orphan_file` features. See the [import fixtures](../../TEST_SUITES/FIXTURES.md).
 
+On exFAT and NTFS inside softraid CRYPTO and VeraCrypt file vaults,
+[`fstat` on an open file can fail after rename](../../../docs/usage.md#renaming-open-files-on-openbsd)
+even when the new name is readable. Prefer FFSv1 or FFSv2 for applications
+that require this operation.
+
 ### NetBSD
 
 CGD supports FFSv1 and FFSv2 with journaling, FAT32 and ZFS.

@@ -330,6 +330,19 @@ DragonFly BSD uses the stock `dm_target_linear` module for
 [LUKS1](../DIRECTIVES/SPECS/CATALOGS/VAULTS.md#native-bsd-create-profiles).
 Keep the entire original container. Each session uses a private metadata copy.
 
+### Renaming open files on OpenBSD
+
+On some FUSE mounts, an application can rename an open file and read it
+by its new name, then get “No such file or directory” (`ENOENT`) when it
+checks the original file descriptor with `fstat`. This affects exFAT and
+NTFS inside softraid CRYPTO and VeraCrypt file vaults, and files in a
+CryFS mount with NTFS backing.
+
+Close files before renaming them on these mounts. If your application
+keeps files open across renames, choose FFSv1 or FFSv2 inside a new
+OpenBSD file vault. Lurker cannot repair an application's open descriptor.
+Opening the new name again could select a different file.
+
 ### DragonFly BSD VeraCrypt file containers
 
 Lurker uses DragonFly BSD's built-in `tcplay` with administrator authorization.
