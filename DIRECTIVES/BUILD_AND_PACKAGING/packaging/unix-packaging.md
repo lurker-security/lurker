@@ -36,7 +36,9 @@ releases the lock. Check the recorded owner before removing a stale lock.
 
 Each invocation writes stage logs and `result.json` under
 `run-<UTC>-<pid>/` beside the requested output. The console shows stage
-exits and result locations.
+exits and result locations. In a managed build the CryFS and gocryptfs
+compilers share their stage log with the wrapper. The coordinator can
+stream diagnostics without reading the shared build cache.
 `--cache-root`, `--jobs` and `--stage-timeout` bound build resources. The remote
 runner can supply `--source-manifest` for its verified deployed Git archive.
 Successful packaging is build evidence; native lifecycle qualification remains

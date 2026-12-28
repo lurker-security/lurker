@@ -13,6 +13,18 @@ BUILD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)
 
 
+class CompilerLogTests(unittest.TestCase):
+    def test_managed_stage_log_must_already_be_standard_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "compiler.log"
+            with BUILD.compiler_log(path, managed=False) as stream:
+                stream.write(b"previous build")
+            with (path.parent / "other.log").open("w") as other, patch.object(sys, "stderr", other):
+                with self.assertRaisesRegex(RuntimeError, "standard error"):
+                    BUILD.compiler_log(path, managed=True)
+            self.assertEqual(path.read_bytes(), b"previous build")
+
+
 class ConanTests(unittest.TestCase):
     def test_cryfs_uses_boost_headers_from_the_locked_host_graph(self):
         with tempfile.TemporaryDirectory() as directory:

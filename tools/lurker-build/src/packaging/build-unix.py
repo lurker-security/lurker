@@ -274,16 +274,14 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
                     # Let that direct parent stop and acknowledge its own child.
                     nested = bool(control and name == "build-cryptomator" and platform.system() == "FreeBSD")
                     environment = os.environ | {"LURKER_BUILD_PROGRESS": progress} if nested else None
+                    if progress and name in ("build-cryfs", "build-gocryptfs"):
+                        command = [*command, "--stage-log", str(log)]
                     process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, env=environment,
                                                stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
                     if progress:
-                        with suppress(OSError, ValueError, IndexError):
-                            active = log
-                            if name in ("build-cryfs", "build-gocryptfs"):
-                                cache = Path(command[command.index("--cache") + 1])
-                                active = cache / (name.removeprefix("build-") + ".log")
+                        with suppress(OSError):
                             write_json(Path(progress), {
-                                "stage": "b04", "command": name, "log": str(active),
+                                "stage": "b04", "command": name, "log": str(log),
                                 "detail": "Build · " + name.replace("-", " ") + f" · {index}/{len(stages)} steps complete",
                                 "current": index, "total": len(stages)})
                     while True:

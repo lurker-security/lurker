@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build private directory backends from the release manifest without installing them on the host.
 
-Build tools are prerequisites; no package-manager or privilege changes are made.
-Verbose logs remain under target/folder-build. Runtime FUSE stays external.
+Build tools and runtime FUSE are external prerequisites. No package or privilege changes are made.
+Direct builds keep logs in the cache. Managed builds use their own stage log.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import platform
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -662,11 +663,24 @@ def netbsd_runtime_packages(binary: Path, src: Path, licenses: Path, include=Pat
     return linked, [packages[key] for key in sorted(packages)]
 
 
-def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
+def compiler_log(path: Path, managed: bool):
+    if not managed:
+        return path.open("wb")
+    # The Unix wrapper has already opened this stage's combined output. Share
+    # its offset so compiler diagnostics and the final status cannot overwrite
+    # each other. Never open a path supplied by the caller for writing here.
+    descriptor = sys.stderr.fileno()
+    info = os.fstat(descriptor)
+    if not stat.S_ISREG(info.st_mode) or not os.path.samestat(path.lstat(), info):
+        raise RuntimeError("Stage log must be the file already connected to standard error")
+    return os.fdopen(os.dup(descriptor), "wb")
+
+
+def build(name: str, cache: Path, output: Path, jobs: int, *, stage_log: Path | None = None) -> dict:
     spec = INPUTS[name]
     revision, version = spec["revision"], spec["version"]
-    logpath = cache / f"{name}.log"
-    with logpath.open("wb") as log, ExitStack() as cleanup:
+    logpath = stage_log or cache / f"{name}.log"
+    with compiler_log(logpath, stage_log is not None) as log, ExitStack() as cleanup:
         pristine = source(name, cache, log)
         build_system = platform.system()
         source_system = build_system
@@ -848,6 +862,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("backends", nargs="+", choices=("gocryptfs", "cryfs"))
     parser.add_argument("--cache", type=Path, default=ROOT / "target/folder-build")
+    parser.add_argument("--stage-log", type=Path, help="write compiler output to the existing stderr log")
     parser.add_argument("--output", type=Path, default=ROOT / "target/release/backends")
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
     args = parser.parse_args()
@@ -859,11 +874,11 @@ def main() -> int:
     output.mkdir(parents=True, exist_ok=True)
     for name in args.backends:
         try:
-            manifest = build(name, cache, output, args.jobs)
+            manifest = build(name, cache, output, args.jobs, stage_log=args.stage_log)
             (output / f"{name}.json").write_text(json.dumps(manifest, indent=2) + "\n")
             print(json.dumps({"backend": name, "status": "built", "artifact": str(output / name), "sha256": manifest["sha256"]}))
         except (OSError, subprocess.CalledProcessError, RuntimeError) as error:
-            print(json.dumps({"backend": name, "status": "failed", "error": str(error), "log": str(cache / f"{name}.log")}), file=sys.stderr)
+            print(json.dumps({"backend": name, "status": "failed", "error": str(error), "log": str(args.stage_log or cache / f"{name}.log")}), file=sys.stderr)
             return 1
     return 0
 

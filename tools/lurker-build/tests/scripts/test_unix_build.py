@@ -207,9 +207,45 @@ class UnixBuild(unittest.TestCase):
         self.assertEqual(observed, [
             dict(stage="b04", command="rust-build", log=str(work / "rust-build.log"),
                  detail="Build · rust build · 0/2 steps complete", current=0, total=2),
-            dict(stage="b04", command="build-cryfs", log=str(self.root / "cache/folders-folders/src/cryfs.log"),
+            dict(stage="b04", command="build-cryfs", log=str(work / "build-cryfs.log"),
                  detail="Build · build cryfs · 1/2 steps complete", current=1, total=2),
         ])
+
+    def test_managed_folder_diagnostics_reach_the_current_stage_without_reading_the_cache(self):
+        code = """
+import importlib.util, sys
+sys.argv = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("folder", sys.argv[0])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+def source(name, cache, log):
+    module.run([sys.executable, "-c", "print('compiler diagnostic')"], cache, log)
+    raise RuntimeError("fixture stopped")
+module.source = source
+raise SystemExit(module.main())
+"""
+        for target in ("cryfs", "gocryptfs"):
+            with self.subTest(target=target):
+                name = "build-" + target
+                command = dict(self.recipe("Linux", {target}))[name]
+                cache = Path(command[command.index("--cache") + 1])
+                cache.mkdir(parents=True, exist_ok=True)
+                old = cache / (target + ".log")
+                old.write_text("unrelated run")
+                work = self.root / target
+                work.mkdir()
+                progress = self.root / "progress.json"
+                with mock.patch.dict(os.environ, LURKER_BUILD_PROGRESS=str(progress)):
+                    result = builder.execute([(name, [sys.executable, "-B", "-c", code, *command[1:]])],
+                                             work, 20, self.args.source_commit)
+                self.assertEqual(result["status"], "failed")
+                log = work / (name + ".log")
+                self.assertEqual(json.loads(progress.read_text())["log"], str(log))
+                self.assertIn("\ncompiler diagnostic\n", log.read_text())
+                self.assertIn("fixture stopped", log.read_text())
+                self.assertNotIn("unrelated run", log.read_text())
+                self.assertEqual(old.read_text(), "unrelated run")
+                self.assertEqual(result["stages"][0]["log_sha256"], hashlib.sha256(log.read_bytes()).hexdigest())
 
     def test_failed_stage_stops_and_retains_source_identity(self):
         work = self.root / "work"
