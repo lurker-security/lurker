@@ -24,6 +24,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.suites.bundles import regular_bytes
 from lurker_lab.suites.planning.groups import OPERATIONS
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
+from lurker_lab.suites.schema import digest
 
 ROUND = re.compile(r"(pilot|round)-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}")
 FINISHED = {"passed", "failed", "incomplete", "aborted"}
@@ -79,6 +80,50 @@ def _status(summary, cases):
     if summary["verdict"] == "PASS":
         return "passed"
     return "incomplete"
+
+
+def summarize(summary, rows, files, cutoff):
+    cases = []
+    for row in rows:
+        item = {
+            key: row.get(key)
+            for key in (
+                "key",
+                "id",
+                "title",
+                "status",
+                "reason",
+                "first_step",
+                "detail",
+                "diagnosis",
+                "duration_ms",
+                "cleanup",
+            )
+        }
+        item["operation"] = row["id"] in OPERATIONS
+        item["log"] = files[row["log"]] if row.get("log") else None
+        cases.append(item)
+    completed = sum(row["status"] not in {"NOT RUN", "RUNNING", "ERROR"} for row in rows)
+    issue = next(
+        (
+            row
+            for status in ("FAIL", "ERROR", "BLOCKED", "NOT RUN")
+            for row in cases
+            if row["status"] == status
+        ),
+        None,
+    )
+    return cases, {
+        "status": _status(summary, rows),
+        "counts": summary["counts"],
+        "completed": completed,
+        "cleanup": summary["cleanup"],
+        "started": summary.get("started"),
+        "ended": summary.get("ended") or cutoff,
+        "message": (issue["diagnosis"] or issue["detail"] or issue["first_step"] or issue["reason"])
+        if issue
+        else "",
+    }
 
 
 class Run:
@@ -187,52 +232,12 @@ class Run:
             rows = [row for row in result["operations"] + result["cases"] if row["host"] == target]
             if len(rows) != job["planned"]:
                 raise ValueError("The report omits planned assignments.")
-            cases = []
-            for row in rows:
-                item = {
-                    key: row.get(key)
-                    for key in (
-                        "key",
-                        "id",
-                        "title",
-                        "status",
-                        "reason",
-                        "first_step",
-                        "detail",
-                        "diagnosis",
-                        "duration_ms",
-                        "cleanup",
-                    )
-                }
-                item["operation"] = row["id"] in OPERATIONS
-                item["log"] = files[row["log"]] if row.get("log") else None
-                cases.append(item)
+            cases, detail = summarize(summary, rows, files, result["cutoff"])
             atomic_json(self.directory / f"{target}-cases.json", cases)
-            completed = sum(row["status"] not in {"NOT RUN", "RUNNING", "ERROR"} for row in rows)
-            issue = next(
-                (
-                    row
-                    for status in ("FAIL", "ERROR", "BLOCKED", "NOT RUN")
-                    for row in cases
-                    if row["status"] == status
-                ),
-                None,
-            )
             local = self.launch / target
             state = optional(local / "state.json", 1024 * 1024) or {}
             retained = (local / "owner.json").exists() and state.get("lock_retained") is not False
-            finished[name] = {
-                "recovery_required": retained and summary["cleanup"] != "clean",
-                "status": _status(summary, rows),
-                "counts": summary["counts"],
-                "completed": completed,
-                "cleanup": summary["cleanup"],
-                "started": summary.get("started"),
-                "ended": summary.get("ended") or result["cutoff"],
-                "message": (issue["diagnosis"] or issue["detail"] or issue["first_step"] or issue["reason"])
-                if issue
-                else "",
-            }
+            finished[name] = detail | {"recovery_required": retained and summary["cleanup"] != "clean"}
         atomic_json(self.directory / "finished.json", {"revision": result["revision"], "jobs": finished})
         (self.directory / "error.json").unlink(missing_ok=True)
 
@@ -256,13 +261,25 @@ class Run:
             "last_status": progress.get("last_status"),
             "message": state.get("reason", ""),
         }
+        preview = optional(local / "host-result.json")
+        if preview and preview.get("round") == self.id and preview.get("host") == target:
+            if preview.get("manifest"):
+                stamp = digest(preview["manifest"])
+                current = optional(self.root / "collection" / (target + ".json"))
+                if current and current.get("manifest_sha256") == stamp:
+                    report = self.root / "hosts" / target / stamp / "report/index.html"
+                    info.update(preview["summary"], current=None, report=str(report))
+                    info["host_status"] = info.pop("status")
+            elif preview["transfer"] != "verified":
+                info.update(message=preview["reason"], current=None)
         if not active:
             return info | {
                 "status": "interrupted",
                 "message": (error or {}).get("message", "Coordinator stopped. Resume collection."),
             }
         if (
-            state.get("status") in {"terminal", "blocked", "unavailable", "stopped", "aborted"}
+            preview
+            or state.get("status") in {"terminal", "blocked", "unavailable", "stopped", "aborted"}
             or (self.root / "collection" / (target + ".json")).exists()
         ):
             status = "collecting"
@@ -329,6 +346,8 @@ class Run:
         cases = []
         if job["status"] in FINISHED:
             cases = read_json(self.directory / f"{target}-cases.json")
+        elif job.get("host_status"):
+            cases = read_json(self.launch / target / "host-cases.json")
         return job | {"log": log_tail(self.directory / "coordinator.log", target), "cases": cases}
 
     def case_log(self, name, key):
@@ -337,7 +356,8 @@ class Run:
         if not item or not item["log"] or "report" not in job:
             raise ValueError("This case has no retained log.")
         stem = sha256(key.encode()).hexdigest()
-        data = regular_bytes(Path(job["report"]).parent, f"hosts/{job['target']}/logs/{stem}.txt")
+        prefix = "" if job.get("host_status") else f"hosts/{job['target']}/"
+        data = regular_bytes(Path(job["report"]).parent, f"{prefix}logs/{stem}.txt")
         if sha256(data).hexdigest() != item["log"] or not data.startswith((key + "\n").encode()):
             raise ValueError("The case log differs from the verified report.")
         prefix = "[Earlier output truncated]\n" if len(data) > LOG_LIMIT else ""

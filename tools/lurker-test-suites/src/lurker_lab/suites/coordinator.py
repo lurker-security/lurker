@@ -553,6 +553,13 @@ def _collect_round(root, site, *, wait, resume_only=False):
                 inputs[host] = read_json(previous) if previous.exists() else {
                     "host": host, "manifest_sha256": None, "transfer": "error", "reason": "RESULT_INTEGRITY_ERROR"}
             print(host + " collection " + inputs[host]["transfer"], flush=True)
+            if package_round and (launch / "center.json").is_file():
+                from lurker_test_suites.collection import record_host
+                try:
+                    record_host(Path(root), frozen, inputs[host], utc_text(utc_now()))
+                except (OSError, ValueError, RuntimeError, KeyError, TypeError, RecursionError):
+                    # The round still verifies every input during final publication.
+                    print(host + " host report unavailable pending final verification", flush=True)
     interrupted = any(host_stopping(launch, plan, name) for name in plan["hosts"])
     options = {"interrupted": True} if interrupted else {}
     return publish_snapshot(root, [inputs[name] for name in frozen["plan"]["hosts"]], utc_text(utc_now()), **options)

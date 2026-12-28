@@ -589,14 +589,32 @@ class ConsoleCollectionControls(unittest.TestCase):
             for name, value in native.items():
                 context.enter_context(patch.object(worker, name, value))
             context.enter_context(patch.object(subprocess, 'Popen', local_process))
-            status = main(control.command)
-            states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
+            from lurker_lab.suites.reports.publication import publish_snapshot
             from lurker_test_suites.history import Run
 
             indexed = Run(control.site, control.root.name)
+
+            def before_publication(*args, **kwargs):
+                self.assertFalse((indexed.directory / "finished.json").exists())
+                job = indexed.detail("debian")
+                self.assertEqual((job["status"], job["host_status"]), ("collecting", "passed"))
+                self.assertIn("/hosts/debian/", job["report"])
+                case, = (row for row in job["cases"] if not row["operation"])
+                self.assertTrue(indexed.case_log("debian", case["key"]).startswith(case["key"] + "\n"))
+                if mixed:
+                    self.assertEqual(indexed.detail("fedora")["host_status"], "failed")
+                    self.assertIn("Python", indexed.detail("ubuntu")["message"])
+                if damaged:
+                    self.assertEqual(indexed.detail("freebsd")["cases"], [])
+                return publish_snapshot(*args, **kwargs)
+
+            with patch("lurker_lab.suites.coordinator.publish_snapshot", before_publication):
+                status = main(control.command)
+            states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
             self.assertEqual({job["host"] for job in indexed.jobs()}, set(HOST_IDS))
             debian = indexed.detail("debian")
             self.assertEqual(debian["status"], "passed")
+            self.assertNotIn("host_status", debian)
             self.assertTrue(debian["log"])
             self.assertTrue(all(line.startswith("debian ") for line in debian["log"]))
             case, = (row for row in debian["cases"] if not row["operation"])
