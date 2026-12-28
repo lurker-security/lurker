@@ -19,10 +19,13 @@ class LayoutTests(unittest.TestCase):
         self.path.write_text(text)
         return load_site(self.path, **options)
 
-    def test_shipped_site_sets_every_host_root_and_keeps_source_remote(self):
-        example = Path(__file__).resolve().parents[2] / "conf/site.toml.example"
-        site = load_site(example)
+    def test_site_sets_every_host_root_and_keeps_source_remote(self):
         base = Path("/srv/build/lurker/workspace")
+        site = self.load(
+            f'parallel_hosts = 2\noutput_root = "{base}"\n[defaults]\nbuild_jobs = 2\noutput_root = "{base}"\n'
+            + "".join(f'[hosts.{name}]\nssh = "qa-{name}"\n' for name in HOST_IDS)
+            + f'output_root = "/opt{base}"\n'
+        )
         self.assertEqual(site.output_root, base)
         self.assertEqual(site.paths, LAYOUT)
         self.assertEqual(set(site.hosts), set(HOST_IDS))

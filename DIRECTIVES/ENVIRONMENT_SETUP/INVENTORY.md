@@ -2,7 +2,7 @@
 
 Keep Env settings in [tools/lurker-env/conf/](../../tools/lurker-env/conf/).
 Add hosts in the [command center](COMMAND_CENTER.md) or copy the
-[site example](../../tools/lurker-env/conf/site.toml.example) to `site.toml`.
+[site example](../../tools/lurker-env/conf/examples/site.toml) to `tools/lurker-env/conf/site.toml`.
 For standalone Ansible, work in [tools/lurker-env/ansible/](../../tools/lurker-env/ansible/).
 Copy the [inventory example](../../tools/lurker-env/ansible/inventory/hosts.example.yml)
 to `inventory/hosts.yml` and the [configuration example](../../tools/lurker-env/ansible/ansible.cfg.example)
@@ -17,9 +17,9 @@ underscores are allowed. The SSH alias can change without changing the ID.
 ## Site file
 
 Each tool reads its own private site file from the Lurker worktree.
-Start from the corresponding example for [Env](../../tools/lurker-env/conf/site.toml.example),
-[Build](../../tools/lurker-build/conf/site.toml.example) or
-[Test Suites](../../tools/lurker-test-suites/conf/site.toml.example).
+Start from the corresponding example for [Env](../../tools/lurker-env/conf/examples/site.toml),
+[Build](../../tools/lurker-build/conf/examples/site.toml) or
+[Test Suites](../../tools/lurker-test-suites/conf/examples/site.toml).
 The default paths are `tools/lurker-env/conf/site.toml`,
 `tools/lurker-build/conf/site.toml` and `tools/lurker-test-suites/conf/site.toml`.
 Keep SSH aliases and package roots aligned. Use `--config PATH` to override

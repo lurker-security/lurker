@@ -12,7 +12,7 @@ from lurker_build.common.inventory import load_site
 from lurker_build.common.transport.ssh import RemoteCommandError, RemoteError, RemoteTimeout, SSH, inspect_hosts, parse_identity
 
 
-SITE = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example")
+SITE = load_site(Path(__file__).resolve().parents[2] / "tests/fixtures/local-site.toml")
 
 
 def probe(host_id="debian", machine="machine-1"):

@@ -11,7 +11,7 @@ from lurker_env.common.transport.ssh import Identity
 from lurker_env.environment.inspection import inspect_native
 from lurker_env.environment.profiles import load_profile
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "conf/site.toml.example"
+EXAMPLE = Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"
 
 
 class DoctorTests(unittest.TestCase):

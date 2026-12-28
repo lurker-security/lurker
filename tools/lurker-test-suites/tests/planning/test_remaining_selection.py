@@ -36,7 +36,7 @@ class RemainingSelection(unittest.TestCase):
         third = report("pilot", dict(ubuntu="BLOCKED"))
         with patch(verify, side_effect=[self.first, second, third]), TemporaryDirectory() as temp:
             output = Path(temp) / "remaining.csv"
-            output.write_text(selection_csv(remaining_from=["one", "two", "three"]))
+            output.write_text(selection_csv(Path(__file__).parents[1] / "fixtures/local-site.toml", remaining_from=["one", "two", "three"]))
             self.assertEqual(read_selection(output), [key("ubuntu")])
         with patch(verify, side_effect=[self.first, second, report("pilot", dict(ubuntu="ERROR"))]):
             self.assertEqual(remaining_keys(["one", "two", "three"]), set())
@@ -86,5 +86,5 @@ class RemainingSelection(unittest.TestCase):
     def test_failed_only_still_skips_blocked_and_error_cases(self):
         with patch(verify, return_value=self.first), TemporaryDirectory() as temp:
             output = Path(temp) / "failed.csv"
-            output.write_text(selection_csv(failed_from="one"))
+            output.write_text(selection_csv(Path(__file__).parents[1] / "fixtures/local-site.toml", failed_from="one"))
             self.assertEqual(read_selection(output), [key("debian")])

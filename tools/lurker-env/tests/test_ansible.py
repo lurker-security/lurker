@@ -15,7 +15,7 @@ from lurker_env.environment.cli import run_host
 class AnsibleTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.site = replace(load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example"),
+        self.site = replace(load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"),
                             path=self.root / "conf/site.toml", output_root=self.root / "workspace")
         self.host = self.site.hosts["debian"]
         self.manifest = {"action": "apply", "operation": "setup", "tokens": {"debian": "a" * 32}, "upgrade": True}
@@ -35,7 +35,10 @@ class AnsibleTests(unittest.TestCase):
                 self.assertEqual(target["ansible_host"], host.ssh)
                 self.assertEqual(target["ansible_user"], "tester")
                 self.assertEqual(target["ansible_port"], 2222)
-                self.assertTrue(target["ansible_python_interpreter"])
+                expected = {"freebsd": "/usr/local/bin/python3.15", "netbsd": "/usr/pkg/bin/python3.14",
+                            "openbsd": "/usr/local/bin/python3.14", "dragonflybsd": "/usr/local/bin/python3.14",
+                            "macos": "auto"}
+                self.assertEqual(target["ansible_python_interpreter"], expected.get(platform, "/usr/bin/python3"))
 
     def test_standalone_inventory_cannot_redirect_an_env_installation(self):
         modules = ansible.default_site_path().with_name("test-modules.toml")
@@ -46,7 +49,7 @@ class AnsibleTests(unittest.TestCase):
         inventory.write_text("unrelated: {hosts: {another: {}}}")
         config = root / "ansible.cfg"
         config.write_text("[defaults]\ninventory = ./inventory/hosts.yml\n")
-        for name in ("inventory/hosts.example.yml", "inventory/group_vars/debian.yml", "playbooks/packages.yml"):
+        for name in ("inventory/group_vars/debian.yml", "playbooks/packages.yml"):
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes((ansible.ansible_root() / name).read_bytes())
@@ -59,12 +62,11 @@ class AnsibleTests(unittest.TestCase):
         self.assertEqual((self.root / "target.yml").stat().st_mode & 0o777, 0o600)
         self.assertNotIn(str(inventory), run.call_args.args[0])
 
-    def test_external_site_without_config_uses_bundled_defaults(self):
-        with patch.object(ansible.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+    def test_external_site_without_config_stops_before_dispatch(self):
+        with patch.object(ansible.subprocess, "run") as run, self.assertRaisesRegex(ValueError, "ansible.cfg"):
             ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
-        config = self.root / "ansible.cfg"
-        self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(config))
-        self.assertEqual(config.read_bytes(), (ansible.ansible_root() / "ansible.cfg.example").read_bytes())
+        run.assert_not_called()
+        self.assertFalse((self.root / "target.yml").exists())
 
     def test_selected_host_private_inventory_and_upgrade(self):
         self.site.path.with_name("ansible.cfg").touch()
@@ -86,8 +88,8 @@ class AnsibleTests(unittest.TestCase):
         self.assertEqual(options["lurker_operation"], "setup")
         self.assertIs(options["lurker_desktop_tests"], False)
         self.assertTrue(options["upgrade"])
-        self.assertEqual(options["lurker_output_root"], "/srv/build/lurker/workspace")
-        self.assertEqual(options["lurker_temp_root"], "/srv/build/lurker/workspace/tmp")
+        self.assertEqual(options["lurker_output_root"], "~/lurker-lab")
+        self.assertEqual(options["lurker_temp_root"], "~/lurker-lab/tmp")
         self.assertNotIn("a" * 32, str(args))
 
     def test_package_failure_reports_the_task_and_actual_error(self):

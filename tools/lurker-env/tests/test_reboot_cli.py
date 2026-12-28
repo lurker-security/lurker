@@ -9,7 +9,7 @@ from lurker_env.environment.cli import main
 
 class RebootCLITests(unittest.TestCase):
     def test_unassigned_or_mac_reboot_is_rejected_before_ssh(self):
-        config = Path(__file__).resolve().parents[1] / "conf/site.toml.example"
+        config = Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"
         site = load_site(config)
         site = replace(site, hosts=site.hosts | {"archlinux": replace(site.hosts["archlinux"], allow_reboot=False)})
         for host in ("macos", "archlinux"):
@@ -19,7 +19,7 @@ class RebootCLITests(unittest.TestCase):
                 inspect.assert_not_called()
 
     def test_reboot_dispatch_returns_its_native_verdict(self):
-        config = Path(__file__).resolve().parents[1] / "conf/site.toml.example"
+        config = Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"
         site = load_site(config)
         hosts = site.hosts | {"archlinux": replace(site.hosts["archlinux"], allow_reboot=True)}
         site = replace(site, hosts=hosts)

@@ -1,9 +1,10 @@
 # Allow only the reviewed public defaults, never operator files.
 *
 !/.gitignore
-!/site.toml.example
+!/examples/
+!/examples/site.toml
 !/test-modules.toml
 !/test-exclusions.toml
-!/test-selection.example.csv
+!/examples/test-selection.csv
 !/campaigns.toml
 !/themes.json

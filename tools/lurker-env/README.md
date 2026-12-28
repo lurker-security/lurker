@@ -94,7 +94,7 @@ remain available for scripts that wait for a report and exit code.
 
 Env stores settings under `tools/lurker-env/conf/`. The first host addition
 creates `site.toml`. For a complete lab, start from the
-[site example](conf/site.toml.example) and edit its aliases and paths.
+[site example](conf/examples/site.toml) and edit its aliases and paths.
 Use `--config PATH` after the command name to select another site, for
 example `hosts --config /path/to/site.toml list`. Use the same site path
 and output root across clients to share history.
@@ -102,8 +102,8 @@ and output root across clients to share history.
 If you already use `tools/conf/site.toml`, you can copy that file to
 `tools/lurker-env/conf/site.toml` before adding hosts. Check relative paths
 against the new configuration directory, review SSH aliases and compare
-`test-modules.toml` and any local package lists. Build and QA keep their own
-`tools/conf/` settings. Env never imports private settings automatically.
+`test-modules.toml` and any local package lists. Build and Test Suites each use their own
+`conf/site.toml`. Env never imports private settings automatically.
 
 [Lurker Ansible](ansible/README.md) runs independently with its own
 `ansible/ansible.cfg` and `ansible/inventory/hosts.yml`. Env generates a private one-host

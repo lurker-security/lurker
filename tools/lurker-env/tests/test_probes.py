@@ -20,7 +20,7 @@ from lurker_env.environment.profiles import load_profile
 
 class ProbeTests(unittest.TestCase):
     def setUp(self):
-        self.host = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts["debian"]
+        self.host = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml").hosts["debian"]
 
     def test_explicit_missing_tool_cannot_fall_back(self):
         host = replace(self.host, tools={"cargo": "/missing/native/cargo"})

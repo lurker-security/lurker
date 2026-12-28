@@ -14,7 +14,7 @@ from lurker_env.common.transport.ssh import (
     parse_identity,
 )
 
-SITE = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example")
+SITE = load_site(Path(__file__).resolve().parents[2] / "tests/fixtures/local-site.toml")
 
 
 def probe(host_id="debian", machine="machine-1"):

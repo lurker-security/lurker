@@ -21,7 +21,7 @@ class GoTests(unittest.TestCase):
         self.assertFalse(suitable({"exit": 1, "version": COMPILER}))
 
     def test_configured_old_compiler_is_reported_without_replacement(self):
-        host = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml").hosts["debian"]
         host = replace(host, tools={"go": "/configured/go"})
         with patch("lurker_env.environment.go_sdk.observe", return_value={"exit": 0, "version": "go1.24.0"}):
             tools, records = inspect(host, {})
@@ -29,7 +29,7 @@ class GoTests(unittest.TestCase):
         self.assertEqual(records[0]["status"], "blocked")
 
     def test_fedora_keeps_native_go_with_matching_rpm_notices(self):
-        host = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts["fedora"]
+        host = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml").hosts["fedora"]
         compiler = {"path": "/usr/bin/go", "exit": 0, "version": COMPILER}
         root = {"exit": 0, "version": "/usr/lib/golang"}
         license_record = {"path": "/usr/share/licenses/golang/LICENSE", "sha256": "a" * 64}
@@ -47,7 +47,7 @@ class GoTests(unittest.TestCase):
         observe_native.assert_called_with(compiler["path"], root["version"])
 
     def test_fedora_blocks_configured_native_go_with_unmatched_notices(self):
-        host = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts["fedora"]
+        host = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml").hosts["fedora"]
         compiler = {"path": "/usr/bin/go", "exit": 0, "version": COMPILER}
         root = {"exit": 0, "version": "/usr/lib/golang"}
         host = replace(host, tools={"go": compiler["path"]})
@@ -62,7 +62,7 @@ class GoTests(unittest.TestCase):
         self.assertEqual(records[1]["observed"]["runtime_license_problem"], "unmatched RPM")
 
     def test_gentoo_preserves_an_explicit_compiler_and_license_override(self):
-        host = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts["gentoo"]
+        host = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml").hosts["gentoo"]
         host = replace(host, tools={"go": "/configured/go"})
         with (
             tempfile.TemporaryDirectory() as directory,

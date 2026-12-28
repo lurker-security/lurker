@@ -608,8 +608,8 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 | [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
 | [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
 | [tools/](../tools/) | [Development tools](../tools/README.md) for setup, builds and package tests |
-| [tools/lurker-env/](../tools/lurker-env/README.md) | Env command center, setup workers, independent Ansible playbook and [site settings](../tools/lurker-env/conf/site.toml.example) |
-| [tools/lurker-build/](../tools/lurker-build/README.md) | Build command center, source checks, private backends, packaging and [site settings](../tools/lurker-build/conf/site.toml.example) |
+| [tools/lurker-env/](../tools/lurker-env/README.md) | Env command center, setup workers, independent Ansible playbook and [site settings](../tools/lurker-env/conf/examples/site.toml) |
+| [tools/lurker-build/](../tools/lurker-build/README.md) | Build command center, source checks, private backends, packaging and [site settings](../tools/lurker-build/conf/examples/site.toml) |
 | [tools/lurker-test-suites/](../tools/lurker-test-suites/) | Package tests, [case descriptions](../tools/lurker-test-suites/src/lurker_lab/suites/planning/inventory.json), [fixtures](../tools/lurker-test-suites/fixtures/) and [templates](../tools/lurker-test-suites/templates/) |
 | `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
 | [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |

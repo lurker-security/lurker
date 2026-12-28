@@ -1,21 +1,24 @@
-# Mother host. Copy to site.toml or start empty with lurker_test.py init.
-# Point the coordinator at the workspace containing published packages.
+# Copy this example to conf/site.toml and replace the sample SSH aliases.
+# Coordinator. The original product checkout is supplied with --repo.
 output_root = "/srv/build/lurker/workspace"
 parallel_hosts = 11
-keep_test_rounds = 5
+keep_builds = 5
 
-# Keep campaign definitions and host exclusions beside this file.
-# Override paths only if the prepared workspaces use other names.
+# Directory names relative to each machine's output_root.
 [paths]
+source_root = "source" # Build hosts only. Each build uses source/build-<id>/.
+setup_root = "environment"
+build_root = "build"
 package_root = "packages"
 test_root = "test"
+cache_root = "cache"
+fixture_cache = "fixtures"
+work_root = "work"
+result_root = "results"
+temp_root = "tmp"
 
-# Use distinct OpenSSH aliases for prepared machines. The command center
-# also accepts subsets and named entries such as the following.
-# [hosts.blue]
-# target = "debian"
-# ssh = "qa-blue"
-# output_root = "/srv/build/lurker/workspace"
+[defaults]
+build_jobs = 2
 
 [hosts.archlinux]
 ssh = "qa-arch"
@@ -28,8 +31,6 @@ output_root = "/srv/build/lurker/workspace"
 [hosts.ubuntu]
 ssh = "qa-ubuntu"
 output_root = "/srv/build/lurker/workspace"
-# The Ubuntu FUSE policy permits mount points in the login home.
-test_in_home = true
 
 [hosts.fedora]
 ssh = "qa-fedora"

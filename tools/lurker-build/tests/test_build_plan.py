@@ -49,9 +49,9 @@ class BuildPlanTests(unittest.TestCase):
             (repo / "lurker/Cargo.lock").write_text("dirty")
             (data / "folders.json").write_text("dirty")
             config = root / "site.toml"
-            example = Path(__file__).resolve().parents[1] / "conf/site.toml.example"
+            example = Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"
             worker_root = root / "native"
-            config.write_text(example.read_text().replace("/srv/build/lurker/workspace", str(worker_root)))
+            config.write_text(example.read_text().replace("~/lurker-lab", str(worker_root)))
             site = replace(load_site(config), output_root=root / "results")
             files = {name: sha256_file(path) for name, path in local_files(Path(lurker_build.__file__).parent)
                      if name != "_build.json"}

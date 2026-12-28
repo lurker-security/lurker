@@ -1,6 +1,7 @@
 # Build inventory, SSH keys and UI preferences are private.
 *
 !/.gitignore
-!/site.toml.example
+!/examples/
+!/examples/site.toml
 !/profiles/
 !/profiles/*.json

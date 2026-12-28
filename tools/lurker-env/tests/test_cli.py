@@ -14,7 +14,7 @@ from lurker_env.environment.cli import main, run
 
 class CLITests(unittest.TestCase):
     def test_last_ready_host_cannot_hide_failed_hosts_in_the_final_output(self):
-        example = Path(__file__).resolve().parents[1] / "conf/site.toml.example"
+        example = Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"
         with tempfile.TemporaryDirectory() as directory:
             site = load_site(example)
             site = replace(site, output_root=Path(directory),
@@ -60,7 +60,7 @@ class CLITests(unittest.TestCase):
                           SimpleNamespace(system="DragonFly", host_id="dragonflybsd", release="6.4-DEVELOPMENT"))
 
     def test_invalid_site_and_host_stop_before_ssh(self):
-        example = Path(__file__).resolve().parents[1] / "conf/site.toml.example"
+        example = Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "site.toml"
             path.write_text(example.read_text().replace("build_jobs = 2", "unknown = true\nbuild_jobs = 2"))
@@ -82,7 +82,7 @@ class CLITests(unittest.TestCase):
         self.assertEqual(error.exception.code, 64)
 
     def test_new_setup_outputs_are_private_before_qualification_uses_them(self):
-        example = Path(__file__).resolve().parents[1] / "conf/site.toml.example"
+        example = Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml"
         with tempfile.TemporaryDirectory() as temporary:
             site = replace(load_site(example), output_root=Path(temporary) / "new-private-output")
             args = SimpleNamespace(resume=None, action="verify")

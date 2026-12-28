@@ -56,7 +56,7 @@ def test_mix_manual_and_published_hosts_with_only_the_release_in_use_pinned(lab,
 
 
 def test_files_do_not_create_a_full_qualification_or_manufacture_origins(version, tmp_path):
-    site = load_site(Path(__file__).parents[2] / "conf/site.toml.example", package_qa=True)
+    site = load_site(Path(__file__).parents[2] / "tests/fixtures/local-site.toml", package_qa=True)
     site = replace(site, output_root=tmp_path / "lab")
     files = {}
     for host in site.hosts:

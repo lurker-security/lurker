@@ -36,7 +36,7 @@ each have one slot. Configure any subset. A full release needs all eleven.
   Its coordinator workspace defaults to `$XDG_STATE_HOME/lurker-build` or
   `~/.local/state/lurker-build`. Use a dedicated directory outside the checkout.
   Edit `parallel_hosts`, `keep_builds` and custom paths in the file as needed.
-  The [example](conf/site.toml.example) shows a full lab configuration.
+  The [example](conf/examples/site.toml) shows a full lab configuration.
 - To keep an existing lab's history and package paths, copy its inventory before
   first use with `cp -n tools/conf/site.toml tools/lurker-build/conf/site.toml`.
   Check any relative paths after copying. Setup and QA keep their own inventory.

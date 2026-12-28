@@ -26,7 +26,7 @@ FAIL = b"#!/bin/sh\necho 'JDK runtime file has been modified' >&2\nexit 1\n"
 
 
 class JavaSDKTests(unittest.TestCase):
-    host = replace(load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts["gentoo"], tools={})
+    host = replace(load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml").hosts["gentoo"], tools={})
 
     def setUp(self):
         scratch = TemporaryDirectory()

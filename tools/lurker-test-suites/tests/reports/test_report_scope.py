@@ -51,7 +51,6 @@ class FullReportScopeTests(unittest.TestCase):
         import sys
         root = Path(__file__).resolve().parents[2]
         subprocess.run([sys.executable, "-B", "lurker_test.py", "inventory", "--check"], cwd=root, check=True)
-        subprocess.run([sys.executable, "-B", "lurker_test.py", "inventory", "--csv", "--check"], cwd=root, check=True)
 
     def test_each_key_has_its_own_host_group_and_ordered_results(self):
         from collections import Counter
@@ -71,14 +70,16 @@ class FullReportScopeTests(unittest.TestCase):
             self.assertEqual(page.checks[index], expected, key)
 
     def test_inventory_and_csv_match_the_planned_cases_and_exclusions(self):
-        from lurker_lab.common.inventory import load_site
-        from lurker_lab.suites.planning.exclusions import load_exclusions
+        from tempfile import TemporaryDirectory
+        from lurker_lab.suites.planning.exclusions import read_exclusions
+        from lurker_lab.suites.planning.inventory import selection_csv
         from lurker_lab.suites.planning.qa_catalog import qa_catalog
         from lurker_lab.suites.planning.selection_csv import read_selection
 
         root = Path(__file__).resolve().parents[4]
-        site = load_site(root / "tools/lurker-test-suites/conf/site.toml.example", package_qa=True)
-        catalog, rows = qa_catalog(exclusions=load_exclusions(site))
+        project = root / "tools/lurker-test-suites"
+        rules = project / "conf/test-exclusions.toml"
+        catalog, rows = qa_catalog(exclusions=read_exclusions(rules))
         page = InventoryPage()
         page.feed((root / "docs/qa/TEST_CASES.html").read_text(encoding="utf-8"))
         planned = {}
@@ -88,7 +89,13 @@ class FullReportScopeTests(unittest.TestCase):
                 reason = recipe["parameters"].get("not_applicable")
                 planned[row["key"]] = ("excluded", "NOT APPLICABLE · " + reason) if reason else ("eligible", "")
         self.assertEqual(page.statuses, planned)
-        selected = read_selection(root / "tools/lurker-test-suites/conf/test-selection.example.csv")
+        with TemporaryDirectory() as directory:
+            site = Path(directory) / "site.toml"
+            site.write_bytes((project / "tests/fixtures/local-site.toml").read_bytes())
+            site.with_name(rules.name).write_bytes(rules.read_bytes())
+            output = site.with_name("test-selection.csv")
+            output.write_text(selection_csv(site))
+            selected = read_selection(output)
         self.assertCountEqual(selected, [k for k, (status, _) in planned.items() if status == "eligible"])
 
     def test_reports_use_only_installed_product_cases(self):

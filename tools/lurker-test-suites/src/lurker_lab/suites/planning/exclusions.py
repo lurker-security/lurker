@@ -8,10 +8,13 @@ from .groups import OPERATIONS, case_group
 
 
 def load_exclusions(site):
-    path = site.path.with_name("test-exclusions.toml")
+    return read_exclusions(site.path.with_name("test-exclusions.toml"), site.gnupg_add_recipients)
+
+
+def read_exclusions(path, legacy=None):
     if not path.exists():
-        return site.gnupg_add_recipients
-    if site.gnupg_add_recipients is not None:
+        return legacy
+    if legacy is not None:
         raise ValueError("Move the GnuPG site rule to test-exclusions.toml and remove the duplicate setting.")
     config = tomllib.loads(path.read_text(encoding="utf-8"))
     if config.keys() != {"exclusions"} or not isinstance(config["exclusions"], list):

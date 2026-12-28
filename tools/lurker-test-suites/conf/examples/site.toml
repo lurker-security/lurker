@@ -1,97 +1,67 @@
-# Mother host. The original product checkout is supplied with --repo.
+# Mother host. Copy to conf/site.toml or start empty with lurker_test.py init.
+# Point the coordinator at the workspace containing published packages.
 output_root = "/srv/build/lurker/workspace"
 parallel_hosts = 11
-keep_builds = 5
 keep_test_rounds = 5
 
-# Optional remote output_root owner. Defaults to each SSH login. Group ownership is unchanged.
-# setup_owner = "developer"
-
-# Only on an assigned OpenBSD QA guest. Permit Apply to set kern.allowkmem=1 at boot.
-# setup_openbsd_memory_maps = true
-
-# Keep only the hosts you manage. Multiple hosts may use the same profile.
-# [hosts.debian_ci]
-# platform = "debian"
-# ssh = "build.example.org"
-# user = "developer"
-# port = 2222
-# output_root = "/srv/build/lurker/workspace"
-
-# Directory names relative to each machine's output_root.
+# Keep campaign definitions and host exclusions in conf/ beside your private site.toml.
+# Override paths only if the prepared workspaces use other names.
 [paths]
-source_root = "source" # Build hosts only. Each build uses source/build-<id>/.
-setup_root = "environment"
-build_root = "build"
 package_root = "packages"
 test_root = "test"
-cache_root = "cache"
-fixture_cache = "fixtures"
-work_root = "work"
-result_root = "results"
-temp_root = "tmp"
 
-[defaults]
-build_jobs = 2
-
-# Set allow_reboot only for Environment Setup on disposable guests.
+# Use distinct OpenSSH aliases for prepared machines. The command center
+# also accepts subsets and named entries such as the following.
+# [hosts.blue]
+# target = "debian"
+# ssh = "qa-blue"
+# output_root = "/srv/build/lurker/workspace"
 
 [hosts.archlinux]
 ssh = "qa-arch"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.debian]
 ssh = "qa-debian"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.ubuntu]
 ssh = "qa-ubuntu"
 output_root = "/srv/build/lurker/workspace"
 # The Ubuntu FUSE policy permits mount points in the login home.
 test_in_home = true
-allow_reboot = true
 
 [hosts.fedora]
 ssh = "qa-fedora"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.opensuse]
 ssh = "qa-suse"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.gentoo]
 ssh = "qa-gentoo"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.freebsd]
 ssh = "qa-freebsd"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.netbsd]
 ssh = "qa-netbsd"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.openbsd]
 ssh = "qa-openbsd"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.dragonflybsd]
 ssh = "qa-dragonfly"
 output_root = "/srv/build/lurker/workspace"
-allow_reboot = true
 
 [hosts.macos]
 ssh = "qa-mac"
 output_root = "/opt/srv/build/lurker/workspace"
-allow_reboot = false
 
 [hosts.macos.tools]
 uv = "/opt/homebrew/bin/uv"

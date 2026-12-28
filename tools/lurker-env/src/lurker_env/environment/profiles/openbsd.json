@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "native_python": "/usr/local/bin/python3.14",
   "id": "openbsd",
   "release_pattern": "8\\.0",
   "directory_engines": [

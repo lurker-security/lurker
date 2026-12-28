@@ -30,7 +30,7 @@ Each dispatched worker uses the files frozen for its operation.
 
 ## Prepare the site file
 
-Add a host in the command center or copy `tools/lurker-env/conf/site.toml.example`
+Add a host in the command center or copy `tools/lurker-env/conf/examples/site.toml`
 to `tools/lurker-env/conf/site.toml`. Git ignores the private copy.
 The scripts use the site file in their checkout from any directory.
 To select a different file, pass `--config /path/to/checkout/tools/lurker-env/conf/site.toml`.

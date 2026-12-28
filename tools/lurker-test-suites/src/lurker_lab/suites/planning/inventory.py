@@ -9,10 +9,10 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from lurker_lab.common.inventory import default_site_path, load_site
+from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
 from lurker_lab.common.records import atomic_bytes, json_bytes, load_json
 from lurker_lab.suites.planning.catalog import DIMENSIONS
-from lurker_lab.suites.planning.exclusions import load_exclusions
+from lurker_lab.suites.planning.exclusions import load_exclusions, read_exclusions
 from lurker_lab.suites.planning.groups import GROUPS, OPERATIONS, case_group
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
@@ -22,17 +22,21 @@ from lurker_lab.suites.reports.report_scope import report_labels
 
 ROOT = Path(__file__).resolve().parents[4]
 DEFAULT_OUTPUT = ROOT.parents[1] / "docs/qa/TEST_CASES.html"
-EXAMPLE_CSV = ROOT / "conf/test-selection.example.csv"
 SECTIONS = {"common": "All hosts", "shared": "Some hosts", "unique": "One host"}
 
 
 def selected_cases(config):
-    site = load_site(config or ROOT / "conf/site.toml.example", package_qa=True, managed=config is not None)
-    # The historical HTML and CSV formats have one column per package target.
-    hosts = sorted({host.id for host in site.selected()})
-    if not hosts:
-        raise ValueError("Add a host before exporting a private inventory.")
-    catalog, rows = assigned_catalog(hosts, {}, load_exclusions(site))
+    if config is None:
+        # Public documentation describes every target without reading a private site.
+        hosts = HOST_IDS
+        rules = read_exclusions(ROOT / "conf/test-exclusions.toml")
+    else:
+        site = load_site(config, package_qa=True, managed=True)
+        hosts = sorted({host.id for host in site.selected()})
+        if not hosts:
+            raise ValueError("Add a host before exporting a private inventory.")
+        rules = load_exclusions(site)
+    catalog, rows = assigned_catalog(hosts, {}, rules)
     return {row["key"]: catalog["recipes"][row["recipe_sha256"]] for row in rows if row["id"] not in OPERATIONS}
 
 
@@ -144,7 +148,7 @@ def remaining_keys(reports, current=None):
 
 def selection_csv(config=None, failed_from=None, remaining_from=None):
     """Use the same variant keys and assignment status as the HTML catalog."""
-    cases = selected_cases(config)
+    cases = selected_cases(config or default_site_path())
     selected = remaining_keys(remaining_from, cases) if remaining_from else None
     if failed_from is not None:
         from lurker_lab.suites.reports.verify_package import verified_report
@@ -183,22 +187,23 @@ def add_arguments(parser):
 
 
 def generate(args, parser):
-    output = args.output or (EXAMPLE_CSV if args.csv else DEFAULT_OUTPUT)
+    site = args.config or default_site_path()
+    if args.csv and not args.output:
+        parser.error("use --output to choose a CSV file")
+    output = args.output or DEFAULT_OUTPUT
     reports = args.failed_from or args.remaining_from
     if reports and not args.csv:
         parser.error("use --csv to select cases from reports")
-    if output.resolve() == EXAMPLE_CSV and (not args.csv or args.config or reports):
-        parser.error("use a separate --output for a private selection")
     if args.csv:
         if output.resolve() == DEFAULT_OUTPUT:
             parser.error("use a separate --output for the CSV")
-        data = selection_csv(args.config, args.failed_from, args.remaining_from).encode()
+        data = selection_csv(site, args.failed_from, args.remaining_from).encode()
     elif output.resolve() == DEFAULT_OUTPUT:
         if args.config:
             parser.error("use a separate --output for a site inventory")
         data = render().encode()
     else:
-        data = render(args.config or default_site_path()).encode()
+        data = render(site).encode()
     if args.check:
         if output.read_bytes() != data:
             parser.error("the inventory is out of date")

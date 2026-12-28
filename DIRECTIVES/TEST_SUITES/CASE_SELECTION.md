@@ -32,9 +32,9 @@ formats for `cli-filesystem`.
 
 ## CSV selection
 
-The [example](../../tools/lurker-test-suites/conf/test-selection.example.csv) selects all
-eligible assignments. Edit `tools/lurker-test-suites/conf/test-selection.csv` for a local
-selection. Git ignores this file. Run the command from the repository root.
+The [example](../../tools/lurker-test-suites/conf/examples/test-selection.csv) selects all
+eligible assignments. Copy it to `tools/lurker-test-suites/conf/test-selection.csv`
+before editing your local selection. Git ignores this file. Run the command from the repository root.
 
 ```bash
 ./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID --selection tools/lurker-test-suites/conf/test-selection.csv
@@ -88,8 +88,9 @@ host and case key for the cycle. If there are no marks, stop. Verify host
 release before dispatch. Keep the original reports for failure analysis.
 Use the full CLI plan again only after the suite changes.
 
-Run `./tools/lurker-test-suites/lurker_test.py inventory --csv` to update the example.
-Add `--check` to compare the files without writing.
+To export the private site’s full matrix, run
+`./tools/lurker-test-suites/lurker_test.py inventory --csv --output /path/to/selection.csv`.
+Review the export before replacing your private selection. Add `--check` to compare without writing.
 
 ## Identity and exclusions
 

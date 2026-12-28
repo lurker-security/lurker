@@ -13,7 +13,7 @@ from lurker_build.common.transport.ssh import Identity, SSH
 
 class LockTests(unittest.TestCase):
     def test_availability_names_the_owner_without_acquiring_or_exposing_its_token(self):
-        host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["freebsd"]
+        host = load_site(Path(__file__).resolve().parents[2] / "tests/fixtures/local-site.toml").hosts["freebsd"]
         identity = Identity("freebsd", "FreeBSD", "amd64", "15.2", "freebsd", "15.2", 1300,
                             "/home/operator", "machine", "boot", "/usr/local/bin/sudo")
         with patch("lurker_build.common.lock.HostLock") as lock:
@@ -73,7 +73,7 @@ class LockTests(unittest.TestCase):
                     self.assertFalse((root / "active").exists())
 
     def test_resume_requires_identical_lock_ownership(self):
-        host = load_site(Path(__file__).resolve().parents[2] / "conf/site.toml.example").hosts["debian"]
+        host = load_site(Path(__file__).resolve().parents[2] / "tests/fixtures/local-site.toml").hosts["debian"]
         identity = Identity("debian", "Linux", "x86_64", "6.12", "debian", "13", 1001,
                             "/home/tester", "machine-1", "boot-1", "/usr/bin/sudo")
         transport = SSH(host)

@@ -15,7 +15,8 @@ from release_fixture import BUILD, release
 
 @pytest.fixture(scope="module")
 def catalog():
-    return Catalog(read_site(Path(__file__).parents[2] / "conf/site.toml.example"))
+    site = read_site(Path(__file__).parents[1] / "fixtures/local-site.toml")
+    return Catalog(replace(site, path=Path(__file__).parents[2] / "conf/site.toml"))
 
 
 def test_default_matrix_has_all_eligible_and_excluded_assignments(catalog):

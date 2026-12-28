@@ -34,7 +34,7 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(recovery["collect_until"], "2026-01-01T02:35:00.000Z")
 
     def test_eleven_hosts_duplicate_retry_and_recovery(self):
-        site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example")
+        site = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml")
         plan = dict(operation="operation", deadline="2099-01-01T00:00:00Z",
                     hosts={key: asdict(host) for key, host in site.hosts.items()})
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -84,7 +84,7 @@ class CoordinatorTests(unittest.TestCase):
     def test_offline_target_acknowledges_pause_and_resume_during_ssh_retry_delay(self):
         from lurker_build.common import control
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example")
+        site = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml")
         folder = root / "hosts/debian"
         plan = dict(operation="build-test", deadline="2099-01-01T00:00:00Z",
                     hosts={"debian": asdict(site.hosts["debian"])})
@@ -110,7 +110,7 @@ class CoordinatorTests(unittest.TestCase):
     def test_paused_queue_leaves_slot_free_and_aborted_queue_is_never_dispatched(self):
         from lurker_build.common import control
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example")
+        site = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml")
         site = SimpleNamespace(hosts=site.hosts, parallel_hosts=1)
         names = ["debian", "ubuntu", "fedora"]
         folders = {name: root / "hosts" / name for name in names}

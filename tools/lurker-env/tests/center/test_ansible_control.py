@@ -17,7 +17,10 @@ from lurker_env.common.control import Gate
 def test_playbook_waits_for_ack_before_running_a_task(tmp_path, action, status):
     root = Path(__file__).resolve().parents[2]
     config = tmp_path / "ansible.cfg"
-    shutil.copyfile(root / "ansible/ansible.cfg.example", config)
+    config.write_text("[defaults]\nhost_key_checking = True\n")
+    inventory = tmp_path / "hosts.yml"
+    inventory.write_text("lurker: {children: {debian: {hosts: {debian-01: {}}}}}\n")
+    shutil.copytree(root / "ansible/inventory/group_vars", tmp_path / "group_vars")
     gate = Gate(tmp_path)
     gate.send("pause", 1)
     env = os.environ | {
@@ -34,7 +37,7 @@ def test_playbook_waits_for_ack_before_running_a_task(tmp_path, action, status):
             [
                 "ansible-playbook",
                 "-i",
-                str(root / "ansible/inventory/hosts.example.yml"),
+                str(inventory),
                 str(root / "ansible/playbooks/packages.yml"),
                 "--tags",
                 "list",

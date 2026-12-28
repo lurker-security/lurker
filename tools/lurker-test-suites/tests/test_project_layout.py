@@ -21,8 +21,17 @@ def test_private_sources_and_fixtures_never_depend_on_a_sibling_tool(tmp_path):
     for name, path in source.local_files(package):
         assert path.resolve().is_relative_to(PROJECT)
         assert assets.asset_path(name) == path
-    subprocess.run([sys.executable, str(PROJECT / "lurker_test.py"), "inventory", "--csv", "--check"],
-                   cwd=tmp_path, check=True)
+    config = tmp_path / "site.toml"
+    config.write_bytes((PROJECT / "tests/fixtures/local-site.toml").read_bytes())
+    command = [sys.executable, str(PROJECT / "lurker_test.py"), "inventory", "--csv", "--config", str(config)]
+    selection = tmp_path / "test-selection.csv"
+    selection.write_text("private selection")
+    result = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode != 0 and "--output" in result.stderr
+    assert selection.read_text() == "private selection"
+    command.extend(["--output", str(tmp_path / "export.csv")])
+    subprocess.run(command, cwd=tmp_path, check=True)
+    subprocess.run([*command, "--check"], cwd=tmp_path, check=True)
 
 
 def test_only_runtime_and_registered_assets_enter_the_worker(tmp_path):

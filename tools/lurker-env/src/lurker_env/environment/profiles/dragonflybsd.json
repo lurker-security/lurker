@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "native_python": "/usr/local/bin/python3.14",
   "id": "dragonflybsd",
   "release_pattern": "6\\.4(?:\\.[0-9]+)?-RELEASE(?:-p[0-9]+)?",
   "directory_engines": [],

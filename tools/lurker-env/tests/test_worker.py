@@ -30,7 +30,7 @@ class WorkerTests(unittest.TestCase):
         # Running the worker in-process replaces PATH with the target's tool paths.
         self.enterContext(patch.dict(os.environ))
         self.enterContext(patch("lurker_env.environment.worker.subprocess.check_output", return_value=b""))
-        host = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts[host_id]
+        host = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml").hosts[host_id]
         host = replace(host, roots={name: str(root / name) for name in host.roots})
         identity = Identity(host_id, "Linux", "x86_64", "6.12", "arch" if host_id == "archlinux" else "debian",
                             "" if host_id == "archlinux" else "13", 1001,

@@ -19,8 +19,6 @@ def initialize(path: Path, output: Path, parallel: int = 11) -> Site:
     path = path.absolute()
     if path.is_symlink() or path.exists():
         raise FileExistsError(f"Inventory already exists at {path}.")
-    if path.name.endswith(".example"):
-        raise ValueError("Choose a private inventory path.")
     data = {"output_root": str(output.resolve()), "parallel_hosts": parallel, "hosts": {}}
     site = parse_site(path, data, package_qa=True, managed=True)
     prepare_layout(site.roots, "test_root")
@@ -80,8 +78,6 @@ def round_site(site: Site, names: list[str]) -> Site:
 
 def edit_host(site: Site, action: str, name: str, fields: dict) -> Site:
     """Call with the command center lock held. Revalidate the whole edited site."""
-    if site.path.name.endswith(".example"):
-        raise ValueError("Copy the example to a private site before editing.")
     if action not in {"add", "edit", "remove"} or not isinstance(name, str) or not name:
         raise ValueError("Expected an action and a host ID.")
     if not isinstance(fields, dict) or fields.keys() - {"target", "ssh", "output_root", "test_in_home"}:

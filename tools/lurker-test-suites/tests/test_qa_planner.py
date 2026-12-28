@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from release_fixture import BUILD, release
-from lurker_lab.common.inventory import HOST_IDS, load_site
+from lurker_lab.common.inventory import HOST_IDS, default_site_path, load_site
 from lurker_lab.common.records import read_json, sha256_file
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs
 from lurker_lab.suites.planning.selection_csv import HEADER, read_selection
@@ -24,8 +24,8 @@ class PackagePlannerTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example", package_qa=True)
-            site = replace(site, output_root=root / "output")
+            site = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml", package_qa=True)
+            site = replace(site, output_root=root / "output", path=default_site_path())
             release(site.roots["package_root"], ["archlinux", "debian"])
             selection = root / "selection.csv"
             syntax = "none/none/none/none/login-user/cli/none/none/add-key"
@@ -68,7 +68,7 @@ class PackagePlannerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             site = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml")
             site = replace(site, output_root=Path(directory) / "output",
-                           path=Path(__file__).resolve().parents[1] / "conf/site.toml.example")
+                           path=default_site_path())
             release(site.roots["package_root"], ["debian"])
             for kwargs in (dict(suites=("cli-file",)), dict(suites=("cli",), cases=("A02",))):
                 with self.assertRaisesRegex(ValueError, "pilot"):
@@ -95,7 +95,7 @@ class PackagePlannerTests(unittest.TestCase):
             root = Path(directory)
             site = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml")
             site = replace(site, output_root=root / "output", fixture_cache=root / "output/fixtures",
-                           path=Path(__file__).resolve().parents[1] / "conf/site.toml.example")
+                           path=default_site_path())
             # Development tools may be configured. QA must not invoke them to rebuild a package.
             debian = site.hosts["debian"]
             self.assertIn("source_root", debian.roots)

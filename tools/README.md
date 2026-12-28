@@ -26,15 +26,17 @@ uv sync --locked --project tools/lurker-test-suites
 (
   umask 077
   for tool in lurker-env lurker-build lurker-test-suites; do
-    cp -n "tools/$tool/conf/site.toml.example" "tools/$tool/conf/site.toml"
+    cp -n "tools/$tool/conf/examples/site.toml" "tools/$tool/conf/site.toml"
   done
+  cp -n tools/lurker-env/ansible/ansible.cfg.example tools/lurker-env/ansible/ansible.cfg
 )
 ```
 
 For a new environment, [prepare the coordinator](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
 Package installation and environment setup need [Ansible](lurker-env/ansible/README.md).
 
-Edit [Env settings](lurker-env/conf/site.toml.example) in `tools/lurker-env/conf/site.toml`.
+Review each private copy and replace sample aliases and paths before running the tools.
+Edit Env settings in `tools/lurker-env/conf/site.toml`.
 Build uses `tools/lurker-build/conf/site.toml` and Test Suites use
 `tools/lurker-test-suites/conf/site.toml`.
 Git ignores all three private copies. Keep SSH aliases and package paths consistent.
@@ -198,7 +200,7 @@ to finish. Follow the [manual cleanup checks](../DIRECTIVES/ENVIRONMENT_SETUP/IN
 on the coordinator and each target.
 
 Use `./tools/lurker-test-suites/lurker_test.py inventory` to update the case catalog.
-Add `--csv` to update the example selection matrix. Add `--check` to
+Use `inventory --csv --output /path/to/selection.csv` to export the private site’s selection matrix. Add `--check` to
 compare the selected file without writing it.
 
 [Test inventory](../docs/qa/TEST_CASES.html) · [QA guide](../DIRECTIVES/TEST_SUITES/README.md) · [Report format](../DIRECTIVES/TEST_SUITES/REPORT.md)

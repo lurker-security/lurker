@@ -16,7 +16,7 @@ The project uses the parent Lurker repository and its Git revision. A new worktr
 Choose **one** way to set up this checkout.
 
 - **Existing lab** — Copy the configured Build inventory once. Review the SSH aliases, coordinator root and per-host paths. Copy any local Test Suites exclusions into this project's `conf/test-exclusions.toml`. Further edits in the command center affect only its copy.
-- **New lab** — Open the terminal or [web app](#web-app). Choose the private coordinator workspace where Build publishes packages, set the number of parallel hosts and create the inventory. Both clients then open SSH hosts. The [example site](conf/site.toml.example) shows all eleven native targets.
+- **New lab** — Open the terminal or [web app](#web-app). Choose the private coordinator workspace where Build publishes packages, set the number of parallel hosts and create the inventory. Both clients then open SSH hosts. The [example site](conf/examples/site.toml) shows all eleven native targets.
 - **CLI setup** — Use `init` to create an empty inventory and add hosts from any client.
 
 ```sh
@@ -129,12 +129,12 @@ The synchronous `all` and `pilot` commands also accept `--build-file` with nativ
 - `src/lurker_test_suites` contains the shared service, CLI operations, terminal UI and HTTP server.
 - `src/lurker_lab` contains the planner, coordinator, native worker, reports and private support modules. The worker archive retains its Python import names.
 - `src/web` contains the React and TypeScript client, its dependency lock and browser component tests.
-- `conf` holds site settings, [campaigns](conf/campaigns.toml), themes, module rules, exclusions and the example CSV. `fixtures` and `templates` supply the worker and reports.
+- `conf` holds site settings, [campaigns](conf/campaigns.toml), themes, module rules, exclusions and the [example CSV](conf/examples/test-selection.csv). Copy it manually to `conf/test-selection.csv` and adjust the selection for your site. `fixtures` and `templates` supply the worker and reports.
 
 Run these local checks from this directory. The center tests use temporary inventories and fixture packages. Some historical compatibility tests in the full `tests` tree also use sibling Build and Environment sources from the Lurker repository.
 
 ```sh
 uv run --locked python -m pytest -q tests/center tests/test_project_layout.py
-uv run --locked python lurker_test.py inventory --csv --check
+uv run --locked python lurker_test.py inventory --check
 (cd src/web && npm run check && npm test && npm run build)
 ```

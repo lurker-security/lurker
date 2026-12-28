@@ -131,7 +131,7 @@ class ReportCommandTests(unittest.TestCase):
         run.assert_called_once_with("site", BUILD, "debian", suites=["storage"], cases=[])
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
-        site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example", package_qa=True)
+        site = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml", package_qa=True)
         site = replace(site, output_root=Path(self.enterContext(tempfile.TemporaryDirectory())) / "lab")
         absent = "macos/V01/apple/apfs/inner/file/login-user/cli/passphrase/aes/default"
 

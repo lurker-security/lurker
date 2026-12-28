@@ -11,25 +11,17 @@ from lurker_env.common import console
 from lurker_env.common.assets import read_test_modules
 from lurker_env.common.control import Aborted
 from lurker_env.common.inventory import ansible_root, default_site_path
-from lurker_env.common.records import atomic_bytes, atomic_json
+from lurker_env.common.records import atomic_json
 from lurker_env.common.source import private_directory
 from lurker_env.common.transport.ssh import ssh_options
 
-from .profiles import group_vars
+from .profiles import group_vars, target_profile
 
 
 def inventory_for(host):
     """One verified SSH target. The operator's standalone inventory is independent."""
-    import yaml
-
-    path = ansible_root() / "inventory/hosts.example.yml"
-    try:
-        template = yaml.safe_load(path.read_bytes())["lurker"]
-        group = template["children"][host.profile_id]
-        (example,) = group["hosts"].values()
-        python = example.get("ansible_python_interpreter", template["vars"]["ansible_python_interpreter"])
-    except (yaml.YAMLError, AttributeError, ValueError, KeyError, TypeError) as error:
-        raise ValueError(f"Invalid platform defaults for {host.profile_id} in {path}.") from error
+    profile = target_profile(host.profile_id)
+    python = profile.get("native_python", "auto" if host.profile_id == "macos" else "/usr/bin/python3")
     target = {"ansible_connection": "ssh", "ansible_python_interpreter": python, "ansible_host": host.ssh}
     if host.user:
         target["ansible_user"] = host.user
@@ -44,15 +36,12 @@ def install(site, host, roots, manifest, local):
     # External sites keep their own settings, isolated from the local inventory.
     config_dir = root if site.path.parent == default_site_path().parent else site.path.parent
     config = config_dir / "ansible.cfg"
-    if not config.is_file():
-        config = local / "ansible.cfg"
-        atomic_bytes(config, (root / "ansible.cfg.example").read_bytes())
     inventory = local / "target.yml"
-    atomic_json(inventory, inventory_for(host))
     packages = group_vars(host.profile_id, site.path.parent)
     for path in (config, packages, playbook):
         if not path.is_file():
             raise ValueError(f"Missing {path}. See tools/lurker-env/ansible/README.md.")
+    atomic_json(inventory, inventory_for(host))
     options = {
         "lurker_operation": manifest["operation"],
         "lurker_desktop_tests": read_test_modules()["desktop"],

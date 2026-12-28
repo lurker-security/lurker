@@ -37,7 +37,7 @@ class ToolSearchTests(unittest.TestCase):
         self.assertEqual(directories.count("/usr/bin"), 1)
 
     def test_site_tools_precede_profile_search_directories(self):
-        host = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts["macos"]
+        host = load_site(Path(__file__).resolve().parents[1] / "tests/fixtures/local-site.toml").hosts["macos"]
         environment = tool_environment(host, {"tool_search": ["/opt/homebrew/opt/openjdk/bin"]})
         directories = environment["PATH"].split(":")
         self.assertLess(directories.index("/opt/homebrew/opt/rustup/bin"), directories.index("/opt/homebrew/opt/openjdk/bin"))

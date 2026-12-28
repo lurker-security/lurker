@@ -31,11 +31,11 @@ def test_empty_site_round_trip_and_shared_platforms(tmp_path):
 
 def test_edit_preserves_setup_fields_and_comments(tmp_path):
     path = tmp_path / "site.toml"
-    shutil.copyfile(Path(__file__).parents[2] / "conf/site.toml.example", path)
+    shutil.copyfile(Path(__file__).parents[2] / "tests/fixtures/local-site.toml", path)
     original = read_site(path)
     updated = edit_host(original, "edit", "macos", {"ssh": "mac-2"})
     assert updated.hosts["macos"].tools == original.hosts["macos"].tools
-    assert "# Mother host" in path.read_text()
+    assert "# Set allow_reboot" in path.read_text()
     assert load_site(path, package_qa=True) == updated
     with pytest.raises(ValueError, match="changed"):
         edit_host(original, "remove", "ubuntu", {})

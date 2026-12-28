@@ -1,6 +1,7 @@
 # Private inventories, operator settings and SSH credentials.
 *
 !/.gitignore
-!/*.example
+!/examples/
+!/examples/site.toml
 !/test-modules.toml
 !/themes.json

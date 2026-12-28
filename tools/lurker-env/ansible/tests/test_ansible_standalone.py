@@ -1,4 +1,4 @@
-"""Run the real, independent playbook offline against its example inventory."""
+"""Run the real, independent playbook offline against an isolated inventory."""
 
 import os
 import shutil
@@ -19,10 +19,11 @@ def test_standalone_ssh_keeps_terminal_controls_out_of_module_json():
 def test_standalone_lists_every_platform_without_env_or_a_site_file(tmp_path):
     root = Path(__file__).resolve().parents[1]
     config = tmp_path / "ansible.cfg"
-    shutil.copyfile(root / "ansible.cfg.example", config)
+    config.write_text("[defaults]\ninventory = ./inventory/hosts.yml\n")
     inventory = tmp_path / "inventory/hosts.yml"
     inventory.parent.mkdir()
-    shutil.copyfile(root / "inventory/hosts.example.yml", inventory)
+    targets = {p.stem: {"hosts": {p.stem + "-01": {}}} for p in (root / "inventory/group_vars").glob("*.yml")}
+    inventory.write_text(yaml.safe_dump({"lurker": {"children": targets}}))
     shutil.copytree(root / "inventory/group_vars", inventory.parent / "group_vars")
     env = os.environ | {
         "ANSIBLE_CONFIG": str(config),
