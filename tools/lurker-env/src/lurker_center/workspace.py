@@ -1,19 +1,18 @@
 """Serialize inventory edits and job admissions for all clients of one site."""
 
-from contextlib import contextmanager
 import fcntl
 import hashlib
 import os
-from pathlib import Path
 import stat
 import tomllib
+from contextlib import contextmanager
+from pathlib import Path
 
 import tomlkit
 
 from lurker_env.common.inventory import parse_site
 from lurker_env.common.records import atomic_bytes, read_json
 from lurker_env.common.source import private_directory
-
 
 EDITABLE = {"platform", "ssh", "user", "port", "output_root", "build_jobs"}
 TERMINAL = {"succeeded", "failed", "blocked", "aborted", "interrupted"}
@@ -57,12 +56,14 @@ class Workspace:
             return self.path.read_text(encoding="utf-8")
         # Visiting an empty command center never writes a sample inventory or starts SSH.
         home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-        return tomlkit.dumps({
-            "output_root": str(home.absolute() / "lurker-env" / self.key),
-            "parallel_hosts": 11,
-            "defaults": {"build_jobs": 2},
-            "hosts": {},
-        })
+        return tomlkit.dumps(
+            {
+                "output_root": str(home.absolute() / "lurker-env" / self.key),
+                "parallel_hosts": 11,
+                "defaults": {"build_jobs": 2},
+                "hosts": {},
+            }
+        )
 
     def site(self):
         return parse_site(self.path, tomllib.loads(self._read()))

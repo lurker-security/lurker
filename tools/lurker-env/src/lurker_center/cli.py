@@ -3,6 +3,7 @@
 import json
 
 from lurker_env.common.inventory import HOST_IDS, add_site_argument
+
 from .workspace import EDITABLE, Workspace
 
 

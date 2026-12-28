@@ -1,6 +1,6 @@
-from concurrent.futures import ThreadPoolExecutor
 import json
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -16,7 +16,7 @@ def test_command_line_manages_empty_site_without_ssh_or_sample_targets(tmp_path,
         return json.loads(capsys.readouterr().out)
 
     assert invoke("list") == [] and not path.exists()
-    host, = invoke("add", "builder", "--platform", "debian", "--ssh", "tester@debian", "--port", "2222")
+    (host,) = invoke("add", "builder", "--platform", "debian", "--ssh", "tester@debian", "--port", "2222")
     assert host["id"] == "builder" and host["user"] == "tester" and host["port"] == 2222
     assert path.stat().st_mode & 0o777 == 0o600
     assert invoke("edit", "builder", "--user", "developer")[0]["user"] == "developer"
@@ -27,7 +27,7 @@ def test_command_line_manages_empty_site_without_ssh_or_sample_targets(tmp_path,
 
 def test_invalid_or_stale_edit_preserves_operator_settings(tmp_path):
     path = tmp_path / "site.toml"
-    path.write_text('''# Site settings
+    path.write_text("""# Site settings
 output_root = "./work"
 [hosts.ubuntu]
 ssh = "original"
@@ -35,7 +35,7 @@ output_root = "/private"
 allow_reboot = true
 [hosts.ubuntu.tools]
 git = "/bin/git"
-''')
+""")
     workspace = Workspace(path)
     old = workspace.site()
     workspace.update_host("edit", "ubuntu", {"user": "dev"}, expected=old.sha256)
@@ -43,9 +43,12 @@ git = "/bin/git"
     assert saved.startswith("# Site settings")
     assert tomllib.loads(saved)["hosts"]["ubuntu"]["tools"] == {"git": "/bin/git"}
     for action, name, fields in [
-        ("edit", "ubuntu", {"port": 0}), ("add", "other", {"ssh": "other"}),
-        ("add", "ubuntu", {}), ("add", "macos", {"ssh": "original"}),
-        ("edit", "ubuntu", {"allow_reboot": False}), ("remove", "missing", {}),
+        ("edit", "ubuntu", {"port": 0}),
+        ("add", "other", {"ssh": "other"}),
+        ("add", "ubuntu", {}),
+        ("add", "macos", {"ssh": "original"}),
+        ("edit", "ubuntu", {"allow_reboot": False}),
+        ("remove", "missing", {}),
         ("add", "../other", {"ssh": "elsewhere", "platform": "ubuntu"}),
     ]:
         with pytest.raises(ValueError):
