@@ -1,0 +1,73 @@
+---
+- name: Read the installed Go release
+  ansible.builtin.shell: |
+    set -eu
+    cd {{ sdk_home | quote }}
+    test -s LICENSE
+    bin/go version
+  register: installed_sdk
+  changed_when: false
+  failed_when: false
+
+- name: Resolve the latest stable Go release
+  when: not ansible_check_mode and (installed_sdk.rc != 0 or installed_go is version(go_minimum, '<'))
+  vars:
+    installed_go: "{{ installed_sdk.stdout | regex_search('[0-9]+[.][0-9]+(?:[.][0-9]+)?') | default('0', true) }}"
+    go_minimum: "{{ (lookup('file', playbook_dir + '/../lurker_env/common/dependencies/folders.json') | from_json).gocryptfs.go_minimum }}"
+    go_release: "{{ catalog.json | selectattr('stable') | first }}"
+    go_archive: >-
+      {{ go_release.files | selectattr('os', 'equalto', 'linux') | selectattr('arch', 'equalto', 'amd64')
+          | selectattr('kind', 'equalto', 'archive') | first }}
+  block:
+    - name: Read the Go release catalog
+      ansible.builtin.uri:
+        url: https://go.dev/dl/?mode=json
+      register: catalog
+
+    - name: Verify the Go archive name and digest
+      ansible.builtin.assert:
+        that:
+          - go_archive.sha256 is match('^[a-f0-9]{64}$')
+          - go_archive.filename == go_release.version + '.linux-amd64.tar.gz'
+        quiet: true
+
+    - name: Install a new SDK in a clean directory
+      when: installed_sdk.rc != 0 or go_release.version not in installed_sdk.stdout
+      block:
+        - name: Create the local software directory
+          ansible.builtin.file:
+            path: "{{ sdk_home | dirname }}"
+            state: directory
+
+        - name: Stage the new SDK on the same filesystem
+          ansible.builtin.tempfile:
+            path: "{{ lab_tools }}"
+            state: directory
+          register: staging
+
+        - name: Verify the archive against the vendor checksum
+          ansible.builtin.get_url:
+            url: "https://go.dev/dl/{{ go_archive.filename }}"
+            dest: "{{ staging.path }}/sdk.tar.gz"
+            checksum: "sha256:{{ go_archive.sha256 }}"
+
+        - name: Extract the SDK without mixing files from different releases
+          ansible.builtin.unarchive:
+            src: "{{ staging.path }}/sdk.tar.gz"
+            dest: "{{ staging.path }}"
+            remote_src: true
+
+        - name: Replace the managed SDK
+          ansible.builtin.shell: |
+            set -eu
+            cd {{ staging.path | quote }}
+            dest={{ sdk_home | quote }}
+            test -d go/bin
+            if [ -d "$dest" ]; then mv "$dest" previous; fi
+            mv go "$dest" || { mv previous "$dest"; exit 1; }
+      always:
+        - name: Remove temporary files and the superseded SDK
+          ansible.builtin.file:
+            path: "{{ staging.path }}"
+            state: absent
+          when: staging.path is defined

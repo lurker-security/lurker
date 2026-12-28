@@ -4,7 +4,7 @@ Run **three independent tools** from the coordinator. Start with the command tha
 
 | Command | Use it to | Main output |
 | --- | --- | --- |
-| [`./tools/environment/lurker_env.py`](#environment-setup) | Check or prepare the build hosts | Readiness checklist and development checkouts |
+| [`./tools/lurker-env/lurker_env.py`](#environment-setup) | Check or prepare the build hosts | Readiness checklist and development checkouts |
 | [`./tools/build/lurker_build.py`](#build) | Build a committed revision on each target | Native packages, manifest and build report |
 | [`./tools/qa/lurker_test.py`](#package-tests) | Test existing packages on their target systems | Per-case results, logs and an all-host HTML report |
 
@@ -20,20 +20,23 @@ already has the [dependencies](pyproject.toml), skip the dependency step.
 ```sh
 uv pip install -r tools/pyproject.toml
 cp -n tools/conf/site.toml.example tools/conf/site.toml
+uv pip install -r tools/lurker-env/pyproject.toml
+cp -n tools/lurker-env/conf/site.toml.example tools/lurker-env/conf/site.toml
 ```
 
 For a new environment, [prepare the coordinator](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
-Only Apply and standalone package provisioning need [Ansible](ansible/README.md).
+Only Apply and standalone package provisioning need [Ansible](lurker-env/src/ansible/README.md).
 
-Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template](conf/site.toml.example).
+Edit [Env settings](lurker-env/conf/site.toml.example) in `tools/lurker-env/conf/site.toml`.
+Build and QA use `tools/conf/site.toml`. Git ignores both private copies.
 
 - Set all 11 SSH aliases for Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and the physical Mac.
 - Verify each host key. Use a non-root SSH account that can log in without a prompt and run `sudo -n` as root.
-- Choose an `output_root` outside the checkout on each machine. The coordinator login needs write access. On each target, `./tools/environment/lurker_env.py apply` uses sudo to create the directory (default example `/srv/build/lurker/workspace`) with mode `0700`. Protected lab inputs and components live in the root-owned sibling `/srv/build/lurker/protected`, with root-owned ancestry. macOS uses its canonical `/opt/srv/build/lurker/protected` equivalent. Existing host installations are not moved by a source update.
+- Choose an `output_root` outside the checkout on each machine. The coordinator login needs write access. On each target, `./tools/lurker-env/lurker_env.py apply` uses sudo to create the directory (default example `/srv/build/lurker/workspace`) with mode `0700`. Protected lab inputs and components live in the root-owned sibling `/srv/build/lurker/protected`, with root-owned ancestry. macOS uses its canonical `/opt/srv/build/lurker/protected` equivalent. Existing host installations are not moved by a source update.
 - The target directory belongs to the SSH login. To require the same login on all targets, set `setup_owner = "developer"` at the top of the site file. Setup leaves the group unchanged. Parent directories may be symbolic links.
 
 Keep the coordinator and target clocks within 60 seconds of each other.
-The three commands read `tools/conf/site.toml` in their checkout from any directory.
+Each command resolves its site file from the checkout.
 To use another file, pass `--config /path/to/checkout/tools/conf/site.toml` after the subcommand.
 See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and
 [site settings](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
@@ -49,21 +52,21 @@ Every run ends with a result for all selected hosts. See
 [console output and logs](../DIRECTIVES/ENVIRONMENT_SETUP/OUTPUT.md).
 
 ```sh
-./tools/environment/lurker_env.py doctor
-./tools/environment/lurker_env.py doctor --host debian --json
+./tools/lurker-env/lurker_env.py doctor
+./tools/lurker-env/lurker_env.py doctor --host debian --json
 ```
 
-Before the first Apply, [configure Ansible](ansible/README.md). Apply runs the package
+Before the first Apply, [configure Ansible](lurker-env/src/ansible/README.md). Apply runs the package
 playbook, applies host settings and prepares the development checkout. It preserves
 existing development changes.
 
 ```sh
-./tools/environment/lurker_env.py apply --repo . --commit HEAD
+./tools/lurker-env/lurker_env.py apply --repo . --commit HEAD
 ```
 
 Add `--host debian` to select Debian or `--upgrade` to upgrade all native
 repository packages before normal installation.
-For packages alone, [run Ansible directly](ansible/README.md#run-directly).
+For packages alone, [run Ansible directly](lurker-env/src/ansible/README.md#run-directly).
 
 [Setup guide](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md) · [Host requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md)
 
@@ -164,14 +167,14 @@ compare the selected file without writing it.
 ## Tool layout
 
 Each command has one launcher. Its implementation is in `src/` and its
-unit tests are in `tests/`. [Common](common/) supplies shared code.
+unit tests are in `tests/`. [Common](common/) supplies shared code for Build and QA.
 
 - [Build](build/src/) includes backend builders and packaging scripts.
-- [Environment](environment/src/) includes host prerequisite builders.
+- [Environment](lurker-env/src/) includes host prerequisite builders.
 - [QA](qa/src/) includes the planner, Test Executor and native helpers.
   [Fixtures](qa/fixtures/) hold test inputs. [Templates](qa/templates/)
   define the reports and case catalog.
 
 Independent checks are in [Build](build/standalone/) and
 [Environment](lurker-env/src/standalone/). Keep operator settings in
-[conf/](conf/).
+[conf/](conf/) for Build and QA and [lurker-env/conf/](lurker-env/conf/) for Env and Ansible.

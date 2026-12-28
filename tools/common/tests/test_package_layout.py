@@ -17,7 +17,7 @@ class PackageLayoutTests(unittest.TestCase):
             tools = Path(directory) / "tools"
             package = tools / "common/src/lurker_lab"
             identity = {"files": {}}
-            for owner, name in (("common", "common/source.py"), ("environment", "environment/cli.py"),
+            for owner, name in (("common", "common/source.py"),
                                 ("build", "build/cli.py"), ("qa", "suites/cli.py")):
                 path = package / name if owner == "common" else tools / owner / "src" / "cli.py"
                 path.parent.mkdir(parents=True)

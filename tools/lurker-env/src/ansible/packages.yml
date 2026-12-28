@@ -1,0 +1,85 @@
+---
+- name: Install development packages
+  hosts: lurker
+  gather_facts: false
+  strategy: free
+  become: false
+  vars:
+    lab_workspace: "{{ lurker_output_root | default('/opt/srv/build/lurker/workspace' if 'macos' in group_names else '/srv/build/lurker/workspace') }}"
+    lab_cache: "{{ lurker_cache_root | default(lab_workspace + '/cache') }}"
+    lab_tmp: "{{ lurker_temp_root | default(lab_workspace + '/tmp') }}"
+    lab_results: "{{ lurker_result_root | default(lab_workspace + '/results') }}"
+    lab_tools: "{{ lab_workspace }}/tools"
+    ansible_remote_tmp: "{{ lab_tmp }}/ansible"
+    upgrade_packages: "{{ upgrade | default(false) | bool }}"
+    lurker_desktop_tests: "{{ (lookup('file', playbook_dir + '/../../conf/test-modules.toml') | community.general.from_toml).desktop }}"
+    setup_inputs: "{{ lookup('file', playbook_dir + '/../lurker_env/common/dependencies/setup.json') | from_json }}"
+    target_profile: "{{ lookup('file', playbook_dir + '/../lurker_env/environment/profiles/' + platform + '.json') | from_json }}"
+    package_minimums: "{{ target_profile.get('package_minimums', {}) }}"
+    optional: "{{ optional_packages | default({'argo': [], 'additional': []}) }}"
+    test_packages: "{{ desktop_test_packages | default([]) if lurker_desktop_tests else [] }}"
+    test_downloads: "{{ desktop_test_downloads | default([]) if lurker_desktop_tests else [] }}"
+  tasks:
+    - name: List package groups without connecting to hosts
+      ansible.builtin.debug:
+        msg:
+          manager: "{{ package_manager }}"
+          desktop_tests: "{{ lurker_desktop_tests }}"
+          desktop_test_packages: "{{ test_packages }}"
+          desktop_test_downloads: "{{ test_downloads }}"
+          os_packages: "{{ os_packages | default(omit) }}"
+          brew_packages: "{{ brew_packages | default(omit) }}"
+          optional_packages: "{{ optional_packages | default(omit) }}"
+          pip_packages: "{{ pip_packages | default(omit) }}"
+          rustup_packages: "{{ rustup_packages | default(omit) }}"
+          uv_packages: "{{ uv_packages | default(omit) }}"
+          go_packages: "{{ go_packages | default(omit) }}"
+          upstream_downloads: "{{ upstream_downloads | default(omit) }}"
+      tags: [never, list]
+
+    - name: Check the target and ensure Ansible has a system Python
+      ansible.builtin.import_tasks: tasks/bootstrap.yml
+
+    - name: Set the shared X11 socket directory permissions
+      ansible.builtin.file:
+        path: /tmp/.X11-unix
+        state: directory
+        owner: root
+        mode: '1777'
+        follow: false
+      become: true
+      when: lurker_desktop_tests and platform in ['dragonflybsd', 'netbsd', 'openbsd']
+
+    - name: Install repository packages
+      vars:
+        brew_environment:
+          TMPDIR: "{{ lab_tmp }}"
+          HOMEBREW_CACHE: "{{ lab_cache }}/homebrew"
+          HOMEBREW_LOGS: "{{ lab_results }}/homebrew/{{ lurker_operation | default('packages') }}"
+        repository_packages: "{{ brew_packages if package_manager == 'brew' else os_packages }}"
+        install_packages: >-
+          {{ repository_packages.argo + repository_packages.additional + test_packages
+             + (optional.argo + optional.additional if with_optional | default(false) | bool else []) }}
+      ansible.builtin.include_tasks:
+        file: "tasks/{{ package_manager }}.yml"
+        apply:
+          become: "{{ package_manager != 'brew' }}"
+          environment: "{{ brew_environment if package_manager == 'brew' else {} }}"
+
+    - name: Install login-user tools
+      vars:
+        downloads: "{{ (upstream_downloads.argo + upstream_downloads.additional if upstream_downloads is defined else []) + test_downloads }}"
+        user_bin: "{{ lab_tools }}/bin"
+      ansible.builtin.include_tasks:
+        file: tasks/tools.yml
+        apply:
+          environment:
+            TMPDIR: "{{ lab_tmp }}"
+            XDG_CACHE_HOME: "{{ lab_cache }}/xdg"
+            UV_CACHE_DIR: "{{ lab_cache }}/uv"
+            UV_PYTHON_INSTALL_DIR: "{{ lab_tools }}/python"
+            UV_TOOL_DIR: "{{ lab_tools }}"
+            UV_TOOL_BIN_DIR: "{{ user_bin }}"
+            GOPATH: "{{ lab_cache }}/go"
+            GOCACHE: "{{ lab_cache }}/go-build"
+            PATH: "{{ user_bin }}:{{ lab_tools }}/go/bin:{{ login_home }}/.cargo/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/usr/local/go127/bin:/usr/local/bin:/usr/pkg/bin:/usr/bin:/bin:/usr/sbin:/sbin"

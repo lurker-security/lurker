@@ -6,9 +6,9 @@ Each command must finish unattended and publish its own report without an LLM or
 
 Start with a [current stable system](../SPECS/DEVELOPMENT.md#release-targets).
 The administrator maintains the OS, kernel and package sources.
-[Ansible](../../tools/ansible/README.md) installs and upgrades development
+[Ansible](../../tools/lurker-env/src/ansible/README.md) installs and upgrades development
 packages, creates directories and sets permissions. Run it directly or through
-`./tools/environment/lurker_env.py apply`. Setup handles host-specific configuration, development
+`./tools/lurker-env/lurker_env.py apply`. Setup handles host-specific configuration, development
 checkouts and readiness checks. The development packages include reference
 tools that end users do not need. See [what ships with Lurker](../SPECS/CATALOGS/PLATFORMS.md#stable-installation).
 

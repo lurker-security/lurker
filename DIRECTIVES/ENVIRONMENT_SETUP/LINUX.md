@@ -25,7 +25,7 @@ On Debian and Gentoo, Ansible installs verified upstream direnv in
 
 Use the distribution’s stable kernel, cryptsetup and
 [official filesystem packages](../SPECS/DEVELOPMENT.md#filesystem-sources).
-The [Setup worker](../../tools/environment/src/worker.py)
+The [Setup worker](../../tools/lurker-env/src/lurker_env/environment/worker.py)
 checks `dm_crypt`, `btrfs`, `ext4`, `xfs`, `exfat`, `fuse` and `ntfs3`.
 Where the stable kernel lacks `ntfs3`, Setup accepts the distribution’s NTFS-3G.
 
@@ -54,7 +54,7 @@ so `jlink` can build the private Java runtime.
 
 On Gentoo, Ansible initializes missing Portage profiles with `emerge-webrsync`.
 Before an upgrade, it refreshes the repositories. It reads the effective
-[USE flags](../../tools/conf/group_vars/gentoo.yml) for each required package.
+[USE flags](../../tools/lurker-env/conf/group_vars/gentoo.yml) for each required package.
 It adds only missing flags to `/etc/portage/package.use/zz-lurker-lab` or
 to the existing single `package.use` file. It stops for unavailable or masked
 flags. Doctor checks the installed packages through Portage.

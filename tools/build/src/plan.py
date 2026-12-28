@@ -73,7 +73,8 @@ def reuse_packages(previous, work, output, version):
     return origins
 
 
-PROFILES = "tools/environment/src/profiles"
+PROFILES = "tools/lurker-env/src/lurker_env/environment/profiles"
+PREVIOUS_PROFILES = "tools/environment/src/profiles"
 LOCKS = ("lurker/native/folder/cryfs/conan.lock", "lurker/native/folder/cryptomator/dependencies.lock.json",
          "lurker/native/folder/cryptomator/linux-patches/manifest.json")
 
@@ -81,7 +82,7 @@ LOCKS = ("lurker/native/folder/cryfs/conan.lock", "lurker/native/folder/cryptoma
 def release_inputs(repo, commit, content):
     """Take target requirements and release digests from the same Git tree."""
     names = subprocess.check_output(["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
-                                     commit, "--", DIRECTORY, PROFILES, *LOCKS]).decode().splitlines()
+                                     commit, "--", DIRECTORY, PROFILES, PREVIOUS_PROFILES, *LOCKS]).decode().splitlines()
     records = {name: content(name) for name in names}
     digests = {name: hashlib.sha256(data).hexdigest() for name, data in records.items()}
     go = load_json(records[f"{DIRECTORY}/folders.json"])["gocryptfs"]["go_minimum"]
@@ -89,6 +90,8 @@ def release_inputs(repo, commit, content):
     targets = {}
     for host in HOST_IDS:
         path = f"{PROFILES}/{host}.json"
+        if path not in records:
+            path = f"{PREVIOUS_PROFILES}/{host}.json"
         if path in records:
             profile = load_json(records[path])
             targets[host] = {key: profile[key] for key in ("id", "release_pattern", "tool_search", "tools")

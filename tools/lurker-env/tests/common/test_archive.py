@@ -25,6 +25,9 @@ from lurker_env.common.version import tools_identity
 from lurker_env.common.dependencies import inputs
 assert tools_identity()["schema"] == 1
 assert "jdk" in inputs("setup")
+from lurker_env.environment.worker import execute
+from lurker_env.environment.profiles import target_profile
+assert target_profile("debian")["id"] == "debian"
 """, str(archive)], check=True, cwd=tmp_path)
     selected["files"]["common/source.py"] = "wrong digest"
     with pytest.raises(ValueError, match="source changed"):

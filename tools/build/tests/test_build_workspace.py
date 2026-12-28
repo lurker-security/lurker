@@ -5,6 +5,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lurker-env/src"))
+
 from lurker_lab.build.stage import BuildStopped, Stage
 from lurker_lab.build.source_check import BuildInputs, source_clean
 from lurker_lab.common.records import atomic_json
@@ -13,7 +16,7 @@ from lurker_lab.common.capacity import GIB, RESERVE
 from lurker_lab.common.commands import command_environment
 from lurker_lab.common.transport.ssh import NATIVE_IDENTITIES
 from lurker_lab.common.inventory import HOST_IDS
-from lurker_lab.environment.profiles import target_profile
+from lurker_env.environment.profiles import target_profile
 
 
 class WorkspaceControls(unittest.TestCase):

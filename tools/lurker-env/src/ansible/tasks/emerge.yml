@@ -1,0 +1,78 @@
+---
+- name: Locate the Gentoo repository
+  ansible.builtin.command: /usr/bin/portageq get_repo_path / gentoo
+  register: gentoo_repo
+  changed_when: false
+  failed_when: not gentoo_repo.stdout.startswith('/')
+  check_mode: false
+
+- name: Initialize a missing Portage tree
+  ansible.builtin.command: /usr/bin/emerge-webrsync
+  args:
+    creates: "{{ gentoo_repo.stdout }}/profiles"
+
+- name: Refresh Gentoo repositories before planning an upgrade
+  community.general.portage:
+    sync: 'yes'
+  when: upgrade_packages
+
+- name: Check the effective Portage USE flags and installed packages
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -I
+      - -B
+      - -c
+      - "{{ lookup('file', playbook_dir + '/../lurker_env/environment/portage_packages.py') }}"
+      - "{{ portage_use | combine(desktop_test_use if lurker_desktop_tests else {}) | to_json }}"
+      - "{{ upgrade_packages | to_json }}"
+  register: use_check
+  changed_when: false
+  check_mode: false
+
+- name: Read the missing flags and packages to rebuild
+  ansible.builtin.set_fact:
+    use_plan: "{{ use_check.stdout | from_json }}"
+
+- name: Create the Gentoo package.use directory only for a missing override
+  ansible.builtin.file:
+    path: /etc/portage/package.use
+    state: directory
+  when: use_plan.destination == '/etc/portage/package.use/zz-lurker-lab'
+
+- name: Append only missing USE flags and preserve other settings
+  ansible.builtin.lineinfile:
+    path: "{{ use_plan.destination }}"
+    line: "{{ item }}"
+    create: true
+  loop: "{{ use_plan.lines }}"
+
+- name: Upgrade Gentoo world and Lurker's one-shot packages
+  community.general.portage:
+    name: "{{ ['@world'] + install_packages }}"
+    state: latest
+    deep: true
+    noreplace: false
+    usepkg: true
+    getbinpkg: true
+    oneshot: true
+  when: upgrade_packages
+
+- name: Rebuild installed packages that lack required features
+  community.general.portage:
+    name: "{{ use_plan.rebuild }}"
+    state: present
+    changed_use: true
+    noreplace: false
+    usepkg: true
+    getbinpkg: true
+    oneshot: true
+  when: use_plan.rebuild | length > 0
+
+- name: Prefer Gentoo binaries and allow source builds
+  community.general.portage:
+    name: "{{ install_packages }}"
+    state: present
+    usepkg: true
+    getbinpkg: true
+    oneshot: true

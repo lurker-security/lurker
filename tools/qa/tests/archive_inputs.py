@@ -2,12 +2,15 @@
 
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lurker-env/src"))
+
 from lurker_lab.build import (deb_build, dragonfly_abi, linux_build, macos_release, netbsd_build,
                               openbsd_build, pkg_build, release, source_check, source_controls)
 from lurker_lab.common.dragonfly_recipe import OPERATION as DRAGONFLY_GO_ABI
 from lurker_lab.common.recipes.native_inputs import NativeInputs
 from lurker_lab.common.records import atomic_json, sha256_file
-from lurker_lab.environment.profiles import load_profile
+from lurker_env.environment.profiles import load_profile
 
 
 class ArchiveInputs(NativeInputs):

@@ -44,7 +44,7 @@ class RepeatTests(unittest.TestCase):
                          [{"host": "openbsd", "inputs": ["tools", "settings"]}])
 
     def test_checkout_commands_have_the_same_scope_as_installed_commands(self):
-        commands = [["tools/environment/lurker_env.py", "apply"],
+        commands = [["tools/lurker-env/lurker_env.py", "apply"],
                     ["python3", "-B", "tools/build/lurker_build.py", "all"],
                     ["python3", "tools/qa/lurker_test.py", "--help"]]
         case = CaseResult("debian/B05", "FAIL", "assertion", observation={"steps": [

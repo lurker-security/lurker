@@ -8,6 +8,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lurker-env/src"))
+
 from lurker_lab.build import prerequisites, workspace
 from lurker_lab.common.inventory import HOST_IDS
 
@@ -170,8 +172,8 @@ class ReleasePrerequisitesTests(unittest.TestCase):
         self.assertNotIn("bsd-build-libraries", rows)
 
     def test_packagers_do_not_depend_on_installer_package_inventory(self):
-        with (patch("lurker_lab.environment.packages.inventory", side_effect=AssertionError("no package pins")),
-              patch("lurker_lab.environment.arch_packages.inventory", side_effect=AssertionError("no global lock"))):
+        with (patch("lurker_env.environment.packages.inventory", side_effect=AssertionError("no package pins")),
+              patch("lurker_env.environment.arch_packages.inventory", side_effect=AssertionError("no global lock"))):
             for target in ("archlinux", "openbsd"):
                 with self.subTest(target=target):
                     rows = self.observe(target)

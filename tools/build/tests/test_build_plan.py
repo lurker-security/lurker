@@ -40,7 +40,7 @@ class BuildPlanTests(unittest.TestCase):
             (data / "setup.json").write_text('{"jdk":{"minimum":28}}')
             manifest = "tools/common/src/lurker_lab/common/dependencies/netbsd-hammer2.json"
             (repo / manifest).write_bytes((Path(__file__).resolve().parents[3] / manifest).read_bytes())
-            profiles = repo / "tools/environment/src/profiles"
+            profiles = repo / "tools/lurker-env/src/lurker_env/environment/profiles"
             profiles.mkdir(parents=True)
             (profiles / "debian.json").write_text('{"id":"debian","release_pattern":"stable"}')
             (repo / "lurker/Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')

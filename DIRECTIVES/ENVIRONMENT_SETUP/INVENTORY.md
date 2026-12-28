@@ -1,8 +1,8 @@
 # Host inventory and setup
 
-Keep operator settings in [tools/conf/](../../tools/conf/). Copy the tracked
-[site](../../tools/conf/site.toml.example), [inventory](../../tools/conf/inventory.example.yml)
-and [Ansible configuration](../../tools/conf/ansible.cfg.example) examples to
+Keep operator settings in [tools/lurker-env/conf/](../../tools/lurker-env/conf/). Copy the tracked
+[site](../../tools/lurker-env/conf/site.toml.example), [inventory](../../tools/lurker-env/conf/inventory.example.yml)
+and [Ansible configuration](../../tools/lurker-env/conf/ansible.cfg.example) examples to
 `site.toml`, `inventory.yml` and `ansible.cfg`. Git ignores these copies and
 private keys in `keys/`.
 
@@ -11,9 +11,9 @@ login in both files. The SSH alias can change without changing the host ID.
 
 ## Site file
 
-Use one private copy of the [site template](../../tools/conf/site.toml.example)
-for `./tools/environment/lurker_env.py`, `./tools/build/lurker_build.py` and `./tools/qa/lurker_test.py`. All host operations use
-`tools/conf/site.toml` by default. The scripts resolve this path from
+Lurker Env uses its own [site template](../../tools/lurker-env/conf/site.toml.example)
+and reads `tools/lurker-env/conf/site.toml`. Build and QA continue to
+use [tools/conf/site.toml](../../tools/conf/site.toml.example) by default. The scripts resolve this path from
 their own repository root. Use `--config PATH` to override the default for one command.
 A missing or invalid site file stops the operation before SSH dispatch.
 The template sets the mother host and each of the eleven SSH
@@ -172,12 +172,12 @@ Verify the native machine identity after login. Two aliases for one machine inva
 
 ## Setup recipes
 
-Each [platform YAML file](../../tools/conf/group_vars/) lists the packages for
+Each [platform YAML file](../../tools/lurker-env/conf/group_vars/) lists the packages for
 that host by installer. `argo` lists packages also supplied by Argo and
-`additional` lists the rest. The [playbook](../../tools/ansible/README.md)
+`additional` lists the rest. The [playbook](../../tools/lurker-env/src/ansible/README.md)
 uses both lists. Optional ZFS packages require `-e with_optional=true`.
 
-[Target profiles](../../tools/environment/src/profiles/) specify OS releases,
+[Target profiles](../../tools/lurker-env/src/lurker_env/environment/profiles/) specify OS releases,
 minimum versions and tool paths. Doctor and the Setup worker use the same native
 package lists as Ansible. Check installed versions and probe capabilities as
 the account that uses them. Explicit tool paths take precedence.
