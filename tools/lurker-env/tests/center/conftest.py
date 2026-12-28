@@ -65,6 +65,7 @@ def workspace(tmp_path, monkeypatch):
     monkeypatch.delenv("LURKER_LAB_SSH_CONFIG", raising=False)
     monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
     inventory = tmp_path / "site.toml"
+    (tmp_path / "ansible.cfg").write_text("[defaults]\nhost_key_checking = True\n")
     inventory.write_text(f'''output_root = "{tmp_path}/output"
 parallel_hosts = 1
 [defaults]

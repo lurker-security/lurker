@@ -61,6 +61,7 @@ def test_managed_playbook_targets_each_configured_profile_once(tmp_path, monkeyp
     monkeypatch.setenv("ANSIBLE_SSH_EXECUTABLE", str(tmp_path / "ssh"))
     monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ["PATH"])
     site = tmp_path / "site.toml"
+    (tmp_path / "ansible.cfg").write_text("[defaults]\nhost_key_checking = True\n")
     site.write_text(f'output_root = "{tmp_path}/output"\nparallel_hosts = 3\n[hosts]\n')
     center = Center(site)
     for profile, (system, arch, distribution) in NATIVE_IDENTITIES.items():
