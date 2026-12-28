@@ -92,8 +92,16 @@ class Stage:
         remaining = self.seconds_left()
         command = self.work / slug(label)
         title = {"b04": "Build", "b05": "Package"}.get(self.prefix, self.prefix.upper())
-        action = {"native-build-exit": "Compiling", "native-package-exit": "Creating package",
-                  "staged-manifest-valid": "Verifying staged files"}.get(label, label.replace("-", " "))
+        action = {
+            "source-dirty": "Checking for source changes",
+            "cargo-check-exit": "Running cargo check",
+            "cargo-test-exit": "Running cargo test",
+            "unittest-exit": "Running script tests",
+            "native-build-exit": "Compiling",
+            "native-package-exit": "Creating package",
+            "staged-manifest-valid": "Verifying staged files",
+            "native-package-valid": "Verifying package",
+        }.get(label, label.replace("-", " "))
         with suppress(OSError):
             atomic_json(self.result_root.parent / "progress.json", {
                 "stage": self.prefix, "command": label, "detail": title + " · " + action,

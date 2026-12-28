@@ -61,6 +61,17 @@ time.sleep(60)
         self.assertEqual(record["detail"], "Build · Compiling")
         self.assertEqual(record["command"], "native-build-exit")
 
+    def test_active_checks_do_not_announce_an_outcome(self):
+        for command, detail in (("source-dirty", "Checking for source changes"),
+                                ("native-package-valid", "Verifying package"),
+                                ("cargo-check-exit", "Running cargo check"),
+                                ("cargo-test-exit", "Running cargo test"),
+                                ("unittest-exit", "Running script tests")):
+            self.stage.operation(command, [sys.executable, "-c", "pass"], self.root, {})
+            record = read_json(self.root / "progress.json")
+            self.assertEqual(record["command"], command)
+            self.assertEqual(record["detail"], "Build · " + detail)
+
     def test_macos_progress_uses_actual_release_and_validation_recipes(self):
         from lurker_build.engine import pipeline, validation
         for plan, current, total in ((pipeline.recipes("macos", "1.0.0"), 0, 1),
