@@ -29,10 +29,11 @@ plans and roadmap prose. Markdown may include illustrative code snippets.
 Operational code must never load or parse files from `DIRECTIVES/`.
 
 Keep configuration examples, executable recipes, templates, fixtures and
-machine-readable data with the tools that use them. Use `tools/conf/` for
-all Lurker scripts and tools that need operator configuration. Use the
-Git-ignored `tools/conf/site.toml` for site settings. Track only the
-[example](tools/conf/site.toml.example).
+machine-readable data with the tools that use them. Setup and QA use
+[tools/conf/](tools/conf/site.toml.example). Lurker Build keeps its own
+[source tree](tools/lurker-build/src/) and [configuration](tools/lurker-build/conf/site.toml.example)
+under `tools/lurker-build/` in this Git repository. Keep operator settings
+in the corresponding Git-ignored `conf/site.toml`. Track only site examples.
 Put generated documentation in `docs/`. Keep inactive research samples
 and their manifests in `docs/research/` and link to them from the roadmap.
 

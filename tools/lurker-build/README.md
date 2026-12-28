@@ -156,6 +156,10 @@ and packages together for collection and release retries. See the
 
 ## Development
 
+Build is a self-contained directory in the existing Lurker Git repository.
+Its worker revision and product revision can differ. The CLI uses the
+surrounding checkout for the worker sources and defaults to it for the product.
+
 - `src/lurker_build/center/` contains the service, detached runner, CLI extensions,
   history, HTTP server and shared theme definitions.
 - `src/lurker_build/engine/` and `src/lurker_build/common/` contain the native
