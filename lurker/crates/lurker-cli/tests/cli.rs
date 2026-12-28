@@ -106,8 +106,14 @@ fn help_and_usage_have_the_same_contract() {
             rows += count;
         }
     }
-    assert_eq!(rows, 42);
-    assert!(guide.contains("lurker open --no-mount"));
+    // The guide gives this open option its own row outside the action catalog.
+    let marker = "<tr id=\"vault-no-mount\">";
+    let count = guide.matches(marker).count();
+    assert_eq!(count, 1);
+    let (_, unlock) = guide.split_once(marker).unwrap();
+    let (row, _) = unlock.split_once("</tr>").unwrap();
+    assert!(row.contains("lurker open --no-mount"));
+    assert_eq!(rows + count, 42);
 }
 
 #[test]
