@@ -270,8 +270,11 @@ def inspect_archive(archive, expected_sha256, commit, system, architecture, sour
                 executable = "libexec/lurker/backends/" + backend
                 required_private.append(executable)
                 provenance = metadata("share/lurker/provenance/" + backend + ".json")
+                if (system in ("FreeBSD", "NetBSD") and backend == "cryfs"
+                        and (not isinstance(provenance, dict) or "qualification_only" in provenance)):
+                    raise ValueError(system + " CryFS provenance must identify a release build")
                 if system == "FreeBSD" and backend == "cryfs":
-                    if (not isinstance(provenance, dict) or provenance.get("backend") != "cryfs" or provenance.get("patches") != {}
+                    if (provenance.get("backend") != "cryfs" or provenance.get("patches") != {}
                             or provenance.get("sha256") != inventory.get(executable, {}).get("sha256")):
                         raise ValueError("FreeBSD CryFS provenance does not match the unpatched staged executable")
                     backend_evidence[backend] = {"patches": provenance["patches"], "sha256": provenance["sha256"]}

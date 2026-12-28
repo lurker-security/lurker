@@ -230,6 +230,15 @@ class PortablePkgTests(unittest.TestCase):
                 self.inspect()
             query.assert_not_called()
 
+    def test_cryfs_qualification_marker_blocks_an_otherwise_unpatched_package(self):
+        path = pkg.PROVENANCE + "cryfs.json"
+        proof = json.loads(self.payload[path][0])
+        proof["qualification_only"] = {"rename_variant": "candidate"}
+        self.payload[path] = (encode(proof), 0o644)
+        self.write()
+        with self.assertRaisesRegex(ValueError, "provenance: cryfs"):
+            self.inspect()
+
     def test_dangerous_external_library_and_missing_engine(self):
         self.manifest["native_dependencies"][0]["dependencies"] = [
             {"name": "libbad.so", "path": "/tmp/libbad.so", "sha256": self.sha, "bundled": False}]

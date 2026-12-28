@@ -60,8 +60,9 @@ python tools/build/standalone/cryfs/qualify-rename.py --output /absolute/private
 The baseline adds tests to the target's normal source. The candidate also
 applies the [open-file backport](../../../lurker/native/folder/cryfs/README.md#open-files-moved-between-directories).
 Each directory retains the source, build log, binaries, license inventory,
-patches, `cryfs.json`, `tests.log` and `tests.json`. Staging rejects both
-builds. Release patch lists and FreeBSD F03 stay unchanged.
+patches, `cryfs.json`, `tests.log` and `tests.json`. Staging and native
+package admission reject the `qualification_only` marker even if the
+patch list is empty. Release patch lists and FreeBSD F03 stay unchanged.
 
 The in-memory tests compare held and newly opened descriptors, reads,
 writes, truncation, sync, repeated moves, replacement and reopen. Require

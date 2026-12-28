@@ -83,7 +83,7 @@ class ArchiveTests(unittest.TestCase):
             self.data[reader.LICENSES + name] = b'notice'
         self.rev = 'c' * 40
 
-    def package(self, *, change=None, mutate=None):
+    def package(self, *, change=None, mutate=None, qualification=False):
         json_data = lambda data: json.dumps(data).encode()
         notices = {'source_commit': self.rev, 'products': list(reader.PRODUCTS),
                    'packages': [{'name': 'test', 'version': '1', 'notices': ['LICENSE']}]}
@@ -99,6 +99,8 @@ class ArchiveTests(unittest.TestCase):
         engine = {'backend': 'cryfs', 'target': {'os': 'NetBSD', 'machine': 'amd64'},
                   'sha256': sha(self.data[reader.CRYFS]), 'license_files': {'LICENSE.txt': sha(b'notice')},
                   'native_build': {'fuse_api': 29, 'fuse_entrypoint': '__fuse_main', 'fuse_provider': 'NetBSD base ReFUSE'}}
+        if qualification:
+            engine['qualification_only'] = {'rename_variant': 'baseline'}
         self.data[reader.RUST] = json_data(rust)
         self.data[reader.ENGINE] = json_data(engine)
         manifest = {'schema': 1, 'source_commit': self.rev, 'architecture': 'amd64', 'os': 'NetBSD',
@@ -117,6 +119,10 @@ class ArchiveTests(unittest.TestCase):
         version, files, commit, _, build, deps = reader.inspect_archive(self.package())
         self.assertEqual((version, commit, build['release'], deps), ('0.1.0', self.rev, '11.1', ['sudo-1.9.17p1']))
         self.assertEqual(files, self.fixture.files)
+
+    def test_rejects_cryfs_qualification_build(self):
+        with self.assertRaisesRegex(ValueError, 'NetBSD CryFS provenance'):
+            reader.inspect_archive(self.package(qualification=True))
 
     def test_rejects_system_substitution_and_modified_private_libraries(self):
         dep = next(d for record in self.records if record['file'] == reader.CRYFS
