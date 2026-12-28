@@ -1,7 +1,7 @@
-# Private inventories, operator settings and SSH credentials.
+# Track only reviewed examples. Keep operator configuration local.
 *
 !/.gitignore
 !/examples/
 !/examples/site.toml
-!/test-modules.toml
-!/themes.json
+!/examples/test-modules.toml
+!/examples/themes.json

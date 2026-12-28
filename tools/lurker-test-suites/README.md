@@ -8,6 +8,7 @@ From the repository root, enter this project and install its locked Python depen
 
 ```sh
 cd tools/lurker-test-suites
+cp -n conf/examples/campaigns.toml conf/examples/test-exclusions.toml conf/examples/test-modules.toml conf/examples/themes.json conf/
 uv sync --locked
 ```
 
@@ -129,7 +130,7 @@ The synchronous `all` and `pilot` commands also accept `--build-file` with nativ
 - `src/lurker_test_suites` contains the shared service, CLI operations, terminal UI and HTTP server.
 - `src/lurker_lab` contains the planner, coordinator, native worker, reports and private support modules. The worker archive retains its Python import names.
 - `src/web` contains the React and TypeScript client, its dependency lock and browser component tests.
-- `conf` holds site settings, [campaigns](conf/campaigns.toml), themes, module rules, exclusions and the [example CSV](conf/examples/test-selection.csv). Copy it manually to `conf/test-selection.csv` and adjust the selection for your site. `fixtures` and `templates` supply the worker and reports.
+- `conf` holds site settings, `conf/campaigns.toml` ([example](conf/examples/campaigns.toml)), themes, module rules, exclusions and the [example CSV](conf/examples/test-selection.csv). Copy it manually to `conf/test-selection.csv` and adjust the selection for your site. `fixtures` and `templates` supply the worker and reports.
 
 Run these local checks from this directory. The center tests use temporary inventories and fixture packages. Some historical compatibility tests in the full `tests` tree also use sibling Build and Environment sources from the Lurker repository.
 

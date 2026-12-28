@@ -1,7 +1,7 @@
-# Build inventory, SSH keys and UI preferences are private.
+# Track only reviewed examples. Keep operator configuration local.
 *
 !/.gitignore
 !/examples/
 !/examples/site.toml
-!/profiles/
-!/profiles/*.json
+!/examples/profiles/
+!/examples/profiles/*.json

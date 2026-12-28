@@ -15,7 +15,7 @@ from lurker_build.common.dependencies import DIRECTORY, LEGACY_DIRECTORY
 from lurker_build.common.layout import prepare_layout
 from lurker_build.common.capacity import allocation_capacity
 from lurker_build.common.commands import utc_now, utc_text
-from lurker_build.common.inventory import HOST_IDS, ordered_hosts
+from lurker_build.common.inventory import HOST_IDS, default_site_path, ordered_hosts
 from lurker_build.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_build.common.records import atomic_json, bounded_regular_file, json_bytes, load_json, read_json, sha256_file
 from lurker_build.common.source import bundle_source, coordinator_git, package_tools, private_directory, worker_tools
@@ -78,8 +78,8 @@ LOCKS = ("lurker/native/folder/cryfs/conan.lock", "lurker/native/folder/cryptoma
          "lurker/native/folder/cryptomator/linux-patches/manifest.json")
 
 
-def release_inputs(repo, commit, content):
-    """Take target requirements and release digests from the same Git tree."""
+def release_inputs(repo, commit, content, selected=HOST_IDS):
+    """Freeze local targets alongside release inputs, preserving historical Git profiles."""
     def inventory(*paths):
         return coordinator_git(repo, "ls-tree", "-r", "--name-only", commit, "--", *paths).decode().splitlines()
 
@@ -94,13 +94,23 @@ def release_inputs(repo, commit, content):
     go = load_json(records[f"{directory}/folders.json"])["gocryptfs"]["go_minimum"]
     java = load_json(records[f"{directory}/setup.json"])["jdk"]["minimum"]
     targets = {}
-    for host in HOST_IDS:
+    local = profiles == PROFILES and not any(name.startswith(profiles + "/") for name in names)
+    for host in selected:
         path = f"{profiles}/{host}.json"
-        if path in records:
+        if local:
+            source = default_site_path().parent / "profiles" / f"{host}.json"
+            if not source.is_file():
+                raise ValueError(f"Missing Build profile {source}. See tools/lurker-build/README.md.")
+            profile = read_json(source)
+            if not isinstance(profile, dict) or profile.get("id") != host:
+                raise ValueError(f"Expected Build profile for {host} in {source}")
+        elif path in records:
             profile = load_json(records[path])
-            targets[host] = {key: profile[key] for key in ("id", "release_pattern", "tool_search", "tools")
-                             if key in profile}
-            targets[host]["minimums"] = {"go": go, "java": java, **profile.get("package_minimums", {})}
+        else:
+            continue
+        targets[host] = {key: profile[key] for key in ("id", "release_pattern", "tool_search", "tools")
+                         if key in profile}
+        targets[host]["minimums"] = {"go": go, "java": java, **profile.get("package_minimums", {})}
     return digests, targets, directory
 
 
@@ -140,7 +150,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
         release = tomllib.loads(content("lurker/Cargo.toml").decode())["workspace"]["package"]["version"]
         if not isinstance(release, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){2}", release):
             raise ValueError("invalid native package version")
-        dependencies, targets, directory = release_inputs(repo, product["commit"], content)
+        dependencies, targets, directory = release_inputs(repo, product["commit"], content, selected)
         assets = {}
         if output is not None:
             names = sorted(set(MAC_ASSETS) | set(LINUX_ASSETS))

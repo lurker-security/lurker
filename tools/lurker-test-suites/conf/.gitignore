@@ -1,10 +1,10 @@
-# Allow only the reviewed public defaults, never operator files.
+# Track only reviewed examples. Keep operator configuration local.
 *
 !/.gitignore
 !/examples/
 !/examples/site.toml
-!/test-modules.toml
-!/test-exclusions.toml
+!/examples/campaigns.toml
+!/examples/themes.json
+!/examples/test-exclusions.toml
+!/examples/test-modules.toml
 !/examples/test-selection.csv
-!/campaigns.toml
-!/themes.json

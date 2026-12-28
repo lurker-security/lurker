@@ -40,7 +40,7 @@ report template before dispatch. Scripts control every action. A model
 or an operator cannot select a response during a case. The suite uses
 private credentials and compares results such as file identity and restored bytes.
 
-Use files and directories for all CLI cases. The [module settings](../../tools/lurker-test-suites/conf/test-modules.toml)
+Use files and directories for all CLI cases. The settings in `conf/test-modules.toml` ([example](../../tools/lurker-test-suites/conf/examples/test-modules.toml))
 disable experimental filesystems. See [scope](SCOPE.md) and
 [case selection](CASE_SELECTION.md).
 

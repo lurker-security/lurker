@@ -17,6 +17,7 @@ extra includes the playbook runner and `community.general`.
 
 ```sh
 uv sync --project tools/lurker-env --locked --extra ansible
+cp -n tools/lurker-env/conf/examples/test-modules.toml tools/lurker-env/conf/examples/themes.json tools/lurker-env/conf/
 . tools/lurker-env/.venv/bin/activate
 ./tools/lurker-env/lurker_env.py tui
 ```

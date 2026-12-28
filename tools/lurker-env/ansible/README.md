@@ -8,6 +8,7 @@ uv sync --project tools/lurker-env --locked --extra ansible
 . tools/lurker-env/.venv/bin/activate
 workspace=/srv/build/lurker/workspace
 cd tools/lurker-env/ansible
+cp -n ../conf/examples/test-modules.toml ../conf/
 cp -n inventory/hosts.example.yml inventory/hosts.yml
 ```
 
@@ -50,7 +51,7 @@ ansible-playbook playbooks/packages.yml --limit debian -e upgrade=true
 
 `--tags list` prints the package lists offline. Omit `--limit` for all hosts.
 Use `-e with_optional=true` to include optional ZFS packages.
-The [module settings](../conf/test-modules.toml) control desktop test
+The settings in `conf/test-modules.toml` ([example](../conf/examples/test-modules.toml)) control desktop test
 packages, display setup and login checks. Setup keeps the desktop build
 dependencies when these tests are disabled. It leaves installed tools in place.
 

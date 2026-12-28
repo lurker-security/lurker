@@ -7,11 +7,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 import lurker_build
 from lurker_build.engine.deb_build import ASSETS
-from lurker_build.engine.plan import prepare, read_plan
+from lurker_build.engine.plan import DIRECTORY, prepare, read_plan, release_inputs
 from lurker_build.engine.retire import RETIRE
 from lurker_build.engine.workspace import checkout
 from lurker_build.common.inventory import load_site
@@ -22,6 +23,25 @@ from lurker_build.common.records import sha256_file
 
 
 class BuildPlanTests(unittest.TestCase):
+    def test_local_profiles_are_frozen_separately_from_git_dependencies(self):
+        records = {f"{DIRECTORY}/folders.json": b'{"gocryptfs":{"go_minimum":"1.29"}}',
+                   f"{DIRECTORY}/setup.json": b'{"jdk":{"minimum":28}}'}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            profile = root / "profiles/debian.json"
+            profile.parent.mkdir()
+            self.enterContext(patch("lurker_build.engine.plan.default_site_path", return_value=root / "site.toml"))
+            self.enterContext(patch("lurker_build.engine.plan.coordinator_git", return_value="\n".join(records).encode()))
+            with self.assertRaisesRegex(ValueError, "Missing Build profile"):
+                release_inputs(root, "HEAD", records.__getitem__, ["debian"])
+            profile.write_text('{"id":"debian","release_pattern":"stable"}')
+            digests, targets, _ = release_inputs(root, "HEAD", records.__getitem__, ["debian"])
+            self.assertEqual(set(digests), set(records))
+            self.assertEqual(targets["debian"]["release_pattern"], "stable")
+            profile.write_text('{"id":"fedora"}')
+            with self.assertRaisesRegex(ValueError, "Expected Build profile for debian"):
+                release_inputs(root, "HEAD", records.__getitem__, ["debian"])
+
     def test_local_committed_bytes_and_build_only_worker(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

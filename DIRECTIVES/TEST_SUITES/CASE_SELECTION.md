@@ -6,7 +6,7 @@ or complete key. The report uses the same groups.
 ## Selection rules
 
 Use `./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID` for all eleven hosts.
-The [module settings](../../tools/lurker-test-suites/conf/test-modules.toml) disable experimental
+The settings in `conf/test-modules.toml` ([example](../../tools/lurker-test-suites/conf/examples/test-modules.toml)) disable experimental
 filesystems. The coordinator and workers use the same frozen selection.
 The default and `--suite cli` run all seven CLI groups with B05 and B06.
 Use `./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host HOST --suite GROUP` for a group.
@@ -113,7 +113,7 @@ them as product cases. Source validation and package creation belong to Build.
 
 ## Host exclusions
 
-Use [test-exclusions.toml](../../tools/lurker-test-suites/conf/test-exclusions.toml) next to
+Place `test-exclusions.toml` ([example](../../tools/lurker-test-suites/conf/examples/test-exclusions.toml)) next to
 the site file. If you use `--config`, put the exclusion file in the same
 directory as that site file. Review the rules after a change to the
 packages or kernel. A new round reads the file once. The worker and report

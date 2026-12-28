@@ -17,7 +17,9 @@ Use a Unix coordinator with Git, OpenSSH, uv and Python 3.11 or later.
 Follow the quick start for [Env](lurker-env/README.md#start-here),
 [Build](lurker-build/README.md#first-use) or [Test Suites](lurker-test-suites/README.md#get-started).
 To set up all three from the repository root, install each tool's locked
-dependencies and copy its site example.
+dependencies and manually copy the examples. The commands preserve existing files.
+Git tracks the examples under each tool’s `conf/examples/`. Each tool reads
+its private copies under `conf/`. Review the settings before starting a tool.
 
 ```sh
 uv sync --locked --project tools/lurker-env --extra ansible
@@ -26,7 +28,7 @@ uv sync --locked --project tools/lurker-test-suites
 (
   umask 077
   for tool in lurker-env lurker-build lurker-test-suites; do
-    cp -n "tools/$tool/conf/examples/site.toml" "tools/$tool/conf/site.toml"
+    cp -Rn "tools/$tool/conf/examples/." "tools/$tool/conf/"
   done
 )
 ```
@@ -38,7 +40,7 @@ Review each private copy and replace sample aliases and paths before running the
 Edit Env settings in `tools/lurker-env/conf/site.toml`.
 Build uses `tools/lurker-build/conf/site.toml` and Test Suites use
 `tools/lurker-test-suites/conf/site.toml`.
-Git ignores all three private copies. Keep SSH aliases and package paths consistent.
+Git ignores all three tools’ local configurations, including Build profiles and Test Suites selections. Keep SSH aliases and package paths consistent.
 
 - Env accepts any subset of the targets and multiple hosts on the same platform. Build allows one host per target and any subset. Test Suites can run on individual hosts or groups. Full qualification uses all 11 SSH aliases for Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and the physical Mac.
 - Verify each host key. Use a non-root SSH account that can log in without a prompt and run `sudo -n` as root.
@@ -144,7 +146,7 @@ source tools/lurker-test-suites/.venv/bin/activate
 
 For a synchronous round, use the operation ID from Build.
 It runs the enabled CLI cases on all 11 hosts and waits for their reports.
-The [module settings](lurker-test-suites/conf/test-modules.toml) keep experimental filesystem tests disabled.
+The settings in `conf/test-modules.toml` ([example](lurker-test-suites/conf/examples/test-modules.toml)) keep experimental filesystem tests disabled.
 
 ```bash
 ./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID

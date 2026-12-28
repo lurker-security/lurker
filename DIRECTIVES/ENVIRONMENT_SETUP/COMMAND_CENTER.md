@@ -100,7 +100,7 @@ Apply operations.
 ## Dashboards
 
 Both dashboards use the six palettes in
-[themes.json](../../tools/lurker-env/conf/themes.json). The terminal saves
+`conf/themes.json` ([example](../../tools/lurker-env/conf/examples/themes.json)). The terminal saves
 its choice beside the site file as `.site.toml.tui-theme` for the default
 site. The web app remembers the theme in the browser for that origin.
 

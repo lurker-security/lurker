@@ -82,8 +82,9 @@ create or manage a VM, resize storage or change persistent host configuration.
 
 ## Select release inputs
 
-Use the [Build target profile](../../tools/lurker-build/conf/profiles/) at the selected product commit
-for native dependencies. Declare the runtime dependencies in the package.
+Build freezes the selected coordinator profiles from `tools/lurker-build/conf/profiles/`
+in the plan. Copy and review the [profile examples](../../tools/lurker-build/conf/examples/profiles/)
+during setup. Older product commits with tracked profiles retain those requirements. Declare the runtime dependencies in the package.
 
 Read [bundled inputs](../SPECS/DEVELOPMENT.md#dependency-versions) from
 the dependency manifest at the selected product commit. Reuse existing

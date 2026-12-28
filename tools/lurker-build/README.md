@@ -12,6 +12,7 @@ Git, OpenSSH, uv and Python 3.11 or later. Build has its own Python environment.
 
 ```sh
 uv sync --locked --project tools/lurker-build
+cp -Rn tools/lurker-build/conf/examples/profiles tools/lurker-build/conf/
 . tools/lurker-build/.venv/bin/activate
 ./tools/lurker-build/lurker_build.py tui
 ```
@@ -96,7 +97,7 @@ The dashboard fits an 80×24 terminal. Wider terminals show more job details.
 
 `start` defaults to this Git checkout, `HEAD` and all configured hosts. Use
 `--repo` for a different local product repository, `--commit` for a revision
-and `--validate` for source checks. Only committed files enter the build.
+and `--validate` for source checks. The product source comes from Git. Build records the selected local profiles in the plan.
 Commit Build worker changes before dispatch. Each invocation below is a separate
 example. Wait for outstanding work on a target before starting another job there.
 
@@ -167,7 +168,8 @@ surrounding checkout for the worker sources and defaults to it for the product.
 - `src/lurker_build/tui/` contains the Textual client. `src/web/` contains the
   React client. Its generated `dist/` is local.
 - `src/backends/`, `src/packaging/` and `src/standalone/` contain native builders.
-  `conf/profiles/` holds the versioned target profiles.
+  `conf/profiles/` holds private target profiles. Review the [profile examples](conf/examples/profiles/)
+  for changes when updating. Older product commits with tracked profiles use their own versions.
 
 From the repository root with the Build environment active, run the local
 fixtures and client checks. The script fixtures use native tools and skip

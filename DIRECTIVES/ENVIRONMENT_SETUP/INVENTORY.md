@@ -188,6 +188,6 @@ that host by installer. `argo` lists packages also supplied by Argo and
 uses both lists. Optional ZFS packages require `-e with_optional=true`.
 
 [Target profiles](../../tools/lurker-env/src/lurker_env/environment/profiles/) specify OS releases,
-minimum versions and tool paths. Build freezes its own [profiles](../../tools/lurker-build/conf/profiles/) from the product commit. Doctor and the Setup worker use the same native
+minimum versions and tool paths. Build freezes its local profiles in the plan as described in [Build inputs](../BUILD_AND_PACKAGING/BUILD.md#select-release-inputs). Doctor and the Setup worker use the same native
 package lists as Ansible. Check installed versions and probe capabilities as
 the account that uses them. Explicit tool paths take precedence.

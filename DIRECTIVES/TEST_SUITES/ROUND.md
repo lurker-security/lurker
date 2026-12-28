@@ -34,7 +34,7 @@ the ID of the [published release](../BUILD_AND_PACKAGING/packaging/package-inter
 ./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID
 ```
 
-The [module settings](../../tools/lurker-test-suites/conf/test-modules.toml) enable only the CLI.
+The settings in `conf/test-modules.toml` ([example](../../tools/lurker-test-suites/conf/examples/test-modules.toml)) enable only the CLI.
 Use `--suite cli` to select it explicitly. B05 and B06 still run.
 
 The command reads `tools/lurker-test-suites/conf/site.toml` and the adjacent
