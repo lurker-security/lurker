@@ -29,10 +29,12 @@ plans and roadmap prose. Markdown may include illustrative code snippets.
 Operational code must never load or parse files from `DIRECTIVES/`.
 
 Keep configuration examples, executable recipes, templates, fixtures and
-machine-readable data with the tools that use them. Use `tools/conf/` for
-all Lurker scripts and tools that need operator configuration. Use the
-Git-ignored `tools/conf/site.toml` for site settings. Track only the
-[example](tools/conf/site.toml.example).
+machine-readable data with the tools that use them. Keep Lurker Env and
+Lurker Ansible code in `tools/lurker-env/src/` and operator configuration
+in `tools/lurker-env/conf/`. Other Lurker tools use `tools/conf/`.
+Each configuration directory keeps its private `site.toml` Git-ignored.
+Track only the site examples for [Env](tools/lurker-env/conf/site.toml.example)
+and [Build and QA](tools/conf/site.toml.example).
 Put generated documentation in `docs/`. Keep inactive research samples
 and their manifests in `docs/research/` and link to them from the roadmap.
 
