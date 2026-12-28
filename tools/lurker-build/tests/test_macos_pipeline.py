@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from lurker_build.common.records import atomic_json, read_json, sha256_file
 from lurker_build.common.recipes.macos_inputs import ASSETS
-from lurker_build.engine.macos_pipeline import SCRIPT, build_commands, copy_reference, main, native_command, validate_request
+from lurker_build.engine.macos_pipeline import SCRIPT, build, build_commands, copy_reference, main, native_command, validate_request
 from lurker_build.engine.macos_release import build_macos, native_path
 from lurker_build.engine.pipeline import recipes
 from lurker_build.engine.stage import BuildStopped, Stage
@@ -70,11 +70,25 @@ class MacPipelineControls(unittest.TestCase):
         argv = launch.call_args.args[1]
         journal = Path(argv[argv.index('--journal') + 1])
         self.assertEqual(journal, stage.work.resolve() / 'native-build-pipeline')
+        self.assertEqual(Path(argv[argv.index('--progress') + 1]), alias / 'job/progress.json')
         request = read_json(argv[argv.index('--request') + 1])
         self.assertEqual(self.validate(request), self.request)
         (self.root / 'target').symlink_to(self.source)
         with self.assertRaises(ValueError):
             native_path(alias / 'target')
+
+    def test_mac_progress_identifies_live_child_log_before_completion(self):
+        journal, progress = self.root / 'journal', self.root / 'progress.json'
+        git = self.request['product']
+        replies = [git['commit'].encode(), git['tree'].encode(), b'', None, subprocess.CalledProcessError(1, 'folders')]
+        with (patch('lurker_build.engine.macos_pipeline.validate_request'),
+              patch('lurker_build.engine.macos_pipeline.native_command', side_effect=replies),
+              patch('sys.platform', 'darwin'), patch('os.uname', return_value=SimpleNamespace(machine='arm64')),
+              patch('os.geteuid', return_value=501), self.assertRaises(subprocess.CalledProcessError)):
+            build(self.request, journal, progress)
+        state = read_json(progress)
+        self.assertEqual((state['stage'], state['command'], state['current'], state['total']), ('b04', 'folders', 1, 7))
+        self.assertEqual(state['log'], str(journal / 'folders/native.log'))
 
     def test_full_build_command_plan_selects_native_backends_without_installation(self):
         commands = dict(build_commands(self.request, self.root / 'references'))

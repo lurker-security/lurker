@@ -131,8 +131,9 @@ def build_macos(case, inputs, identity, cache_root, state, assets, build_runtime
             retain_uncertain(case, pipeline)
         return 0 if valid else result['exit'] if result['exit'] not in (0, None) else None
 
-    checked_worker(case, 'native-build-exit', worker_argv(inputs, 'macos_pipeline', request, pipeline, output),
-                   inputs, observed_build, pipeline)
+    argv = worker_argv(inputs, 'macos_pipeline', request, pipeline, output)
+    argv.extend(['--progress', str(case.result_root.parent / 'progress.json')])
+    checked_worker(case, 'native-build-exit', argv, inputs, observed_build, pipeline)
     case.artifact_sha256 = built['sha256']
     candidate = Path(built['candidate'])
     audit_root = work / 'distribution-audit'

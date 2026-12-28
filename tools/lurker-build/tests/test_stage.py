@@ -55,6 +55,12 @@ time.sleep(60)
         self.assertEqual(sha256_file(path), log["sha256"])
         self.assertEqual(path.read_text(), "token=[redacted]\n")
 
+    def test_active_command_describes_work_instead_of_an_exit(self):
+        self.stage.operation("native-build-exit", [sys.executable, "-c", "pass"], self.root, {})
+        record = read_json(self.root / "progress.json")
+        self.assertEqual(record["detail"], "Build · Compiling")
+        self.assertEqual(record["command"], "native-build-exit")
+
     def test_macos_progress_uses_actual_release_and_validation_recipes(self):
         from lurker_build.engine import pipeline, validation
         for plan, current, total in ((pipeline.recipes("macos", "1.0.0"), 0, 1),

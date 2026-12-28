@@ -92,9 +92,11 @@ class Stage:
         remaining = self.seconds_left()
         command = self.work / slug(label)
         title = {"b04": "Build", "b05": "Package"}.get(self.prefix, self.prefix.upper())
+        action = {"native-build-exit": "Compiling", "native-package-exit": "Creating package",
+                  "staged-manifest-valid": "Verifying staged files"}.get(label, label.replace("-", " "))
         with suppress(OSError):
             atomic_json(self.result_root.parent / "progress.json", {
-                "stage": self.prefix, "command": label, "detail": title + " · " + label.replace("-", " "),
+                "stage": self.prefix, "command": label, "detail": title + " · " + action,
                 "current": self.progress[0], "total": self.progress[1]})
         result = execute(argv, cwd, environment, command, min(timeout_seconds or remaining, remaining),
                          self.deadline, control_input, stop_on_timeout=True, build=True, control=self.control)

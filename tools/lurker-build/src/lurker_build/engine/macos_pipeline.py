@@ -1,6 +1,7 @@
 """Build a native Mac candidate in private lab paths, with durable child records."""
 
 import argparse
+from contextlib import suppress
 import os
 from pathlib import Path
 import shutil
@@ -93,7 +94,7 @@ def copy_reference(source, destination):
     Path(destination).chmod(0o755)
 
 
-def build(request, journal):
+def build(request, journal, progress=None):
     if os.geteuid() == 0 or sys.platform != 'darwin' or os.uname().machine != request['architecture']:
         raise ValueError('Mac candidate builds require the native nonroot Mac account')
     validate_request(request)
@@ -118,8 +119,19 @@ def build(request, journal):
         if run('source-' + label, [git, '--no-optional-locks', *args], capture=True).decode().strip() != expected:
             raise ValueError('Mac source checkout differs from its selected product identity')
     commands = build_commands(request, references)
-    for label, argv in commands[:-1]:
+
+    def step(index):
+        label, argv = commands[index]
+        if progress:
+            with suppress(OSError):
+                atomic_json(progress, {
+                    'stage': 'b04', 'command': label, 'log': str(journal / label / 'native.log'),
+                    'detail': f'Build · {label} · {index}/{len(commands)} steps complete',
+                    'current': index, 'total': len(commands)})
         run(label, argv)
+
+    for index in range(len(commands) - 1):
+        step(index)
     triple = {'arm64': 'aarch64-apple-darwin', 'x86_64': 'x86_64-apple-darwin'}[request['architecture']]
     for name in ('lurker', 'lurker-helper', 'lurker-desktop'):
         copy_reference(target / triple / 'release' / name, references / name)
@@ -135,7 +147,7 @@ def build(request, journal):
             filesystem_root / name, record, request['architecture'], executable=name.startswith('Helpers/'))
     atomic_json(journal / 'inputs.json', observed)
     inputs_sha = sha256_file(journal / 'inputs.json')
-    run(*commands[-1])
+    step(len(commands) - 1)
     if sha256_file(journal / 'inputs.json') != inputs_sha:
         raise ValueError('pre-package input manifest changed while making the DMG')
     # The app audit will compare this candidate with inputs.json after a
@@ -163,13 +175,14 @@ def main(argv=None):
     parser.add_argument('--sha256', required=True)
     parser.add_argument('--journal', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--progress', type=Path)
     args = parser.parse_args(argv)
     if args.output.exists() or args.output.is_symlink():
         parser.error('Mac pipeline output must be a new file')
     try:
         if args.request.stat().st_size > 16 * 1024**2 or sha256_file(args.request) != digest(args.sha256):
             raise ValueError('Mac pipeline request differs from its recorded digest')
-        result = build(read_json(args.request), args.journal)
+        result = build(read_json(args.request), args.journal, args.progress)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         result = {'schema': 1, 'built': False, 'error': str(error)}
     atomic_json(args.output, result)
