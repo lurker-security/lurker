@@ -20,6 +20,11 @@ def add_commands(commands):
     )
     init.add_argument("--parallel-hosts", type=int, default=11)
 
+    web = command("web", "start the local browser command center")
+    web.add_argument(
+        "--port", type=int, default=8765, help="loopback port (default 8765, use 0 for automatic)"
+    )
+
     host = command("hosts", "list, add, edit or remove SSH hosts")
     host.add_argument("operation", choices=["list", "add", "edit", "remove"], nargs="?", default="list")
     host.add_argument("name", nargs="?", help="a short unique host ID")
@@ -96,6 +101,11 @@ def execute(args):
     if action == "init":
         site = initialize(args.config, args.output_root.expanduser(), args.parallel_hosts)
         data = {"config": str(site.path), "output_root": str(site.output_root)}
+    elif action == "web":
+        from .web import serve
+
+        serve(center, args.port)
+        return 0
     elif action == "hosts":
         fields = {
             key: getattr(args, key)
