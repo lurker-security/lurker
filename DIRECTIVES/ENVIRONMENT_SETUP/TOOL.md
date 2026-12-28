@@ -45,6 +45,23 @@ absolute path.
 Keep the four remote roots separate. Keep credentials and device assignments
 outside Git. Never assign a shared system disk as scratch storage.
 
+## Manage SSH hosts
+
+Run `./tools/lurker-env/lurker_env.py hosts list` to see connection settings.
+The optional `--config` goes between `hosts` and its subcommand.
+
+```sh
+./tools/lurker-env/lurker_env.py hosts add builder --platform debian --ssh qa-debian
+./tools/lurker-env/lurker_env.py hosts edit builder --user developer --port 2222
+./tools/lurker-env/lurker_env.py hosts remove builder
+```
+
+The first addition creates a private site file when none exists. By default
+it uses a directory in the login account's state directory for coordinator
+output. Each edit validates the full inventory and replaces the TOML file
+atomically. Removing an entry changes only the inventory. SSH keys, remote
+files and past records are unaffected.
+
 ## Run setup
 
 ```sh

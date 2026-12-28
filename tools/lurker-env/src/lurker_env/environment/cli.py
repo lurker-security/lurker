@@ -410,9 +410,13 @@ def main(argv=None):
         if name == "apply":
             command.add_argument("--repo", type=Path, required=True)
             command.add_argument("--commit", default="HEAD")
+    from lurker_center.cli import register
+    register(commands)
     args = parser.parse_args(argv)
     output = None
     try:
+        if hasattr(args, "handler"):
+            return args.handler(args)
         site = load_site(args.config)
         selected = site.selected(args.host)
         if args.action == "reboot":
