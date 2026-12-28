@@ -13,9 +13,10 @@ Run Setup initially and when prerequisites change. Build once and test the same 
 
 ## First use
 
-Run the scripts directly from the repository root on a Unix coordinator with
-Git, OpenSSH and Python 3.11 or later. If your active Python environment
-already has the [dependencies](pyproject.toml), skip the dependency step.
+Use a Unix coordinator with Git, OpenSSH and Python 3.11 or later.
+For Test Suites alone, go to [Package tests](#package-tests).
+Run Setup and Build from the repository root. If your active Python
+environment already has their [dependencies](pyproject.toml), skip the dependency step.
 
 ```sh
 uv pip install -r tools/pyproject.toml
@@ -106,6 +107,14 @@ Follow the [Test Suites operator guide](lurker-test-suites/README.md) to install
 its locked dependencies and configure the CLI, terminal UI or local web app.
 The [command center](../DIRECTIVES/TEST_SUITES/COMMAND_CENTER.md) supports
 one or more hosts, campaigns, individual cases, progress and job controls.
+
+The direct commands below use the project's Python environment. After setup,
+activate it in each shell that runs Test Suites from the repository root.
+
+```bash
+source tools/lurker-test-suites/.venv/bin/activate
+./tools/lurker-test-suites/lurker_test.py --help
+```
 
 For a synchronous round, use the operation ID from Build.
 It runs the enabled CLI cases on all 11 hosts and waits for their reports.

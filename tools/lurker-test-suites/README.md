@@ -60,6 +60,8 @@ Both interactive clients remember their own theme. Material, Monokai and Solariz
 
 ## Terminal shortcuts
 
+Press F4 to choose a theme. Textual honors the `NO_COLOR` environment variable. If all themes look gray, use a color terminal and unset `NO_COLOR` for this session.
+
 | Screen | Keys |
 | --- | --- |
 | First launch | Enter creates the inventory, F5 checks for an existing file, Esc exits |
