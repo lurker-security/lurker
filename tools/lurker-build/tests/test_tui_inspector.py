@@ -51,6 +51,10 @@ class InspectorTests(unittest.IsolatedAsyncioTestCase):
             await pilot.pause()
             output = screen.query_one(Log)
             self.assertTrue(output.is_vertical_scroll_end)
+            for size in ((120, 36), (80, 24)):
+                await pilot.resize_terminal(*size)
+                await pilot.pause()
+                self.assertTrue(output.is_vertical_scroll_end)
             screen.query_one(Select).value = "compiler.txt"
             await pilot.pause()
             self.assertIn("compiler.txt output", output.lines)
@@ -62,6 +66,7 @@ class InspectorTests(unittest.IsolatedAsyncioTestCase):
             await pilot.click("#earlier")
             await pilot.pause()
             self.assertIn("First page", output.lines)
+            self.assertEqual(output.scroll_y, 0)
             self.center.logs.assert_called_with(self.current["id"], "compiler.txt", 1200)
             await pilot.click("#later")
             await pilot.pause()

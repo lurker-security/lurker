@@ -183,10 +183,11 @@ class Inspector(ModalScreen):
             output = self.query_one(Log)
             output.clear()
             output.write_lines([page["text"] or "Waiting for log output…"], scroll_end=False)
+            # Keep the tail in view through the initial layout and later resizes.
+            # Textual releases the anchor when the user scrolls away.
+            output.anchor(not self.offsets)
             if self.offsets:
                 output.scroll_home(animate=False)
-            else:
-                self.call_after_refresh(output.scroll_end, animate=False, x_axis=False)
             self.query_one("#earlier", Button).disabled = not page["start"]
             self.query_one("#later", Button).disabled = not self.offsets
         except ERRORS as error:
