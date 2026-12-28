@@ -1,9 +1,13 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 import subprocess
 import tempfile
 import unittest
 
+from lurker_build.common import console
+from lurker_build.common.records import read_json
+from lurker_build.common.transport.contact import contacts
 from lurker_build.common.inventory import load_site
 from lurker_build.common.transport.ssh import RemoteCommandError, RemoteError, RemoteTimeout, SSH, inspect_hosts, parse_identity
 
@@ -70,6 +74,34 @@ class SSHTests(unittest.TestCase):
                 parse_identity(host, probe().replace(old, new))
         with self.assertRaises(ValueError):
             parse_identity(host, probe() + b"uid\t1001\n")
+
+    def test_reconnecting_a_host_leaves_other_hosts_and_stage_progress_untouched(self):
+        hosts = SITE.select(["debian", "ubuntu"]).hosts
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        output = self.enterContext(console.operation(root, "Build", hosts, json_mode=True))
+        pool = self.enterContext(ThreadPoolExecutor(max_workers=2))
+        offline = {"ubuntu"}
+
+        class FakeSSH:
+            def __init__(self, host):
+                self.name = host.id
+
+            def shell(self, script):
+                if self.name in offline:
+                    offline.remove(self.name)
+                    raise RemoteError("offline")
+                return subprocess.CompletedProcess([], 0, probe(self.name, self.name), b"")
+
+        _, resolve = contacts(pool, hosts, "2099-01-01T00:00:00Z", FakeSSH)
+        self.assertEqual(output.phase_done, 2)
+        output.stage("Build packages", 1, 2)
+        output.progress("debian", "Verified", status="PASS")
+        with patch("lurker_build.common.transport.contact.time.sleep"):
+            identity, error = resolve("ubuntu")
+        self.assertIsNone(error)
+        self.assertEqual(identity.host_id, "ubuntu")
+        self.assertEqual(output.phase_done, 1)
+        self.assertEqual(read_json(root / "hosts/debian/state.json")["status"], "PASS")
 
     def test_all_aliases_are_compared_before_mutation(self):
         class FakeSSH:
