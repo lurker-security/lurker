@@ -95,9 +95,6 @@ follow live jobs. Run `uv sync --locked --project tools/lurker-build` once.
 Activate Build with `. tools/lurker-build/.venv/bin/activate`.
 Launch `./tools/lurker-build/lurker_build.py tui`
 or [build and open the web app](lurker-build/README.md#web-app).
-If you have a legacy shared inventory, you can copy it before first use with
-`cp -n tools/conf/site.toml tools/lurker-build/conf/site.toml`.
-Set any relative paths for the new location.
 
 Build and package the current Git commit once per target. Uncommitted edits are excluded.
 For [Build acceptance](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md#acceptance), run

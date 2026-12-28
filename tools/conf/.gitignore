@@ -1,5 +1,0 @@
-# Keep operator settings and keys private by default.
-*
-!/.gitignore
-!/*.example
-!/test-modules.toml

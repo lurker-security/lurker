@@ -1,5 +1,0 @@
-# Environment Setup can install prerequisites for the standalone desktop scripts.
-desktop = false
-
-# The CLI suite excludes experimental filesystems.
-experimental_filesystems = false
