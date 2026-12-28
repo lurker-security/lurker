@@ -34,11 +34,27 @@ For a normal vault case, create a vault, mount it, write data, close it, reopen 
 ## Candidate reuse across runs
 
 Use the [Build manifest](../BUILD_AND_PACKAGING/packaging/package-interface.md)
-for all new runs. See the [old archive format](EVIDENCE.md#evidence-for-a-saved-candidate)
-for historical runs.
+for published packages. Pilots can also take [manual build files](COMMAND_CENTER.md#per-host-build-files).
+See the [old archive format](EVIDENCE.md#evidence-for-a-saved-candidate) for historical runs.
 
-1. Save the selected Build ID and each target's original Build ID, package path,
-   byte count and SHA-256. Leave the packages in place.
+For a manual assignment the coordinator snapshots a nonempty regular file
+with a single link, the target's package suffix and a printable basename.
+It checks that the file stays unchanged during the copy. The private copy
+lives at `<test_root>/pilots/<pilot-id>/manual/<target>/<filename>`. The frozen
+inventory identifies the manual targets. Their package records contain the
+target, relative path, byte count and SHA-256. The native reader determines
+the version and any embedded product revision. The coordinator leaves their
+Build origins and undeclared revisions unset.
+
+The coordinator verifies the saved bytes before sending each package to
+its assigned host over SSH. The receiver checks the digest before publishing
+the file in the private work directory for that pilot. The shared suite
+archive excludes package contents. Reconnecting to a dispatched job uses
+the original assignment. The same B05 and B06 controls apply to both sources.
+
+1. Save each package path, byte count and SHA-256. For published packages,
+   save the selected Build ID and each target's original Build ID.
+   Leave the published packages in place.
 2. Verify the local bytes and native package before changing the host.
    Derive the installed file inventory from the package and verify it against
    the fixed package rules. Never derive test expectations from the program

@@ -68,7 +68,7 @@ another revision. Use `--host HOST` for a host result.
 
 ## Test an existing candidate
 
-Use the same published release across all selected tests. B05 verifies
+Use the same package on each host throughout its selected tests. B05 verifies
 the [assigned package](PACKAGE_INSTALLATION.md). It checks an existing
 installation or installs the assigned files. B06 checks resource release
 and restores the initial state. A missing or changed package blocks work
@@ -79,10 +79,17 @@ on that host. Never substitute another installation.
 Use a pilot to run a group or a list of cases. Each pilot has a new ID.
 It cannot replace a result in a full round. Use one host ID or `all`.
 
+For a local package, supply `--build-file TARGET=PATH` once per native
+target. Both `pilot` and `all` accept it. The selected targets without a
+file use `--build BUILD_ID`. Every round containing manual files is a pilot,
+even with all eleven targets. The [command center](COMMAND_CENTER.md#per-host-build-files)
+also supports named hosts and multiple hosts with the same target.
+
 ```bash
 ./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host all --suite smoke
 ./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host debian --suite cli-file
 ./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host freebsd --case V04
+./tools/lurker-test-suites/lurker_test.py pilot --host debian --build-file debian=./lurker.deb --case A01
 ```
 
 Use the [group list](CASE_SELECTION.md) and the [case inventory](../../docs/qa/TEST_CASES.html).
@@ -331,12 +338,12 @@ Keep the original reports. A failure on all three runs is still a failure.
 
 Use this sequence for all package QA selections.
 
-1. Identify the suite revision. Verify each package. Save its origin, size and digest.
+1. Identify the suite revision. Verify each package. Save its source, size and digest.
 2. Freeze the inventory, recipes, fixtures and expected case list.
 3. Write the round manifest locally before the first SSH connection.
 4. Check the assigned identity and worker interpreter. Acquire the host lock.
 5. Check the current tools, permissions and capacity needed for testing and installation.
-6. Transfer the suite and test inputs. Verify their digests and the local package digest.
+6. Transfer the suite and test inputs, including any manual package for that host. Verify their digests and the local package digest.
 7. Save the observations. Do not install, upgrade or repair prerequisites.
 8. Verify the existing installation or install the supplied package. Keep the same package for recovery.
 

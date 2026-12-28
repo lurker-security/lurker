@@ -86,6 +86,11 @@ and digest are examples. Compute both from the final package bytes.
 
 ## QA selection and verification
 
+The first two steps describe packages selected by Build ID.
+For an explicit [per-host file](../../TEST_SUITES/COMMAND_CENTER.md#per-host-build-files),
+the pilot instead [saves and transfers a private copy](../../TEST_SUITES/PACKAGE_INSTALLATION.md#candidate-reuse-across-runs)
+to the assigned host. Steps 3–5 apply to every package.
+
 1. Read the selected manifest. Match the Build ID and verify the files on the coordinator.
    Save the per-host origins, relative paths, sizes and SHA-256 values in the round inputs.
 2. Each worker reads `packages/ORIGINAL_BUILD_ID/TARGET/FILENAME` under its own root.
@@ -104,6 +109,7 @@ and digest are examples. Compute both from the final package bytes.
    that package. Record the exact reason. Continue valid targets.
    A failed product assertion after admission stays a failure.
 5. Reuse the frozen bytes throughout the round, including B06 and recovery.
-   Read no product checkout, Build log, Setup receipt or prior QA run.
+   Read no product checkout, Build log or Setup receipt. A retry of a
+   manual package reads its original frozen assignment and saved copy.
    Use the [package reuse controls](../../TEST_SUITES/CONTROL_TESTS.md#planned-controls-for-candidate-reuse)
    to verify repeat use of the same release.

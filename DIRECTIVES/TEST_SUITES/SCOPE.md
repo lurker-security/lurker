@@ -15,19 +15,20 @@ See the [package console](ROUND.md#package-console) and [acceptance criteria](AC
 | --- | --- | --- | --- |
 | Environment Setup (`./tools/environment/lurker_env.py`) | Site inventory and requested setup inputs | Prepare or verify hosts. Provide an editable clone when requested. | Readiness report |
 | Build (`./tools/build/lurker_build.py`) | Prepared hosts, product source and revision | Compile and package once per requested target. Run source checks only on request. | Native packages, manifest and build report |
-| Test Suites (`./tools/lurker-test-suites/lurker_test.py`) | Prepared hosts and a published Build ID | Verify, install as necessary, exercise and restore | QA report, case results and raw logs |
+| Test Suites (`./tools/lurker-test-suites/lurker_test.py`) | Prepared hosts and a published Build ID, individual package files or both | Verify, install as necessary, exercise and restore | QA report, case results and raw logs |
 
 Run Setup once and again when prerequisites change. An independently
 prepared host can go directly to Build. Build publishes one package per
-successful target. QA reads the [release manifest](../BUILD_AND_PACKAGING/packaging/package-interface.md)
-and the existing package on each target. Select a specific Build ID for
-each run. Repeat QA against that ID while the release is available.
+successful target. For a published build, QA reads the [release manifest](../BUILD_AND_PACKAGING/packaging/package-interface.md)
+and the existing package on each target. Repeat QA against that ID while
+the release is available. Pilots can also use
+[individual build files](COMMAND_CENTER.md#per-host-build-files) for some or all hosts.
 
 Run each command independently. Never start another tool automatically,
 including after an error or retry. Share the site configuration,
 package paths and common utilities. The coordinator identifies the suite
 from its tools checkout. QA requires no Build report, product source
-checkout or Setup receipt. Record the product commit, package SHA-256 and
+checkout or Setup receipt. Record the product commit when known, package SHA-256 and
 suite revision separately.
 
 **Developer hosts.** Use the existing development environment. Leave source
