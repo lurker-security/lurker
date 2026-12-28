@@ -7,21 +7,7 @@ import pytest
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.suites.control import request_action
 from lurker_lab.suites.coordinator import collect_round
-from lurker_lab.suites.qa_planner import prepare_qa
-from lurker_test_suites.catalog import Catalog
 from lurker_test_suites.history import Run, archive, log_tail
-from release_fixture import BUILD
-
-
-@pytest.fixture
-def run(lab, version):
-    catalog = Catalog(lab)
-    names = list(lab.hosts)
-    selected = catalog.select("default", names, {key: ["S01"] for key in names})
-    root = prepare_qa(lab, BUILD, version=version, **catalog.plan("default", selected, complete=False))
-    run = Run(lab, root.name)
-    run.register(lab, names, "default", "Default", selected)
-    return run
 
 
 def test_persist_lifecycle_and_read_the_real_host_report(lab, run):
