@@ -48,6 +48,30 @@ the connection to a mount that the kernel still lists.
 
 For FreeBSD CryFS packaging, provide the license directory for each native package that supplies a linked or staged library. Use `pkg which -q` on the library path to identify the full package name and version. Supply that package's license files in `/usr/local/share/licenses/PACKAGE-VERSION/` from the native package or its matching source. If the package build reports a missing license, check the installed revision and its license directory before you repeat the build.
 
+## CryFS rename qualification
+
+On FreeBSD or NetBSD, use the normal CryFS build prerequisites plus
+GoogleTest and GoogleMock. Run as the build user with a fresh output path.
+
+```sh
+python tools/build/standalone/cryfs/qualify-rename.py --output /absolute/private/rename
+```
+
+The baseline adds tests to the target's normal source. The candidate also
+applies the [open-file backport](../../../lurker/native/folder/cryfs/README.md#open-files-moved-between-directories).
+Each directory retains the source, build log, binaries, license inventory,
+patches, `cryfs.json`, `tests.log` and `tests.json`. Staging and native
+package admission reject the `qualification_only` marker even if the
+patch list is empty. Release patch lists and FreeBSD F03 stay unchanged.
+
+The in-memory tests compare held and newly opened descriptors, reads,
+writes, truncation, sync, repeated moves, replacement and reopen. Require
+same-directory and closed-file controls to pass. Removing the old directory
+must finish within ten seconds before touching or closing the moved file.
+Any remaining candidate failure, skipped test or timeout blocks adoption.
+Before release, repeat native V02 on both targets and keep worker-loss
+checks independent. In-memory tests cannot qualify a FUSE mount.
+
 ## NetBSD
 
 `build-unix.py` runs the NetBSD FUSE builder with `--private`.

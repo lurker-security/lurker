@@ -77,6 +77,15 @@ def payload_file_record(info):
                                      'mtime_ns':info.st_mtime_ns,'ctime_ns':info.st_ctime_ns}
 
 
+def _read_syscall(stage, call, *args, **kwargs):
+    """Identify the failing syscall without retrying or changing its exception type."""
+    try:
+        return call(*args, **kwargs)
+    except OSError as error:
+        error.payload_read_stage = stage
+        raise
+
+
 def payload_name(name):
     if not isinstance(name,str) or not name or name in {'.','..'} or '/' in name or any(ord(c)<32 for c in name):
         raise ValueError('payload entry requires one fixed filename')
@@ -139,12 +148,14 @@ class PayloadDirectory:
 
     def _open_regular(self, name, flags):
         payload_name(name)
-        before=os.stat(name,dir_fd=self.descriptor,follow_symlinks=False)
+        before = _read_syscall('lookup', os.stat, name, dir_fd=self.descriptor, follow_symlinks=False)
         if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or not 0<=before.st_size<=MAX_PAYLOAD_FILE:
             raise ValueError('payload entry is not one bounded regular inode')
-        descriptor=os.open(name,flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,dir_fd=self.descriptor)
+        descriptor = _read_syscall('open', os.open, name, flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                                   dir_fd=self.descriptor)
         try:
-            named, held = payload_file_record(before), payload_file_record(os.fstat(descriptor))
+            named = payload_file_record(before)
+            held = payload_file_record(_read_syscall('fstat-opened', os.fstat, descriptor))
             if held != named:
                 raise PayloadMismatch({'path_before_open': named, 'descriptor_after_open': held},
                                       'payload entry changed while it was opened')
@@ -162,13 +173,14 @@ class PayloadDirectory:
             for attempt in range(2):
                 chunks,offset=[],0
                 while offset<=before['bytes']:
-                    packet=os.pread(descriptor,min(65536,before['bytes']+1-offset),offset)
+                    packet = _read_syscall('pread', os.pread, descriptor, min(65536, before['bytes']+1-offset), offset)
                     if not packet:break
                     chunks.append(packet)
                     offset+=len(packet)
                 data=b''.join(chunks)
-                named=payload_file_record(os.stat(name,dir_fd=self.descriptor,follow_symlinks=False))
-                held = payload_file_record(os.fstat(descriptor))
+                named = payload_file_record(_read_syscall('stat-after-read', os.stat, name,
+                                                           dir_fd=self.descriptor, follow_symlinks=False))
+                held = payload_file_record(_read_syscall('fstat-after-read', os.fstat, descriptor))
                 self.guard.check_descriptor(descriptor)
                 self.check()
                 same_content = first_data is None or data == first_data
@@ -194,7 +206,8 @@ class PayloadDirectory:
                         observation['repeated_bytes_match'] = same_content
                     raise PayloadMismatch(observation, 'payload entry changed during its byte observation')
                 first_data, before = data, held
-        finally:os.close(descriptor)
+        finally:
+            _read_syscall('close', os.close, descriptor)
 
     def _write(self, descriptor, data):
         pending=memoryview(data)

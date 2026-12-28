@@ -36,8 +36,15 @@ DRAGONFLY_GO_FUSE_PATCH = GO_FUSE["patches"]["DragonFly"]
 FREEBSD_LICENSE_ROOT = Path("/usr/local/share/licenses")
 
 
-def selected_patches(name: str, system: str | None = None) -> list[str]:
-    return INPUTS[name]["patches"].get(system or platform.system(), [])
+def selected_patches(name: str, system: str | None = None, *, rename_variant=None) -> list[str]:
+    target = system or platform.system()
+    paths = INPUTS[name]["patches"].get(target, [])
+    if rename_variant is None:
+        return paths
+    control = INPUTS["cryfs"]["rename_qualification"]
+    if name != "cryfs" or target not in control["targets"] or rename_variant not in ("baseline", "candidate"):
+        raise ValueError("CryFS rename qualification requires a FreeBSD or NetBSD baseline or candidate")
+    return paths + [control["tests"]] + ([control["candidate"]] if rename_variant == "candidate" else [])
 
 
 def patch_bytes(relative: str) -> bytes:
@@ -205,13 +212,14 @@ def source(name: str, cache: Path, log) -> Path:
     return path
 
 
-def patched_source(name: str, pristine: Path, cache: Path, log, *, system: str | None = None) -> tuple[Path, dict[str, str]]:
+def patched_source(name: str, pristine: Path, cache: Path, log, *, system: str | None = None,
+                   rename_variant=None) -> tuple[Path, dict[str, str]]:
     """Verify the entire effective diff against snapshotted reviewed patches.
 
     Build in a separate worktree, retaining the original pristine checkout.
     Never reset an existing cache that differs from the expected source.
     """
-    paths = selected_patches(name, system)
+    paths = selected_patches(name, system, rename_variant=rename_variant)
     if not paths:
         return pristine, {}
     with tempfile.TemporaryDirectory(prefix="patch-input-", dir=cache) as temporary:
@@ -424,7 +432,7 @@ def freebsd_runtime_packages(binary: Path, src: Path, licenses: Path,
 
 
 def build_freebsd_cryfs(src: Path, jobs: int, log, env,
-                       system: str = "FreeBSD") -> tuple[Path, dict]:
+                       system: str = "FreeBSD", *, rename_tests=False) -> tuple[Path, dict]:
     """Use FreeBSD/DragonFly native build packages and FUSE ABI 2."""
     for tool in ("cmake", "ninja", "c++", "pkg-config", "pkg", "ldd"):
         if not shutil.which(tool):
@@ -436,7 +444,7 @@ def build_freebsd_cryfs(src: Path, jobs: int, log, env,
         # Even in foreground mode, libfuse 2 calls exit() in its mount child.
         # Detach the CryFS cache threads that pthread_atfork restarted there.
         cxx_flags += " -DBOOST_THREAD_DONT_PROVIDE_THREAD_DESTRUCTOR_CALLS_TERMINATE_IF_JOINABLE"
-    configure = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF",
+    configure = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=" + ("ON" if rename_tests else "OFF"),
                  "-DCRYFS_UPDATE_CHECKS=OFF", "-DDISABLE_OPENMP=ON", "-DCMAKE_SKIP_RPATH=TRUE",
                  f"-DCMAKE_CXX_FLAGS={cxx_flags}"]
     static_libraries = {}
@@ -451,7 +459,8 @@ def build_freebsd_cryfs(src: Path, jobs: int, log, env,
             configure += [f"-DBoost_{component.upper()}_LIBRARY_{mode}={archive}"
                           for mode in ("RELEASE", "DEBUG")]
     run(["cmake", "-S", str(src), "-B", str(build), *configure], src, log, env)
-    run(["cmake", "--build", str(build), "--parallel", str(jobs)], src, log, env)
+    targets = ["--target", "cryfs-cli_bin", "cryfs-test"] if rename_tests else []
+    run(["cmake", "--build", str(build), "--parallel", str(jobs), *targets], src, log, env)
     return build / "src/cryfs-cli/cryfs", {
         "native_build": {"provider": system + " packages", "configure": configure,
                          "static_libraries": static_libraries,
@@ -492,18 +501,19 @@ def netbsd_refuse_symbols(text: str) -> None:
         raise RuntimeError("CryFS must use the NetBSD base ReFUSE API29 entry point, not pkgsrc compatibility FUSE")
 
 
-def build_netbsd_cryfs(src: Path, jobs: int, log, env) -> tuple[Path, dict]:
+def build_netbsd_cryfs(src: Path, jobs: int, log, env, *, rename_tests=False) -> tuple[Path, dict]:
     for tool in ("cmake", "ninja", "c++", "pkg-config", "pkg_info", "ldd", "nm"):
         if not shutil.which(tool):
             raise RuntimeError("Missing NetBSD CryFS build prerequisite: " + tool)
     build = src / "build/NetBSD"
     native_env, refuse = netbsd_refuse_environment(build, env)
-    configure = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=OFF",
+    configure = ["-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_TESTING=" + ("ON" if rename_tests else "OFF"),
                  "-DCRYFS_UPDATE_CHECKS=OFF", "-DDISABLE_OPENMP=ON", "-DCMAKE_SKIP_RPATH=TRUE",
                  "-DCMAKE_CXX_FLAGS=-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED",
                  "-DCMAKE_PREFIX_PATH=/usr/pkg", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"]
     run(["cmake", "-S", str(src), "-B", str(build), *configure], src, log, native_env)
-    run(["cmake", "--build", str(build), "--parallel", str(jobs)], src, log, native_env)
+    targets = ["--target", "cryfs-cli_bin", "cryfs-test"] if rename_tests else []
+    run(["cmake", "--build", str(build), "--parallel", str(jobs), *targets], src, log, native_env)
     binary = build / "src/cryfs-cli/cryfs"
     symbols = capture(["nm", "-u", str(binary)], src)
     netbsd_refuse_symbols(symbols)
@@ -662,7 +672,7 @@ def netbsd_runtime_packages(binary: Path, src: Path, licenses: Path, include=Pat
     return linked, [packages[key] for key in sorted(packages)]
 
 
-def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
+def build(name: str, cache: Path, output: Path, jobs: int, *, rename_variant=None) -> dict:
     spec = INPUTS[name]
     revision, version = spec["revision"], spec["version"]
     logpath = cache / f"{name}.log"
@@ -678,7 +688,7 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
                              "dragonfly": "DragonFly"}.get(target_os, target_os)
             if source_system == "DragonFly" and (build_system != "DragonFly" or target_arch != "amd64"):
                 raise RuntimeError("DragonFly directory engines and native mount tool require a native amd64 build")
-        src, patches = patched_source(name, pristine, cache, log, system=source_system)
+        src, patches = patched_source(name, pristine, cache, log, system=source_system, rename_variant=rename_variant)
         env = os.environ.copy()
         native_manifest = {}
         env["CMAKE_BUILD_PARALLEL_LEVEL"] = str(jobs)
@@ -720,7 +730,8 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
                 run(["go", "version", "-m", str(output / name)], src, log, env)
             license_paths = [src / "LICENSE"]
         elif build_system in {"FreeBSD", "DragonFly"}:
-            binary, native_manifest = build_freebsd_cryfs(src, jobs, log, env, system=build_system)
+            binary, native_manifest = build_freebsd_cryfs(src, jobs, log, env, system=build_system,
+                                                        rename_tests=rename_variant is not None)
             if build_system == "DragonFly":
                 native_manifest["native_mount_adapter"] = build_dragonfly_folder_tool(output, src, log, env)
                 native_manifest["runtime"] = {"privilege": "root", "source_kind": "directory", "allocator": "upstream"}
@@ -729,7 +740,7 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
             toolchain = capture(["cmake", "--version"], src).splitlines()[0]
             license_paths = [src / "LICENSE.txt"]
         elif build_system == "NetBSD":
-            binary, native_manifest = build_netbsd_cryfs(src, jobs, log, env)
+            binary, native_manifest = build_netbsd_cryfs(src, jobs, log, env, rename_tests=rename_variant is not None)
             shutil.copy2(binary, output / name)
             run([str(output / name), "--version"], src, log, env)
             toolchain = capture(["cmake", "--version"], src).splitlines()[0]
@@ -779,6 +790,11 @@ def build(name: str, cache: Path, output: Path, jobs: int) -> dict:
             run([str(output / name), "--version"], src, log, env)
             toolchain = capture(["cmake", "--version"], src).splitlines()[0]
             license_paths = [src / "LICENSE.txt"]
+        if rename_variant is not None:
+            test_binary = output / "cryfs-test"
+            shutil.copy2(src / "build" / build_system / "test/cryfs/cryfs-test", test_binary)
+            native_manifest["qualification_only"] = {"rename_variant": rename_variant,
+                                                     "test_sha256": sha256(test_binary)}
         license_dir = output / "licenses" / name
         license_dir.mkdir(parents=True, exist_ok=True)
         if not all(path.is_file() for path in license_paths):

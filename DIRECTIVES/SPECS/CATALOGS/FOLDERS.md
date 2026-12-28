@@ -45,6 +45,11 @@ takes no size, alternate cipher or replacement flag.
   link text of `.pefs.conf` and a nonempty regular `.pefs.db` file.
   Lurker follows neither marker, refuses incomplete or conflicting
   configurations and rechecks the profile before the authorized native mount.
+- **FreeBSD and NetBSD CryFS** can report `ENOENT` after a successful move
+  between directories while a file remains open. The handle retains its
+  original parent and can delay its removal. Close the file before moving
+  it. The [rename backport](../../BUILD_AND_PACKAGING/packaging/bsd-packaging.md#cryfs-rename-qualification)
+  remains outside release builds.
 - FreeBSD Cryptomator uses the private native Java runtime and genuine FreeBSD/amd64
   FUSE3 provider as the login user. It requires managed close protocol 1: a
   correlated native FSID normal-unmount worker receipt and natural FUSE loop

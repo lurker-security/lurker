@@ -13,6 +13,12 @@ Refuse an existing rename destination. Refuse a changed source, multiple links, 
 Keep the file descriptor open during file rename and removal.
 Check that file rename preserves bytes, owner, group, mode, length and link count.
 Require the held descriptor and the new path to identify the same file after each rename.
+If a destination syscall fails after the old name disappears, record its
+native errno and the `read_stage` under `read-renamed-file`. Distinguish
+`lookup`, `open`, `fstat-opened`, `pread`, `stat-after-read`,
+`fstat-after-read` and `close`. Keep `stat-held-file` separate for the
+original descriptor. Omit the stage if the failing syscall is unknown.
+Exclude native messages and paths.
 Compare inode and modification time before and after rename with these two exceptions.
 
 - On NetBSD and DragonFly BSD, `msdos` derives the file inode from the directory entry.
