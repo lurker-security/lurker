@@ -122,9 +122,11 @@ class FreeBSDSourceInputControls(unittest.TestCase):
         self.assertTrue(Path(result['LURKER_FREEBSD_ABI_PROFILE']).is_file())
         case.block.assert_not_called()
 
-        child = execute([sys.executable, '-c', 'import json, os; print(json.dumps(dict(os.environ)))'],
-                        self.source, result, self.root / 'unittest-exit', 10,
-                        utc_text(utc_now() + timedelta(minutes=1)))
+        argv = [sys.executable, '-c', 'import json, os; print(json.dumps(dict(os.environ)))']
+        deadline = utc_text(utc_now() + timedelta(minutes=1))
+        with self.assertRaisesRegex(ValueError, 'unapproved variable LURKER_FREEBSD_'):
+            execute(argv, self.source, result, self.root / 'qa', 10, deadline)
+        child = execute(argv, self.source, result, self.root / 'unittest-exit', 10, deadline, build=True)
         self.assertEqual(child['exit'], 0)
         child_environment = json.loads(Path(child['log']).read_text())
         for name, value in result.items():
