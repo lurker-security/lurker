@@ -13,6 +13,7 @@ from lurker_build.common.records import atomic_json, read_json
 from lurker_build.common.source import private_directory
 from lurker_build.common.transport.ssh import SSH
 from lurker_build.common.validation import seconds_left
+from .abort_recovery import collected_result, recoverable
 from .dispatch import dispatch, notice
 from .stage import RELEASE_SECONDS, redact
 from .verify import verify_host
@@ -93,6 +94,9 @@ def coordinate(root, plan, site, *, collecting=False):
             if (item != read_json(folder / "terminal.json") or item["host"] != name
                     or item["operation"] != (origin or plan)["operation"]):
                 raise ValueError("stored Build result differs from its native receipt")
+            item = collected_result(folder, item)
+            if collecting and not origin and recoverable(item):
+                continue  # Re-observe the original worker and machine before checking cleanup.
             accept(name, item)
     if output is not None and results:
         checkpoint()

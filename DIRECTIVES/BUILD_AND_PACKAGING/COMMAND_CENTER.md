@@ -81,6 +81,12 @@ owning parent signals a live, unreaped child session. Nested compiler wrappers
 handle their own sessions. Native checks and transfers can defer a request to
 their next checkpoint. A completed receipt takes precedence over a late action.
 
+For an aborted macOS compiler with uncertain process exit, Collect can
+resolve the original lock. It checks the machine, lock owner and recorded
+processes, confirms that no image or formatter can remain, and verifies
+temporary storage cleanup. The original receipt stays intact. A separate
+cleanup record binds the updated `ABORTED` result to that receipt.
+
 A dispatched release retains its 45-minute deadline while paused. Source
 validation retains its four-hour operation limit and individual stage limits.
 The operator can close a dashboard without issuing any controls. No interactive

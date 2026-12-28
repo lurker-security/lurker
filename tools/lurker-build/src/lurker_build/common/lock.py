@@ -96,12 +96,15 @@ class HostLock:
     def inspect(self):
         return json.loads(self.command("inspect").stdout)
 
-    def acquire(self):
-        owner = {
+    def owner(self):
+        return {
             "schema": 1, "token": self.token, "operation": self.operation,
             "machine": self.identity.machine, "boot": self.identity.boot,
             "uid": self.identity.uid, "host_id": self.identity.host_id,
         }
+
+    def acquire(self):
+        owner = self.owner()
         observed = json.loads(self.command("acquire", owner).stdout)
         if observed != owner:
             raise RemoteError("retained lock has a different boot, identity, or operation")

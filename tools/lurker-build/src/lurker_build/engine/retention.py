@@ -7,16 +7,21 @@ from lurker_build.common.packages import release_path
 from lurker_build.common.records import read_json, sha256_file
 from lurker_build.common.retention import archives, attempt, expire, remove_tree
 from lurker_build.common.transport.collection_lock import collection_lock
+from .abort_recovery import collected_result
 
 
-def remove_build(roots, host, operation, origin, drop_package, package, token):
+def remove_build(roots, host, operation, origin, drop_package, package, token, abort_cleanup=None):
     # Executed as the SSH login. A reused host has no job for this retry.
     job = Path(roots["build_root"]) / operation
     if operation == origin and job.exists():
         request = json.loads((job / "request.json").read_text())
         terminal = json.loads((job / "terminal.json").read_text())
-        if (not token or request["token"] != token or terminal["operation"] != operation
-                or terminal["host"] != host or terminal["lock_retained"] or terminal["retained"]):
+        if terminal["lock_retained"] or terminal["retained"]:
+            import hashlib
+            if (not abort_cleanup or abort_cleanup != json.loads((job / "abort-cleanup.json").read_text())
+                    or abort_cleanup["terminal_sha256"] != hashlib.sha256((job / "terminal.json").read_bytes()).hexdigest()):
+                raise ValueError("Build worker still owns resources")
+        if not token or request["token"] != token or terminal["operation"] != operation or terminal["host"] != host:
             raise ValueError("Build worker still owns resources or identity changed")
         checkout = Path(roots["source_root"]) / operation
         if checkout.exists():
@@ -68,7 +73,7 @@ def retire_set(site, root, plan, protected):
             folder = root / "hosts" / name
             if not (folder / "collected.json").exists():
                 continue
-            item = read_json(folder / "collected.json")
+            item = collected_result(folder, read_json(folder / "collected.json"))
             origin = plan.get("reused", {}).get(name, plan)["operation"]
             release_path(release.parent, origin)
             if item["operation"] != origin or item["host"] != name or item["lock_retained"] or item["retained"]:
@@ -78,7 +83,8 @@ def retire_set(site, root, plan, protected):
             token = read_json(folder / "request.json")["token"] if origin == root.name else None
             drop = (name, origin) not in protected
             if token or drop:
-                jobs[name] = (item["identity"]["machine"], remove_build, root.name, origin, drop, item["package"], token)
+                jobs[name] = (item["identity"]["machine"], remove_build, root.name, origin, drop,
+                              item["package"], token, item.get("abort_cleanup"))
         if release.exists():
             manifest = read_json(release / "manifest.json")
             if manifest.get("build", root.name) != root.name or manifest["packages"] != packages:

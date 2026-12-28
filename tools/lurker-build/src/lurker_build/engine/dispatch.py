@@ -23,6 +23,7 @@ from lurker_build.common.records import atomic_json, read_json, sha256_file
 from lurker_build.common.source import private_directory, transfer_file
 from lurker_build.common.transport.ssh import SSH, RemoteCommandError, RemoteError, identify
 from lurker_build.common.validation import timestamp
+from .abort_recovery import recover, recoverable
 from .collect import collect
 from .retire import retire
 from .stage import BuildStopped, redact
@@ -240,6 +241,10 @@ def dispatch(root, plan, host, identity):
             retire(transport, request, job, source_root, result, timeout())
             save(scratch="removed")
         atomic_json(folder / "collected.json", result)
+        if "collect_until" in plan and recoverable(result):
+            lock = HostLock(transport, identity, request["token"], plan["operation"])
+            result = recover(transport, lock, request, job, result, roots["temp_root"], timeout())
+            save(lock=False, abort_cleanup=result["abort_cleanup"])
         if not result["lock_retained"] and not result.get("retained"):
             scratch = [work]
             if result["status"] == "PASS" and result.get("package"):
