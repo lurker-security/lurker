@@ -36,7 +36,7 @@ def qa_tools(version):
                                 if not path.startswith(("build/", "environment/")) and path != reader_bundle}}
 
 
-def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), selection=None):
+def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), selection=None, staging=None):
     hosts = sorted(site.hosts)
     if not hosts or not set(hosts).issubset(HOST_IDS):
         raise ValueError("package QA requires configured native targets")
@@ -113,7 +113,7 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
         if site.baseline_snapshot is not None:
             inputs["baseline.json"] = json_bytes(freeze_baseline(site.baseline_snapshot))
             plan["baseline_sha256"] = hashlib.sha256(inputs["baseline.json"]).hexdigest()
-        destination = root / (prefix + "s") / identifier
+        destination = (staging or root) / (prefix + "s") / identifier
         # Serialize registration with expiry. Never recreate a deleted release.
         with collection_lock(release.parent, wait=True):
             if not release.is_dir() or release.is_symlink():

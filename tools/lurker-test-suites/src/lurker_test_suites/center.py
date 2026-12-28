@@ -1,12 +1,13 @@
 """One file-backed command center shared by the CLI, TUI and loopback server."""
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.packages import read_release, release_path
-from lurker_lab.common.records import json_bytes, read_json
+from lurker_lab.common.records import json_bytes, read_json, sync_directory
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.suites.control import request_action
@@ -100,6 +101,15 @@ def resolve(site, job_id):
     return run, name
 
 
+def publish(source, destination, rollback):
+    private_directory(destination.parent)
+    if destination.is_symlink() or destination.exists():
+        raise ValueError("This round ID is already in use.")
+    source.rename(destination)
+    rollback.callback(destination.rename, source)
+    sync_directory(destination.parent)
+
+
 class Center:
     def __init__(self, config: Path):
         self.config = Path(config).absolute()
@@ -159,6 +169,7 @@ class Center:
             return self._submit(site, build, campaign, names, matrix)
 
     def _submit(self, site, build, campaign, names, matrix, retry=None):
+        initial = revision(site)
         catalog = Catalog(site)
         selected = catalog.select(campaign, names, matrix)
         require_idle(history(site), names)
@@ -175,14 +186,37 @@ class Center:
             if packages[target]["sha256"] != previous["package"] or recipes != previous["recipes"]:
                 raise ValueError("The package or test recipes changed. Start a new run instead.")
 
-        batches = []
-        for batch in partitions(site, names):
-            choices = {name: selected[name] for name in batch}
-            plan = catalog.plan(campaign, choices, complete=matrix is None)
-            root = prepare_qa(round_site(site, batch), build, **plan)
-            run = Run(site, root.name)
-            run.register(site, batch, campaign, catalog.campaigns[campaign]["label"], choices, retry_of)
-            batches.append(run)
+        release = release_path(site.roots["package_root"], build)
+        prepared = []
+        # Keep provisional archives private until every target has frozen successfully.
+        with (
+            TemporaryDirectory(prefix=".submission-", dir=site.roots["test_root"]) as directory,
+            ExitStack() as rollback,
+        ):
+            staging = Path(directory)
+            for batch in partitions(site, names):
+                choices = {name: selected[name] for name in batch}
+                plan = catalog.plan(campaign, choices, complete=matrix is None)
+                root = prepare_qa(round_site(site, batch), build, staging=staging, **plan)
+                pin = release / (".using-" + root.name)
+                rollback.callback(pin.unlink, missing_ok=True)
+                run = Run(site, root.name, staging=staging)
+                record = run.register(
+                    site, batch, campaign, catalog.campaigns[campaign]["label"], choices, retry_of
+                )
+                for name, item in record["jobs"].items():
+                    target = item["target"]
+                    expected = {key: catalog.cells[key][target].digest for key in choices[name]}
+                    if item["package"] != packages[target]["sha256"] or item["recipes"] != expected:
+                        raise ValueError(f"The package or recipes changed on {name} during preparation.")
+                prepared.append((run, Run(site, run.id)))
+            check_revision(read_site(site.path), initial)
+            for source, destination in prepared:
+                publish(source.root, destination.root, rollback)
+            for source, destination in prepared:
+                publish(source.directory, destination.directory, rollback)
+            rollback.pop_all()
+        batches = [run for _, run in prepared]
         # No worker can start before all the requested assignments are frozen.
         for run in batches:
             spawn(site, run)

@@ -127,9 +127,12 @@ def summarize(summary, rows, files, cutoff):
 
 
 class Run:
-    def __init__(self, site, identifier):
+    def __init__(self, site, identifier, *, staging=None):
         self.root = archive(site, identifier)
         self.directory = registry(site) / identifier
+        if staging:
+            self.root = staging / self.root.parent.name / identifier
+            self.directory = staging / "center" / identifier
         self.launch = self.root / "launch"
         self.id = identifier
 

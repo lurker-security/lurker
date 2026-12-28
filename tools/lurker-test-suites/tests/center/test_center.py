@@ -131,3 +131,64 @@ def test_reject_invalid_build_and_never_expand_empty_selections(center, lab):
     with pytest.raises(ValueError, match="differs"):
         center.submit(BUILD)
     assert center.overview()["jobs"] == []
+
+
+def test_preparation_failure_leaves_no_jobs_or_package_reservations(center, lab, monkeypatch):
+    from lurker_lab.suites.qa_planner import prepare_qa
+
+    center.update_host("add", "mirror", {"target": "debian", "ssh": "mirror", "output_root": "/lab"})
+    release = lab.roots["package_root"] / BUILD
+    attempts = []
+
+    def fail_second(site, build, **options):
+        attempts.append(list(site.hosts))
+        if len(attempts) == 2:
+            assert center.overview()["jobs"] == []
+            assert len(list(release.glob(".using-*"))) == 1
+            raise OSError("second archive unavailable")
+        return prepare_qa(site, build, **options)
+
+    with monkeypatch.context() as context:
+        context.setattr("lurker_test_suites.center.prepare_qa", fail_second)
+        with pytest.raises(OSError, match="second archive"):
+            center.submit(BUILD, "commands")
+    assert attempts == [["debian", "ubuntu"], ["debian"]]
+    assert center.overview()["jobs"] == []
+    assert not list(release.glob(".using-*"))
+    assert not list(lab.roots["test_root"].glob("pilots/pilot-*"))
+    assert len(center.submit(BUILD, "commands")) == 3
+
+
+def test_release_change_during_planning_rolls_back_instead_of_dispatching(center, lab, monkeypatch):
+    from lurker_lab.suites.qa_planner import prepare_qa
+
+    def change_package(site, build, **options):
+        (site.roots["package_root"] / build / "debian/fixture.deb").write_bytes(b"changed")
+        return prepare_qa(site, build, **options)
+
+    monkeypatch.setattr("lurker_test_suites.center.prepare_qa", change_package)
+    with pytest.raises(ValueError, match="package"):
+        center.submit(BUILD, "commands", ["debian"])
+    assert center.overview()["jobs"] == []
+    assert not list(lab.roots["package_root"].glob("*/.using-*"))
+
+
+def test_index_failure_rolls_back_only_this_submission(center, lab, monkeypatch):
+    from lurker_test_suites.center import publish
+
+    [existing] = center.submit(BUILD, "commands", ["ubuntu"])
+    release = lab.roots["package_root"] / BUILD
+    pin = release / (".using-" + existing["round"])
+    assert pin.is_file()
+
+    def fail_index(source, destination, rollback):
+        if destination.parent.name == "center":
+            raise OSError("index unavailable")
+        publish(source, destination, rollback)
+
+    monkeypatch.setattr("lurker_test_suites.center.publish", fail_index)
+    with pytest.raises(OSError, match="index unavailable"):
+        center.submit(BUILD, "commands", ["debian"])
+    assert center.overview()["jobs"] == [existing]
+    assert list(release.glob(".using-*")) == [pin]
+    assert [p.name for p in lab.roots["test_root"].glob("pilots/pilot-*")] == [existing["round"]]
