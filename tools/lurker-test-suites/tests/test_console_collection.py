@@ -591,6 +591,17 @@ class ConsoleCollectionControls(unittest.TestCase):
             context.enter_context(patch.object(subprocess, 'Popen', local_process))
             status = main(control.command)
             states = {host: read_json(control.root / 'launch' / host / 'state.json') for host in control.identities}
+            from lurker_test_suites.history import Run
+
+            indexed = Run(control.site, control.root.name)
+            self.assertEqual({job["host"] for job in indexed.jobs()}, set(HOST_IDS))
+            debian = indexed.detail("debian")
+            self.assertEqual(debian["status"], "passed")
+            self.assertTrue(debian["log"])
+            self.assertTrue(all(line.startswith("debian ") for line in debian["log"]))
+            case, = (row for row in debian["cases"] if not row["operation"])
+            self.assertEqual(case["status"], "PASS")
+            self.assertTrue(indexed.case_log("debian", case["key"]).startswith(case["key"] + "\n"))
             published = control.root / 'reports/1'
             self.assertEqual(control.downloads['transfer-debian.tar.gz'], 2)
             transfer, = (control.root / 'incoming/debian').iterdir()
@@ -633,6 +644,11 @@ class ConsoleCollectionControls(unittest.TestCase):
                 by_name = {case["key"].split("/")[0]: case for case in results["cases"]}
                 self.assertIn("Python", by_name["ubuntu"]["detail"])
                 self.assertEqual(by_name["fedora"]["first_step"], identifier)
+                self.assertEqual(indexed.detail("ubuntu")["status"], "incomplete")
+                failed_job = indexed.detail("fedora")
+                self.assertEqual(failed_job["status"], "failed")
+                self.assertTrue(failed_job["message"])
+                self.assertIn(identifier, indexed.case_log("fedora", by_name["fedora"]["key"]))
                 page = (published / 'report/index.html').read_text()
                 for cause in ("fixture-reader", "fixture-driver", "case-storage-capacity"):
                     self.assertIn(cause, page)
@@ -654,6 +670,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                 failed, = [row for row in first['cases'] if row['status'] == 'ERROR']
                 self.assertEqual(failed['reason'], 'COLLECTION_TIMEOUT')
                 self.assertTrue(failed['key'].startswith('netbsd/'))
+                self.assertEqual(indexed.detail("netbsd")["status"], "incomplete")
                 original = {path: sha256_file(path) for path in published.rglob('*') if path.is_file()}
                 withheld.clear()
                 cutoff += timedelta(seconds=61)
@@ -663,6 +680,8 @@ class ConsoleCollectionControls(unittest.TestCase):
                 self.assertEqual({path: sha256_file(path) for path in published.rglob('*') if path.is_file()}, original)
                 self.assertEqual(read_json(control.root / 'reports/2/results.json')['counts']['PASS'], 11)
                 published = control.root / 'reports/3'
+                self.assertEqual(indexed.detail("netbsd")["status"], "passed")
+                self.assertEqual(Path(indexed.detail("netbsd")["report"]), published / "report/index.html")
                 self.control_trace["late_outputs"] = {
                     str(path.relative_to(control.root)): sha256_file(path) for index in ("2", "3")
                     for path in (control.root / "reports" / index).rglob("*") if path.is_file()}
