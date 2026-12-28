@@ -1,4 +1,4 @@
-import type { Control, Host, Job, Kind, LogPage, Settings, State } from "./model"
+import type { Control, Host, Issue, Job, Kind, LogPage, Settings, State } from "./model"
 
 export class AccessError extends Error {}
 
@@ -45,6 +45,8 @@ export function createClient(token: string) {
       request<Job[]>("jobs", { kind, hosts, revision, upgrade }),
     control: (id: string, action: Control) =>
       request<Job>(`jobs/${encodeURIComponent(id)}/${action}`, {}),
+    issues: (id: string, signal?: AbortSignal) =>
+      request<Issue[]>(`jobs/${encodeURIComponent(id)}/issues`, undefined, signal),
     log: (id: string, page?: { before: number } | { after: number }, signal?: AbortSignal) => {
       const query = page
         ? "before" in page

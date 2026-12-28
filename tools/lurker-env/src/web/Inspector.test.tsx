@@ -74,6 +74,42 @@ test("shows pending checkpoint controls and API errors without optimistic state 
   expect(screen.getByText("Pausing")).toBeTruthy()
 })
 
+test("only loads the selected host's unmet checks when inspecting details", async () => {
+  const { client, open } = panel("blocked")
+  vi.mocked(client.issues).mockResolvedValue([
+    {
+      section: "Host",
+      name: "git",
+      status: "incompatible",
+      required: ">= 2.4",
+      found: "2.3",
+      action: "Check the configured tool path.",
+    },
+    {
+      section: "Packages",
+      name: "cmake",
+      status: "unchecked",
+      required: "installed",
+      found: "unchecked",
+      action: "",
+    },
+  ])
+  open()
+  expect(client.issues).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByText("Details"))
+  expect(await screen.findByText("Checks needing attention (1)")).toBeTruthy()
+  expect(screen.getByText("Host · git")).toBeTruthy()
+  const unchecked = screen.getByText("Unchecked (1)")
+  expect(unchecked.closest("details")?.open).toBe(false)
+  await userEvent.click(unchecked)
+  expect(unchecked.closest("details")?.open).toBe(true)
+  expect(screen.getByText("Packages · cmake")).toBeTruthy()
+  expect(screen.getByText("Required >= 2.4")).toBeTruthy()
+  expect(screen.getByText("Found 2.3")).toBeTruthy()
+  expect(screen.getByText("Check the configured tool path.")).toBeTruthy()
+  expect(client.issues).toHaveBeenCalledWith(job.id, expect.any(AbortSignal))
+})
+
 test("a lost worker reconnects to the same attempt before a retry is available", async () => {
   const { client, open } = panel("interrupted", true)
   open()

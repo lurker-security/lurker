@@ -67,6 +67,15 @@ export type Job = {
   code?: number
 }
 
+export type Issue = {
+  section: string
+  name: string
+  status: string
+  required: string
+  found: string
+  action: string
+}
+
 export type State = {
   hosts: Host[]
   jobs: Job[]

@@ -48,7 +48,10 @@ The CLI prints the admitted jobs, then returns. `status` lists attempts,
 `status JOB_ID` selects one and `logs JOB_ID -f` follows that host.
 Submission, status and control commands accept `--json`. Their exit code
 indicates whether the request succeeded. The job's own status records its
-outcome. The [foreground commands](TOOL.md#run-setup) wait for reports and
+outcome. For a failed or blocked attempt, `status JOB_ID` and the dashboards'
+Details views show unmet requirements, observed values and suggested fixes
+from the host report. Unchecked requirements follow the observed failures.
+The [foreground commands](TOOL.md#run-setup) wait for reports and
 keep their existing exit codes outside the queue.
 
 `tui`, `web` and `run setup` take `--repo PATH` and `--commit REVISION`.

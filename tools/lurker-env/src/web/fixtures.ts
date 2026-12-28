@@ -55,6 +55,7 @@ export function fakeClient(initial = state): Client {
     run: vi.fn().mockResolvedValue([job]),
     state: vi.fn().mockResolvedValue(initial),
     control: vi.fn().mockResolvedValue(job),
+    issues: vi.fn().mockResolvedValue([]),
     log: vi.fn().mockResolvedValue({ text: "ready", start: 0, end: 5, more: false }),
   }
 }

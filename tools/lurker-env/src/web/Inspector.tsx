@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   Maximize2,
   Minimize2,
@@ -15,7 +15,16 @@ import type { Client } from "./api"
 import { Dialog, Notice } from "./Dialog"
 import { Badge } from "./Jobs"
 import { Log } from "./Log"
-import { actions, active, kinds, platforms, type Control, type Job } from "./model"
+import {
+  actions,
+  active,
+  kinds,
+  platforms,
+  retryable,
+  type Control,
+  type Issue,
+  type Job,
+} from "./model"
 
 type Props = {
   client: Client
@@ -35,7 +44,59 @@ const labels = {
   reconnect: "Reconnect",
 }
 
-function Details({ job }: { job: Job }) {
+function Findings({ client, id }: { client: Client; id: string }) {
+  const [issues, setIssues] = useState<Issue[]>()
+  const [error, setError] = useState("")
+  useEffect(() => {
+    const request = new AbortController()
+    const { signal } = request
+    client
+      .issues(id, signal)
+      .then((rows) => {
+        if (!signal.aborted) setIssues(rows)
+      })
+      .catch((err: Error) => {
+        if (!signal.aborted) setError(err.message)
+      })
+    return () => request.abort()
+  }, [client, id])
+  if (error) return <Notice>Could not read the checklist. {error}</Notice>
+  if (!issues) return <p role="status">Reading checklist…</p>
+  return (
+    <>
+      <CheckList issues={issues.filter((issue) => issue.status !== "unchecked")} />
+      <CheckList issues={issues.filter((issue) => issue.status === "unchecked")} unchecked />
+    </>
+  )
+}
+
+function CheckList({ issues, unchecked = false }: { issues: Issue[]; unchecked?: boolean }) {
+  if (!issues.length) return null
+  return (
+    <details className="findings" open={!unchecked}>
+      <summary>
+        {unchecked ? "Unchecked" : "Checks needing attention"} ({issues.length})
+      </summary>
+      <ul>
+        {issues.map((issue, index) => (
+          <li key={index}>
+            <div>
+              <strong>
+                {issue.section} · {issue.name}
+              </strong>
+              {!unchecked && <span className="red">{issue.status}</span>}
+            </div>
+            {issue.required && <p>Required {issue.required}</p>}
+            {issue.found && issue.found !== issue.status && <p>Found {issue.found}</p>}
+            {issue.action && <p className="remedy">{issue.action}</p>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+function Details({ client, job }: { client: Client; job: Job }) {
   const date = (stamp: string | null) => (stamp ? new Date(stamp).toLocaleString() : "—")
   const facts = [
     ["Job ID", job.id],
@@ -54,6 +115,7 @@ function Details({ job }: { job: Job }) {
   return (
     <div className="metadata">
       <p>{job.detail}</p>
+      {retryable(job.status) && <Findings key={job.id} client={client} id={job.id} />}
       <dl>
         {facts.map(([key, value]) => (
           <div key={key}>
@@ -151,7 +213,7 @@ export function Inspector({ client, job, onClose, onChange, expanded, toggleExpa
         </button>
         <span title={job.detail}>{job.detail.split("\n")[0]}</span>
       </div>
-      {details ? <Details job={job} /> : <Log client={client} job={job} />}
+      {details ? <Details job={job} client={client} /> : <Log client={client} job={job} />}
       {confirm && (
         <Dialog
           title={`${labels[confirm]} ${kinds[job.kind]}?`}

@@ -581,6 +581,41 @@ progress::-moz-progress-bar {
 }
 .metadata p {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.findings {
+  margin-top: 12px;
+}
+.findings summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.findings ul {
+  padding: 0;
+  margin: 6px 0 0;
+  list-style: none;
+}
+.findings li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.findings li > div {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.findings li span {
+  text-transform: capitalize;
+}
+.findings p {
+  color: var(--muted);
+  margin-top: 3px;
+}
+.findings .remedy {
+  color: var(--text);
 }
 .metadata dl {
   margin-top: 15px;
