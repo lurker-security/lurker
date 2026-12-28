@@ -8,7 +8,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Select, SelectionList, Static
 
 from .dialogs import Popup
-from .widgets import ERRORS, build_label, busy, text
+from .widgets import ERRORS, build_label, text
 
 
 class HostPicker(Popup):
@@ -157,9 +157,8 @@ class LaunchPanel(Horizontal):
         self.reasons = []
         build = self.query_one("#build", Select).value
         current = next((b for b in self.data["builds"] if b["id"] == build), None)
-        reserved = {job["host"] for job in self.data["jobs"] if busy(job)}
         for host in self.data["hosts"]:
-            if host["id"] in reserved:
+            if host["reserved_by"]:
                 self.reasons.append(host["id"] + " reserved")
             elif current and host["target"] not in current["targets"]:
                 self.reasons.append(host["id"] + " missing package")

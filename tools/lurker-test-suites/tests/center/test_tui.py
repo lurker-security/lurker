@@ -324,3 +324,21 @@ def test_first_run_can_exit_or_load_an_existing_inventory(tmp_path, lab):
             assert center.config.read_bytes() == lab.path.read_bytes()
 
     asyncio.run(check())
+
+
+def test_reserved_host_opens_the_reserving_job_from_inventory(lab, run):
+    from lurker_test_suites.tui.dialogs import Inventory
+    from lurker_test_suites.tui.inspector import Inspector
+
+    async def check():
+        app = Console(Center(lab.path))
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press("f3", "e", "d")
+            assert isinstance(app.screen, Inventory)
+            await pilot.press("enter")
+            assert isinstance(app.screen, Inspector)
+            assert app.screen.identifier == run.id + ".debian"
+            await pilot.press("escape")
+            assert isinstance(app.screen, Inventory)
+
+    asyncio.run(check())

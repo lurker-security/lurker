@@ -160,7 +160,10 @@ class Console(App):
 
     @on(Table.RowSelected, "#jobs")
     def inspect_job(self, event):
-        self.push_screen(Inspector(event.row_key.value), lambda _: self.action_reload())
+        self.open_job(event.row_key.value, lambda _: self.action_reload())
+
+    def open_job(self, identifier, callback):
+        self.push_screen(Inspector(identifier), callback)
 
     def action_matrix(self):
         launcher = self.query_one(LaunchPanel)

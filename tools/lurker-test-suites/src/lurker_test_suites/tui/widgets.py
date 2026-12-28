@@ -9,7 +9,7 @@ from rich.text import Text
 from textual.theme import Theme
 from textual.widgets import DataTable
 
-from ..history import FINISHED, printable
+from ..history import printable
 
 THEMES = json.loads((Path(__file__).resolve().parents[3] / "conf/themes.json").read_text())
 ERRORS = (OSError, ValueError, TypeError, RuntimeError, KeyError, RecursionError, subprocess.SubprocessError)
@@ -45,10 +45,6 @@ def time_label(value):
 
 def build_label(value):
     return value[6:14] + " " + value[15:17] + ":" + value[17:19] + "Z " + value[23:30]
-
-
-def busy(job):
-    return job["status"] not in FINISHED or job.get("recovery_required")
 
 
 def status_text(job, palette):

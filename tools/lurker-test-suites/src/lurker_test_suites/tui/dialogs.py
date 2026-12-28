@@ -9,7 +9,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Checkbox, Input, Select, Static
 
-from .widgets import ERRORS, Table, busy, text
+from .widgets import ERRORS, Table, text
 
 
 class Popup(ModalScreen):
@@ -185,7 +185,6 @@ class Inventory(Popup):
             self.problem(error)
             self.data = None
             return
-        reserved = {job["host"] for job in self.data["jobs"] if busy(job)}
         self.query_one("#inventory", Table).populate(
             ("Host", "Platform", "SSH alias", "Status", "Remote workspace"),
             [
@@ -195,7 +194,7 @@ class Inventory(Popup):
                         text(h["id"]),
                         h["platform"],
                         text(h["ssh"]),
-                        "Reserved" if h["id"] in reserved else "Idle",
+                        "Reserved ↵" if h["reserved_by"] else "Idle",
                         text(h["output_root"]),
                     ),
                 )
@@ -212,7 +211,7 @@ class Inventory(Popup):
 
     @on(Table.RowSelected, "#inventory")
     def edit_row(self):
-        self.action_edit("edit")
+        self.action_edit("open")
 
     def action_edit(self, operation):
         if not self.data:
@@ -224,9 +223,14 @@ class Inventory(Popup):
             if not host:
                 self.problem("Select a host.")
                 return
-            if any(busy(job) and job["host"] == selected for job in self.data["jobs"]):
-                self.problem("Resolve this host's job before changing it.")
+            if host["reserved_by"]:
+                if operation == "open":
+                    self.app.open_job(host["reserved_by"], self.after_edit)
+                else:
+                    self.problem("This host is reserved. Press Enter to review its job.")
                 return
+            if operation == "open":
+                operation = "edit"
         self.app.push_screen(HostForm(operation, self.data, host), self.after_edit)
 
     async def after_edit(self, name):
