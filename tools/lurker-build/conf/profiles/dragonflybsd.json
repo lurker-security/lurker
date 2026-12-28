@@ -1,0 +1,15 @@
+{
+  "id": "dragonflybsd",
+  "release_pattern": "6\\.4(?:\\.[0-9]+)?-RELEASE(?:-p[0-9]+)?",
+  "tool_search": [
+    "/usr/local/go127/bin",
+    "/usr/local/go126/bin"
+  ],
+  "tools": {
+    "make": "/usr/local/bin/gmake",
+    "patch": "/usr/local/bin/gpatch"
+  },
+  "package_minimums": {
+    "expat": "2.7.2"
+  }
+}

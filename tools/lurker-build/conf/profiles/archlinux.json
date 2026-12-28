@@ -1,0 +1,7 @@
+{
+  "id": "archlinux",
+  "release_pattern": "",
+  "tool_search": [
+    "/usr/lib/jvm/default/bin"
+  ]
+}
