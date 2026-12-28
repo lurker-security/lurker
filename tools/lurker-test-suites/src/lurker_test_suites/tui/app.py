@@ -152,7 +152,17 @@ class Console(App):
         if self.data is None:
             return
         query = self.query_one("#job-search", Input).value.strip().casefold()
-        fields = ("id", "ssh", "platform", "status", "host_status", "campaign", "label", "build")
+        fields = (
+            "id",
+            "ssh",
+            "platform",
+            "status",
+            "host_status",
+            "campaign",
+            "label",
+            "build",
+            "build_file",
+        )
         jobs = [
             job
             for job in self.data["jobs"]
@@ -175,7 +185,7 @@ class Console(App):
                         f"{job['completed']}/{job['planned']}",
                         text(job["label"]),
                         time_label(job["created"]),
-                        build_label(job["build"]),
+                        text(job["build_file"]) if "build_file" in job else build_label(job["build"]),
                     ),
                 )
                 for job in jobs

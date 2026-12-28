@@ -132,3 +132,36 @@ def test_file_only_matrix_sends_only_the_marked_hosts_package(lab, tmp_path):
                 assert submit.call_args.kwargs["build"] is None
 
     asyncio.run(check())
+
+
+def test_terminal_finds_a_saved_file_and_names_it_when_retrying(lab, run):
+    async def check():
+        center = Center(lab.path)
+        app = Console(center)
+        overview = center.overview()
+        name = "candidate [12].deb"
+        failed = center.detail(run.id + ".debian") | {
+            "status": "failed",
+            "actions": ["retry"],
+            "build": "manual",
+            "build_file": name,
+            "package_bytes": 123,
+        }
+        overview["jobs"][0] = failed
+        with (
+            patch.object(center, "overview", return_value=overview),
+            patch.object(center, "detail", return_value=failed),
+        ):
+            async with app.run_test(size=(80, 24)) as pilot:
+                app.query_one("#job-search", Input).value = "Candidate"
+                await pilot.pause()
+                jobs = app.query_one("#jobs", Table)
+                assert jobs.row_count == 1 and jobs.get_row_at(0)[-1].plain == name
+                await pilot.press("enter")
+                info = str(app.screen.query_one("#info", Static).content)
+                assert name in info and "Package bytes   123" in info
+                await pilot.press("r")
+                prompt = " ".join(str(item.content) for item in app.screen.query(Static))
+                assert name in prompt and "saved copy" in prompt
+
+    asyncio.run(check())

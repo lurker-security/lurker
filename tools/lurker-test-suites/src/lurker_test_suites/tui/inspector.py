@@ -30,6 +30,8 @@ class Confirm(Popup):
         abort = self.control == "abort"
         title = ("Abort " if abort else "Retry ") + self.job["host"] + "?"
         message = "Create a new job for this host with its original cases and build."
+        if self.control == "retry" and self.job.get("build_file"):
+            message = "Run the original cases using the saved copy of this package."
         if self.control == "collect":
             title = "Resume collection for the entire round?"
             message = (
@@ -46,7 +48,7 @@ class Confirm(Popup):
         with VerticalScroll(classes="dialog"):
             yield Static(text(title), classes="heading")
             yield Static(text(message))
-            yield Static(text(self.job["build"]))
+            yield Static(text(self.job.get("build_file") or self.job["build"]))
             yield Static("")
             with Horizontal(classes="buttons"):
                 yield Button("Cancel", id="cancel", compact=True)
@@ -221,6 +223,8 @@ class Inspector(Popup):
             "platform",
             "campaign",
             "build",
+            "build_file",
+            "package_bytes",
             "created",
             "deadline",
             "started",
