@@ -241,17 +241,24 @@ def plain_ntfs_release(claim, backing):
 
 def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None, ufs1_formatter=None):
     import fcntl
+    import json
 
     native_filesystem = plain_native_filesystem(filesystem, native_filesystem)
     kernel_ntfs = native_filesystem in {'ntfs', 'ntfs3'}
     actions = {'prepare', 'observe', 'retire'}
-    if (not isinstance(request, dict) or set(request) != {'schema', 'lock', 'transaction', 'action'}
+    fields = {'schema', 'lock', 'transaction', 'action'}
+    resume_ntfs = isinstance(request, dict) and request.get('action') == 'resume-ntfs'
+    if resume_ntfs and native_filesystem == 'ntfs-3g':
+        fields.add('original')
+        actions.add('resume-ntfs')
+    if (not isinstance(request, dict) or set(request) != fields
             or type(request['schema']) is not int or request['schema'] != 1
             or not isinstance(request['transaction'], str) or re.fullmatch('[a-f0-9]{32}', request['transaction']) is None
             or request['action'] not in actions):
         raise ValueError('Plain Linux backing requires its fixed machine lock and transaction')
     owner = guard_owner(request['lock'])
-    action, transaction = request['action'], request['transaction']
+    action = 'retire' if resume_ntfs else request['action']
+    transaction = request['transaction']
     if filesystem == 'ufs1' and owner['host_id'] not in LINUX:
         raise ValueError('Plain UFS1 backing requires an assigned host')
     base = PLAIN_BASE if filesystem == 'btrfs' else PLAIN_BASE.with_name('plain-' + filesystem)
@@ -286,6 +293,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
         root_path(journal / 'guard')
         claim_path, opened_path, retired_path = (journal / name for name in ('claim.json', 'mounted.json', 'retired.json'))
         mountpoint, image = prefix / 'backing', journal / 'backing.img'
+        original = None
         if action == 'prepare':
             mountpoint.mkdir(mode=0o700)
             gid = pwd.getpwuid(owner['uid']).pw_gid
@@ -331,18 +339,29 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
             claim = load_json(root_path(claim_path).read_bytes())
             if (claim['lock'] != owner or claim['transaction'] != transaction
                     or claim['image'] != str(image) or claim['mountpoint'] != str(mountpoint)):
-                raise ValueError('Plain Btrfs directory differs from its original transaction')
+                raise ValueError(f'Plain {filesystem} directory differs from its original transaction')
+            if opened_path.exists():
+                original = load_json(root_path(opened_path).read_bytes())
+            if resume_ntfs:
+                if (not isinstance(original, dict) or original['status'] != 'ready'
+                        or original['transaction'] != transaction or original['backing']['mount']['filesystem'] != 'fuseblk'
+                        or json.dumps(original, sort_keys=True) != json.dumps(request['original'], sort_keys=True)):
+                    raise ValueError('Retained NTFS-3G backing differs from the original ready record')
+                if plain_mount_row(claim['mountpoint']) is not None:
+                    raise ValueError('Retained NTFS-3G backing has a current mount')
             if action == 'retire' and retired_path.exists():
                 receipt = load_json(root_path(retired_path).read_bytes())
                 if (os.path.lexists(image) or os.path.lexists(mountpoint)
                         or receipt['transaction'] != transaction or receipt['status'] != 'retired'):
-                    raise ValueError('Retired Btrfs backing reappeared')
+                    raise ValueError(f'Retired {filesystem} backing reappeared or its receipt changed')
+                if resume_ntfs and (receipt['release']['kernel_loops'] != 0 or receipt['release']['process_references'] != 0):
+                    raise ValueError('Retired NTFS-3G backing lacks a clean release record')
                 guard_owner(owner)
                 return receipt
-        original = load_json(root_path(opened_path).read_bytes()) if action != 'prepare' and opened_path.exists() else None
         if storage_source_record(image.lstat()) != claim['source']:
-            raise ValueError('Plain Btrfs backing file changed its original identity')
-        row = plain_mount_row(claim['mountpoint'])
+            raise ValueError(f'Plain {filesystem} backing file changed its original identity')
+        # A retry of an already unmounted fixture never has authority to unmount.
+        row = None if resume_ntfs else plain_mount_row(claim['mountpoint'])
         if action == 'retire':
             observation = original['backing'] if original is not None else None
             if (filesystem == 'ntfs' and observation is not None
@@ -355,7 +374,7 @@ def plain_btrfs_operation(request, *, filesystem='btrfs', native_filesystem=None
                 observation = plain_backing_observation(claim, row, filesystem, native_filesystem=native_filesystem,
                                                        require_private_root=not unpublished, allow_readonly=original is None)
                 if original is not None and original['backing'] != observation:
-                    raise ValueError('Plain Btrfs backing changed before its ordinary unmount')
+                    raise ValueError(f'Plain {filesystem} backing changed before its ordinary unmount')
                 if filesystem != 'zfs':
                     storage_native_command(journal, 'unmount-' + filesystem, [plain_tool('umount'), str(mountpoint)])
             if filesystem == 'zfs':

@@ -170,3 +170,49 @@ class PlainNtfsRetirement(unittest.TestCase):
             self.retire()
         self.scan.assert_called_once()
         self.assert_retained()
+
+    def test_recovery_requires_exact_ntfs_3g_record_and_never_unmounts(self):
+        self.request['action'] = 'resume-ntfs'
+        with self.assertRaises(ValueError):
+            self.retire()
+        self.request['original'] = self.ready
+        with self.assertRaises(ValueError):
+            self.retire('ntfs3')
+        with self.assertRaisesRegex(ValueError, 'current mount'):
+            self.retire()
+        self.row = None
+        self.request['original'] = self.ready | dict(backing=dict(loop=self.loop))
+        with self.assertRaisesRegex(ValueError, 'ready record'):
+            self.retire()
+        self.request['original'] = self.ready
+        (self.journal / 'mounted.json').unlink()
+        with self.assertRaisesRegex(ValueError, 'ready record'):
+            self.retire()
+        self.unmount.assert_not_called()
+        self.scan.assert_not_called()
+        self.probe.assert_not_called()
+        self.assert_retained()
+
+    def test_recovery_rechecks_release_and_replays_only_its_own_receipt(self):
+        self.row = None
+        self.request.update(action='resume-ntfs', original=self.ready)
+        self.probe.side_effect = [self.loop, None, None]
+        receipt = self.retire()
+        self.assertEqual(receipt['status'], 'retired')
+        self.assertEqual(self.retire(), receipt)
+        self.request['original'] = self.ready | dict(schema=True)
+        with self.assertRaisesRegex(ValueError, 'ready record'):
+            self.retire()
+        self.request['original'] = self.ready
+        record = self.journal / 'retired.json'
+        record.write_text(json.dumps(receipt | dict(release=dict(kernel_loops=1, process_references=0))))
+        with self.assertRaisesRegex(ValueError, 'clean release'):
+            self.retire()
+        record.write_text(json.dumps(receipt))
+        self.image.write_bytes(b'replacement')
+        with self.assertRaisesRegex(ValueError, 'reappeared'):
+            self.retire()
+        self.assertEqual(self.image.read_bytes(), b'replacement')
+        self.unmount.assert_not_called()
+        self.sleep.assert_called_once()
+        self.scan.assert_called_once()

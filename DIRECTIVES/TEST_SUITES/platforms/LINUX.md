@@ -35,6 +35,9 @@ device, inode and full loop identity on each poll. Never force a detach.
 Check all loop and process references, then recheck the loop, machine
 lock, image identity and original empty, unmounted directory before
 removal. Retain the fixture on timeout, reuse or any uncertain result.
+Resume retirement only when the saved ready observation matches the
+protected mount record and the mount is absent. Recovery never unmounts
+a replacement. A repeated request verifies the existing retirement receipt.
 
 For [experimental writes](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths),
 use disposable file images. Apply V01 with the kernel
