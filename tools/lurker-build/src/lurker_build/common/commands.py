@@ -102,7 +102,9 @@ def stop_group(child):
         # Let native wrappers cancel and reap their own stages before escalation.
         time.sleep(2)
         os.killpg(child.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
+        # Darwin can return EPERM when TERM already stopped the group.
+        # Only a reaped child and ESRCH on the final probe prove cleanup.
         pass
     except OSError:
         return False

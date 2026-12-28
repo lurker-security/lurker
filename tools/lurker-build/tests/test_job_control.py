@@ -9,8 +9,9 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import Mock, patch
 
-from lurker_build.common.commands import utc_now, utc_text
+from lurker_build.common.commands import stop_group, utc_now, utc_text
 from lurker_build.common.control import ACK, deliver, read
 from lurker_build.engine.stage import BuildStopped, Stage
 
@@ -49,6 +50,15 @@ class ControlTests(unittest.TestCase):
         deliver(self.job, value)
         if action != "abort":
             wait_for(lambda: read(self.job, ACK) == value)
+
+    def test_mac_denied_escalation_requires_reaping_and_an_absent_group(self):
+        for probe, stopped in ((ProcessLookupError(), True), (PermissionError(), False), (None, False)):
+            child = Mock(pid=123, returncode=None)
+            with (self.subTest(probe=probe), patch("os.getpgid", return_value=child.pid),
+                  patch("time.sleep"), patch("os.killpg", side_effect=[None, None, PermissionError(), probe]) as send):
+                self.assertEqual(stop_group(child), stopped)
+                child.wait.assert_called_once_with(timeout=3)
+                self.assertEqual(send.call_args.args, (child.pid, 0))
 
     def test_pause_resume_abort_while_running_and_no_unrelated_signals(self):
         other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
