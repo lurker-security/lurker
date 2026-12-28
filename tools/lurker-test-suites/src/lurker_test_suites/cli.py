@@ -20,6 +20,9 @@ def add_commands(commands):
     )
     init.add_argument("--parallel-hosts", type=int, default=11)
 
+    tui = command("tui", "open the terminal command center")
+    tui.add_argument("--theme", help="initial palette, for example solarized-light")
+
     web = command("web", "start the local browser command center")
     web.add_argument(
         "--port", type=int, default=8765, help="loopback port (default 8765, use 0 for automatic)"
@@ -101,6 +104,13 @@ def execute(args):
     if action == "init":
         site = initialize(args.config, args.output_root.expanduser(), args.parallel_hosts)
         data = {"config": str(site.path), "output_root": str(site.output_root)}
+    elif action == "tui":
+        from .tui.app import THEMES, Console
+
+        if args.theme and args.theme not in THEMES:
+            raise ValueError("Available themes include " + ", ".join(THEMES))
+        Console(center, args.theme).run()
+        return 0
     elif action == "web":
         from .web import serve
 

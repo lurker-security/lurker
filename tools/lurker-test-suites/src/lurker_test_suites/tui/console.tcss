@@ -1,0 +1,50 @@
+Screen {
+  background: $background;
+  color: $foreground;
+}
+#brand {
+  background: $surface;
+  height: 3;
+  padding: 1 2;
+}
+#title {
+  color: $primary;
+  text-style: bold;
+  width: 1fr;
+  height: 1;
+}
+#connection {
+  color: $success;
+  width: auto;
+  padding: 0 2;
+}
+#theme {
+  width: 22;
+}
+#summary {
+  height: 2;
+  padding: 0 2;
+  margin-top: 1;
+  text-style: bold;
+}
+DataTable {
+  height: 1fr;
+  margin: 0 1;
+  background: $surface;
+}
+DataTable > .datatable--header {
+  background: $panel;
+  color: $foreground;
+  text-style: bold;
+}
+DataTable:focus > .datatable--cursor {
+  background: $primary 28%;
+  color: $foreground;
+  text-style: bold;
+}
+#message {
+  color: $text-muted;
+  padding: 1 2;
+  height: auto;
+  max-height: 5;
+}

@@ -1,0 +1,143 @@
+"""Keyboard and mouse access to the same durable jobs as the other clients."""
+
+import asyncio
+from typing import ClassVar
+
+from lurker_lab.common.records import atomic_json
+from textual import on, work
+from textual.app import App, ComposeResult
+from textual.containers import Horizontal
+from textual.widgets import Footer, Select, Static
+
+from ..history import FINISHED, optional, registry
+from .widgets import (
+    ERRORS,
+    THEMES,
+    Table,
+    build_label,
+    status_text,
+    text,
+    theme,
+    time_label,
+)
+
+
+class Console(App):
+    TITLE = "Lurker Test Suites"
+    CSS_PATH = "console.tcss"
+    ENABLE_COMMAND_PALETTE = False
+    BINDINGS: ClassVar = [
+        ("f4", "appearance", "Theme"),
+        ("f5", "reload", "Refresh"),
+        ("q", "quit", "Quit"),
+    ]
+
+    def __init__(self, center, initial_theme=None):
+        super().__init__()
+        self.center = center
+        self.preferences = registry(center.site()) / "terminal.json"
+        self.palette = initial_theme or (optional(self.preferences) or {}).get("theme")
+        if self.palette not in THEMES:
+            self.palette = "material-dark"
+        for key in THEMES:
+            self.register_theme(theme(key))
+        self.theme = "lts-" + self.palette
+        self.data = None
+        self.offline = True
+        self.loading = False
+
+    def compose(self) -> ComposeResult:
+        with Horizontal(id="brand"):
+            yield Static("Lurker  /  Test Suites", id="title")
+            yield Static("Connecting…", id="connection")
+            yield Select(
+                [(value["name"], key) for key, value in THEMES.items()],
+                value=self.palette,
+                allow_blank=False,
+                compact=True,
+                id="theme",
+            )
+        yield Static("Job overview", id="summary")
+        yield Table("jobs")
+        yield Static("", id="message")
+        yield Footer()
+
+    async def on_mount(self):
+        self.home_screen = self.screen
+        await self.sync()
+        self.set_interval(2.5, self.poll)
+        self.query_one("#jobs").focus()
+
+    def poll(self):
+        if self.screen is self.home_screen and not self.loading:
+            self.action_reload()
+
+    @work(group="refresh")
+    async def action_reload(self):
+        await self.sync()
+
+    async def sync(self):
+        if self.loading:
+            return
+        self.loading = True
+        try:
+            data = await asyncio.to_thread(self.center.overview)
+            if self.screen is not self.home_screen:
+                return
+            reconnect = self.offline
+            self.offline = False
+            self.query_one("#connection", Static).update(f"● Live   {len(data['hosts'])} hosts")
+            if data != self.data or reconnect:
+                self.data = data
+                self.render_data()
+        except ERRORS as error:
+            self.offline = True
+            self.query_one("#connection", Static).update("Disconnected")
+            self.query_one("#message", Static).update(text(error))
+        finally:
+            self.loading = False
+
+    def render_data(self):
+        jobs = self.data["jobs"]
+        active = sum(j["status"] not in FINISHED and j["status"] != "interrupted" for j in jobs)
+        passed = sum(j["status"] == "passed" for j in jobs)
+        self.query_one("#summary", Static).update(
+            f"Job overview    {len(jobs)} total    {active} active    {passed} passed    {len(jobs) - active - passed} need attention"
+        )
+        self.query_one("#jobs", Table).populate(
+            ("Host", "Status", "Progress", "Campaign", "Submitted", "Build"),
+            [
+                (
+                    job["id"],
+                    (
+                        text(job["host"]),
+                        status_text(job, THEMES[self.palette]),
+                        f"{job['completed']}/{job['planned']}",
+                        text(job["label"]),
+                        time_label(job["created"]),
+                        build_label(job["build"]),
+                    ),
+                )
+                for job in jobs
+            ],
+        )
+        message = "Times shown in the local timezone." if jobs else "No jobs yet."
+        self.query_one("#message", Static).update(message)
+
+    def action_appearance(self):
+        picker = self.query_one("#theme", Select)
+        picker.focus()
+        picker.expanded = True
+
+    @on(Select.Changed, "#theme")
+    def change_theme(self, event):
+        if event.value not in THEMES or event.value == self.palette:
+            return
+        self.palette = event.value
+        self.theme = "lts-" + self.palette
+        try:
+            atomic_json(self.preferences, {"theme": self.palette})
+        except OSError as error:
+            self.notify(str(error), severity="error")
+        if self.data:
+            self.render_data()
