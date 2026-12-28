@@ -10,9 +10,8 @@ import unittest
 from dataclasses import replace
 from unittest.mock import patch
 
-import historical_tools  # noqa: F401
+from historical_tools import source_test_archive
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.common.source import package_tools
 from lurker_lab.build.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.recipes.source_recipes import bounded_close_recipe
@@ -176,9 +175,9 @@ class WorkspaceAdapterTests(unittest.TestCase):
                    "tree": subprocess.check_output([self.git, "-C", str(self.source), "rev-parse", "HEAD^{tree}"], text=True).strip()}
         self.product = product
         archive = self.root / "tools.zip"
-        packaged = package_tools(archive)
+        digest = source_test_archive(archive)
         self.inputs = replace(self.inputs, product=product, tools=self.inputs.tools | {"python": sys.executable},
-                              tools_archive=archive, tools_sha256=packaged["sha256"])
+                              tools_archive=archive, tools_sha256=digest)
 
     def test_script_tests_record_each_result_with_the_frozen_helper_archive(self):
         self.script_fixture('import unittest\nclass Cases(unittest.TestCase):\n def test_pass(self): self.assertEqual(1,1)\n')
