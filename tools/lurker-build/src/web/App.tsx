@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { LayoutDashboard, Server, RefreshCw } from "lucide-react";
 import { type Api } from "./api";
-import { ThemePicker, ErrorNotice, Dialog, Close } from "./ui";
+import { ThemePicker, ErrorNotice } from "./ui";
 import { Hosts, HostForm } from "./Hosts";
 import { Overview } from "./Overview";
-import { Status, Progress } from "./jobs";
+import { Inspector } from "./Inspector";
 import { useCenter } from "./useCenter";
 
 export function App({ api }: { api: Api }) {
@@ -83,16 +83,16 @@ export function App({ api }: { api: Api }) {
               onOpen={(j) => setJobId(j.id)}
             />
           ))}
-        {job && (
-          <Dialog label="Job details" onClose={() => setJobId("")}>
-            <div className="form-title">
-              <h2>{job.host}</h2>
-              <Close onClick={() => setJobId("")} />
-            </div>
-            <Status job={job} />
-            <Progress job={job} />
-            <code className="job-id">{job.id}</code>
-          </Dialog>
+        {job && data && (
+          <Inspector
+            key={job.id}
+            data={data}
+            api={api}
+            job={job}
+            refresh={refresh}
+            offline={!!error}
+            onOpen={setJobId}
+          />
         )}
       </main>
     </>
