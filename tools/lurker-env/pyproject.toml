@@ -3,7 +3,7 @@ name = "lurker-env"
 version = "0.1.0"
 description = "Manage Lurker development environments over SSH"
 requires-python = ">=3.11"
-dependencies = ["PyYAML>=6", "tomlkit>=0.13"]
+dependencies = ["PyYAML>=6", "tomlkit>=0.13", "aiohttp>=3.11,<4"]
 
 [project.optional-dependencies]
 ansible = ["ansible"]

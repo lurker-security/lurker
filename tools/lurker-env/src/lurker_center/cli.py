@@ -15,7 +15,19 @@ def add_source_arguments(parser):
     parser.add_argument("--commit", default="HEAD", help="product revision pinned when setup is submitted")
 
 
+def web_client(args):
+    from .web import launch
+
+    return launch(args)
+
+
 def register(commands):
+    web = commands.add_parser("web", help="serve the command center on loopback")
+    add_site_argument(web)
+    add_source_arguments(web)
+    web.add_argument("--port", type=int, default=8765, help="local port, 0 to select a free port")
+    web.set_defaults(handler=web_client)
+
     run = commands.add_parser("run", help="queue jobs that continue after disconnect")
     run.add_argument("kind", choices=KINDS)
     selection = run.add_mutually_exclusive_group(required=True)
