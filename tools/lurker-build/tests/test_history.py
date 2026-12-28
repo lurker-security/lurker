@@ -99,6 +99,27 @@ class HistoryTests(unittest.TestCase):
         self.site = hosts.edit(self.config, "remove", "debian", {})
         self.assertEqual(self.item()["actions"], [])
 
+    def test_refresh_reuses_only_unchanged_reports_and_rechecks_dispatch_state(self):
+        path = self.root / "results.json"
+        result = {"status": "FAIL", "problem": "build failed"}
+        record = {"operation": self.root.name, "hosts": {"debian": result}}
+        atomic_json(path, record)
+        with patch.object(history, "bounded_regular_file", wraps=history.bounded_regular_file) as read:
+            self.assertEqual(self.item()["actions"], ["retry"])
+            atomic_json(self.folder / "progress.json", {"lock": True})
+            self.assertEqual(self.item()["actions"], ["collect"])
+            self.assertEqual(sum(call.args[0] == path for call in read.call_args_list), 1)
+        result.update(status="PASS", problem="", package={"path": "debian/package.deb"})
+        atomic_json(path, record)
+        self.assertEqual(self.item()["status"], "PASS")
+        self.assertEqual(self.item()["package"], "debian/package.deb")
+        path.write_text("{}")
+        items, warnings = history.jobs(self.site)
+        self.assertEqual(items, [])
+        self.assertIn("differ", warnings[0])
+        path.unlink()
+        self.assertEqual(self.item()["status"], "INTERRUPTED")
+
     def test_completed_progress_counts_only_the_targets_actual_stages(self):
         for controls, mac, other in (([], 1, 2), (["B01", "B02", "B03", "R05"], 3, 4)):
             result = {"status": "PASS"}

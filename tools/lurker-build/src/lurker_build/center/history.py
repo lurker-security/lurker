@@ -5,6 +5,7 @@ import os
 import re
 import stat
 import time
+from functools import lru_cache
 
 from ..common import control
 from ..common.console import clean
@@ -154,15 +155,40 @@ def describe_job(root, plan, name, owner, published, configured):
     }
 
 
+@lru_cache(maxsize=256)
+def _published(path, names, stamp):
+    """Cache only summary fields. Full reports can contain megabytes of command evidence."""
+    results = load_json(bounded_regular_file(path, 64 * 1024**2))
+    if results.get("operation") != path.parent.name or results["hosts"].keys() != set(names):
+        raise ValueError("Build results differ from the frozen plan")
+    summaries = {}
+    for name, item in results["hosts"].items():
+        if item["status"] not in FINISHED:
+            raise ValueError("Invalid published Build status")
+        summaries[name] = {
+            "status": item["status"],
+            "lock_retained": bool(item.get("lock_retained")),
+            "collection_error": (item.get("collection_error") or "")[:4096],
+            "problem": (item.get("problem") or "")[:4096],
+            "package": {"path": (item.get("package") or {}).get("path", "")[:512]},
+            "stages": [{"status": stage["status"]} for stage in item.get("stages", ())],
+        }
+    return summaries
+
+
 def operation_jobs(site, root, plan):
     owner = collecting(root)
-    results = optional(root / "results.json", 64 * 1024**2)
-    if results and (results.get("operation") != root.name or results["hosts"].keys() != plan["hosts"].keys()):
-        raise ValueError("Build results differ from the frozen plan")
-    return [
-        describe_job(root, plan, name, owner, results.get("hosts", {}), name in site.hosts)
-        for name in ordered_hosts(plan["hosts"])
-    ]
+    names = tuple(ordered_hosts(plan["hosts"]))
+    path = root / "results.json"
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        published = {}
+    else:
+        # Recollection publishes by atomic replacement. Also detect in-place edits.
+        stamp = (info.st_dev, info.st_ino, info.st_size, info.st_ctime_ns, info.st_mtime_ns)
+        published = _published(path, names, stamp)
+    return [describe_job(root, plan, name, owner, published, name in site.hosts) for name in names]
 
 
 def jobs(site):
@@ -170,7 +196,7 @@ def jobs(site):
     for root in reversed(archives(build_base(site), "build")):
         try:
             items.extend(operation_jobs(site, root, read_metadata(root)))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as error:
             # A damaged or concurrently expired archive cannot hide other jobs.
             if root.exists():
                 warnings.append(f"{root.name}  {clean(error)[:240]}")
