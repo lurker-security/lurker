@@ -35,5 +35,10 @@ Screen { background: $background; color: $foreground; }
 .toolbar Button:disabled { opacity: 45%; }
 .toolbar Button:focus, #header Button:focus { text-style: bold reverse; }
 .toolbar Button:hover, #header Button:hover { text-style: underline; }
-#appearance { color: $primary; }
+/* Keep controls still and fully visible when their labels change. */
+#run_selected { min-width: 14; }
+#pause { min-width: 8; }
+#retry { min-width: 11; }
+#expand { min-width: 9; }
+#header #appearance { min-width: 17; color: $primary; }
 Footer { height: 1; background: $panel; }

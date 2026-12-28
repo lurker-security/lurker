@@ -18,6 +18,29 @@ def test_terminal_client_cli_uses_requested_site_and_revision(workspace):
         assert app.center.path == workspace.path and app.center.commit == "branch"
 
 
+def test_terminal_controls_fit_longer_labels_after_mount(workspace):
+    async def exercise():
+        app = CommandCenter(workspace)
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            labels = {
+                "run_selected": "Run job (11)",
+                "pause": "Resume",
+                "retry": "Reconnect",
+                "expand": "Restore",
+                "appearance": "Solarized Light",
+            }
+            for name, label in labels.items():
+                app.query_one("#" + name, Button).label = label
+            await pilot.pause()
+            for name, label in labels.items():
+                button = app.query_one("#" + name, Button)
+                assert label in button.render_line(0).text
+                assert button.region.right <= 80
+
+    asyncio.run(exercise())
+
+
 def test_terminal_ssh_editor_and_theme_selection(tmp_path):
     center = Center(tmp_path / "site.toml")
 
