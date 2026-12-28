@@ -4,7 +4,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from lurker_env.common.checks.filesystem_probes import UFS2_SOURCE as SOURCE
 from lurker_env.common.dependencies import inputs as release_inputs
 from lurker_env.common.downloads import extract_sdk, fetch_pinned
 from lurker_env.common.recipes.linux_experimental import source_record
