@@ -7,7 +7,7 @@ import pytest
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
 from lurker_lab.suites.control import request_action
 from lurker_lab.suites.coordinator import collect_round
-from lurker_test_suites.history import Run, archive, log_tail
+from lurker_test_suites.history import Run, archive, log_tail, summarize
 
 
 def test_persist_lifecycle_and_read_the_real_host_report(lab, run):
@@ -44,6 +44,7 @@ def test_persist_lifecycle_and_read_the_real_host_report(lab, run):
     assert [j["status"] for j in restored.jobs()] == ["aborted", "incomplete"]
     detail = restored.detail("ubuntu")
     assert detail["counts"]["BLOCKED"] == 1
+    assert detail["completed"] == 0 and detail["planned"] == 3
     assert Path(detail["report"]).is_file()
     assert {r["id"] for r in detail["cases"]} == {"S01", "B05", "B06"}
     with pytest.raises(ValueError, match="no retained"):
@@ -82,3 +83,14 @@ def test_round_ids_cannot_select_arbitrary_paths(lab):
     for identifier in ("../test", "pilot-abc", "round-20260101T000000Z-" + "b" * 32 + "/.."):
         with pytest.raises(ValueError):
             archive(lab, identifier)
+
+
+def test_only_verified_terminal_outcomes_contribute_to_progress():
+    rows = [
+        {"id": "S01", "status": status, "receipt_sha256": receipt}
+        for receipt in (None, "a" * 64)
+        for status in ("PASS", "FAIL", "BLOCKED", "NOT APPLICABLE", "NOT RUN", "RUNNING", "ERROR")
+    ]
+    summary = {"verdict": "FAIL", "counts": {}, "cleanup": "clean"}
+    _, detail = summarize(summary, rows, {}, "cutoff")
+    assert detail["completed"] == 4

@@ -103,7 +103,11 @@ def summarize(summary, rows, files, cutoff):
         item["operation"] = row["id"] in OPERATIONS
         item["log"] = files[row["log"]] if row.get("log") else None
         cases.append(item)
-    completed = sum(row["status"] not in {"NOT RUN", "RUNNING", "ERROR"} for row in rows)
+    # A preflight block or a configured exclusion can appear even if the worker never started.
+    completed = sum(
+        bool(row.get("receipt_sha256")) and row["status"] in {"PASS", "FAIL", "BLOCKED", "NOT APPLICABLE"}
+        for row in rows
+    )
     issue = next(
         (
             row
