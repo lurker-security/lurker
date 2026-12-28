@@ -18,7 +18,7 @@ from lurker_build.common.capacity import allocation_capacity
 from lurker_build.common.commands import utc_now, utc_text
 from lurker_build.common.inventory import HOST_IDS, ordered_hosts
 from lurker_build.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
-from lurker_build.common.records import atomic_json, json_bytes, load_json, read_json, sha256_file
+from lurker_build.common.records import atomic_json, bounded_regular_file, json_bytes, load_json, read_json, sha256_file
 from lurker_build.common.source import bundle_source, package_tools, private_directory, worker_tools
 from lurker_build.common.version import tools_identity
 from .netbsd_build import hammer2_path
@@ -187,16 +187,25 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
     return root / identifier
 
 
-def read_plan(root):
+def read_metadata(root):
+    """Read the frozen plan once. History polling must not hash the Git bundle."""
     root = Path(root)
-    if sha256_file(root / "plan.json") != read_json(root / "plan-sha256.json")["sha256"]:
+    data = bounded_regular_file(root / "plan.json", 8 * 1024**2)
+    digest = load_json(bounded_regular_file(root / "plan-sha256.json", 1024))
+    if hashlib.sha256(data).hexdigest() != digest["sha256"]:
         raise ValueError("Build request changed after dispatch")
-    plan = read_json(root / "plan.json")
+    plan = load_json(data)
     names = ordered_hosts(plan["hosts"])
     if (plan["operation"] != root.name or plan["schema"] != 1 or not isinstance(plan["hosts"], dict)
             or any(plan["hosts"][name]["id"] != name for name in names)
             or not set(plan.get("reused", {})).issubset(names)):
         raise ValueError("invalid Build request")
+    return plan
+
+
+def read_plan(root):
+    root = Path(root)
+    plan = read_metadata(root)
     for name, field in (("tools.zip", "tools"), ("source.bundle", "product")):
         path = root / name
         if (path.is_symlink() or not path.is_file() or path.stat().st_size != plan[field]["bytes"]
