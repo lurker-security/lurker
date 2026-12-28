@@ -28,7 +28,6 @@ uv sync --locked --project tools/lurker-test-suites
   for tool in lurker-env lurker-build lurker-test-suites; do
     cp -n "tools/$tool/conf/examples/site.toml" "tools/$tool/conf/site.toml"
   done
-  cp -n tools/lurker-env/ansible/ansible.cfg.example tools/lurker-env/ansible/ansible.cfg
 )
 ```
 
