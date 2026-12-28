@@ -1,4 +1,4 @@
-"""Exercise the Test Suites checkout without any sibling tools."""
+"""Test Suites own their dependencies and use the product checkout for Git history."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -26,22 +26,26 @@ def test_private_sources_and_fixtures_never_depend_on_a_sibling_tool(tmp_path):
 
 
 def test_only_runtime_and_registered_assets_enter_the_worker(tmp_path):
-    # A detached, clean project suffices. Never pick up an operator site in conf/.
-    package = tmp_path / "src/lurker_lab"
+    # The repository lives above tools/. The operator inventory stays out of the archive.
+    project = tmp_path / "tools/lurker-test-suites"
+    package = project / "src/lurker_lab"
     package.mkdir(parents=True)
     (package / "__init__.py").write_bytes(b"")
-    (tmp_path / "conf").mkdir()
-    (tmp_path / "conf/site.toml").write_text("private")
+    (project / "conf").mkdir()
+    (project / "conf/site.toml").write_text("private")
     for path in assets.ASSETS.values():
-        fixture = tmp_path / path
+        fixture = project / path
         fixture.parent.mkdir(exist_ok=True)
         fixture.write_text(path)
     for args in (["init", "-q"], ["add", "."],
                  ["-c", "user.name=Local fixture", "-c", "user.email=local@invalid", "commit", "-qm", "Initial"]):
         subprocess.run(["git", *args], cwd=tmp_path, check=True)
+    assert not (project / ".git").exists()
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
     with (patch.object(version, "__file__", str(package / "common/version.py")),
           patch.object(source, "__file__", str(package / "common/source.py"))):
         identity = version.tools_identity("qa")
+        assert identity["commit"] == revision
         assert set(identity["files"]) == set(assets.ASSETS) | {"__init__.py"}
         source.package_tools(tmp_path / "tools.zip", identity)
         with ZipFile(tmp_path / "tools.zip") as archive:
