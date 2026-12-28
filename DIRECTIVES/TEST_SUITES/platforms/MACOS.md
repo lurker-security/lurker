@@ -7,6 +7,11 @@ Use the installed arm64 CLI from the published DMG.
 Use [macFUSE for VeraCrypt and local FUSE-T FSKit for directory engines](../../ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes).
 Record the backing driver and the plaintext mount driver independently.
 
+For V01 VeraCrypt Btrfs and XFS and both M02 variants, preflight checks the
+[installed macFUSE 3 signature](../../ENVIRONMENT_SETUP/native/macos/lkl-macfuse.md#check-the-installed-library).
+If verification fails, only those cases block on `macos.macfuse3-runtime`
+before starting the guardian or requesting credentials.
+
 Apply the [physical Mac safeguards](../SCOPE.md#protect-the-physical-mac) to all cases.
 Include refusal, missing-dependency and worker recovery tests. Verify each expected
 refusal and the preserved data.
