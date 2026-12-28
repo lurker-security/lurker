@@ -61,7 +61,7 @@ test("all six themes are selectable and survive a reload", async () => {
   const view = render(<App />)
   for (const [key, theme] of Object.entries(themes)) {
     await user.click(screen.getByRole("button", { name: "Choose theme" }))
-    await user.click(screen.getByText(theme.name))
+    await user.click(screen.getByRole("button", { name: theme.name }))
     expect(document.documentElement.dataset.theme).toBe(key)
     expect(document.documentElement.style.getPropertyValue("--accent")).toBe(theme.accent)
   }
@@ -113,4 +113,24 @@ test("long histories show more jobs on demand and search all results", async () 
   await user.click(screen.getByRole("button", { name: "Show 5 more" }))
   expect(screen.getByText("host-54")).toBeTruthy()
   expect(screen.getAllByRole("progressbar")).toHaveLength(55)
+})
+
+test("storage restrictions keep the session and theme usable for the open tab", async () => {
+  const denied = () => {
+    throw new DOMException("Blocked", "SecurityError")
+  }
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied)
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied)
+  window.location.hash = "session-only"
+  takeSession()
+  expect(location.hash).toBe("")
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => dashboard })
+  vi.stubGlobal("fetch", fetch)
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole("heading", { name: "Job overview" })
+  expect(fetch.mock.calls[0]![1].headers.get("Authorization")).toBe("Bearer session-only")
+  await user.click(screen.getByRole("button", { name: "Choose theme" }))
+  await user.click(screen.getByRole("button", { name: "Monokai Light" }))
+  expect(document.documentElement.dataset.theme).toBe("monokai-light")
 })

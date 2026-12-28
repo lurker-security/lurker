@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Check, Palette } from "lucide-react"
+import { read, remember } from "./storage"
 import themes from "../../../conf/themes.json"
 
 type ThemeId = keyof typeof themes
@@ -7,9 +8,10 @@ const storage = "lurker.theme"
 const choices = Object.keys(themes) as ThemeId[]
 
 export function Theme() {
-  const [current, setCurrent] = useState<ThemeId>(
-    () => choices.find((id) => id === localStorage.getItem(storage)) ?? "material-dark",
-  )
+  const [current, setCurrent] = useState<ThemeId>(() => {
+    const saved = read("localStorage", storage)
+    return choices.find((id) => id === saved) ?? "material-dark"
+  })
   const [open, setOpen] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -21,7 +23,7 @@ export function Theme() {
     for (const [key, value] of Object.entries(theme)) {
       if (value.startsWith("#")) root.style.setProperty("--" + key, value)
     }
-    localStorage.setItem(storage, current)
+    remember("localStorage", storage, current)
   }, [current])
   useEffect(() => {
     if (!open) return
@@ -70,6 +72,7 @@ export function Theme() {
             >
               <span
                 className="sample"
+                aria-hidden="true"
                 style={{ backgroundColor: themes[id].background, color: themes[id].accent }}
               >
                 Aa

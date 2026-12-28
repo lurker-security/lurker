@@ -1,18 +1,21 @@
+import { read, remember } from "./storage"
 import type { Action, Detail, Host, HostFields, Job, Overview, Row, Selection } from "./model"
 
 const sessionKey = "lurker.session"
+let token = ""
 
 export function takeSession() {
   const fragment = window.location.hash.slice(1)
   if (fragment) {
     history.replaceState(null, "", location.pathname)
-    sessionStorage.setItem(sessionKey, fragment)
+    remember("sessionStorage", sessionKey, fragment)
   }
+  token = fragment || read("sessionStorage", sessionKey) || ""
 }
 
 async function request<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers = new Headers()
-  headers.set("Authorization", "Bearer " + (sessionStorage.getItem(sessionKey) ?? ""))
+  headers.set("Authorization", "Bearer " + token)
   if (body) headers.set("Content-Type", "application/json")
   const response = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",

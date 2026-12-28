@@ -46,6 +46,6 @@ The job view shows host progress, the current and last reported cases, and a bou
 
 ## Clients
 
-The terminal client uses Textual. The browser client uses React and TypeScript with locally bundled assets. The Python server binds only to IPv4 loopback and issues a new private session URL on each start. API access requires its bearer token. The browser removes the fragment on first load and retains the token in tab session storage. The server checks host and origin and rejects cross-origin requests.
+The terminal client uses Textual. The browser client uses React and TypeScript with locally bundled assets. The Python server binds only to IPv4 loopback and issues a new private session URL on each start. API access requires its bearer token. The browser removes the fragment on first load and retains the token in tab session storage when available. If the browser blocks storage, the session and theme remain available in the open page. Reloading then requires the original private URL. The server checks host and origin and rejects cross-origin requests.
 
 Both clients offer Material, Monokai and Solarized in light and dark variants from the same [palette file](../../tools/lurker-test-suites/conf/themes.json). The terminal preference lives in the coordinator's center directory. Browser preferences live in local storage.
