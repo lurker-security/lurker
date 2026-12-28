@@ -1,5 +1,6 @@
 import os
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 import pytest
 from lurker_lab.common.records import atomic_json, read_json
@@ -230,3 +231,54 @@ def test_ssh_reservation_applies_to_another_inventory_in_the_same_workspace(cent
         )
     assert not Center(blank.path).overview()["hosts"]
     assert center.overview()["hosts"][1]["reserved_by"] is None
+
+
+def test_interrupted_abort_never_launches_an_unselected_peer(center, run):
+    first = run.id + ".debian"
+    second = run.id + ".ubuntu"
+    with patch("lurker_lab.common.transport.ssh.SSH", side_effect=AssertionError("unexpected SSH")):
+        [job] = center.control(first, "abort")
+        assert job["status"] == "interrupted" and job["actions"] == ["collect"]
+        assert "before launch" in job["message"]
+        assert not run.running()
+        assert not (run.launch / "ubuntu/control.json").exists()
+        assert center.detail(second)["actions"] == ["collect", "abort"]
+        with pytest.raises(ValueError, match="Cannot"):
+            center.control(first, "abort")
+        assert center.control(second, "abort")[0]["status"] == "aborting"
+        assert run.running()
+
+
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_interrupted_abort_reaches_only_the_original_claim(center, run, lab, confirmed):
+    from lurker_lab.common.records import sha256_file
+
+    local = run.launch / "debian"
+    local.mkdir(mode=0o700)
+    request = {
+        "host": {"id": "debian"},
+        "round": run.id,
+        "plan_sha256": run.request["plan_sha256"],
+        "tools_sha256": sha256_file(run.root / "tools.zip"),
+        "tools_path": "/lab/tools.zip",
+        "python": "python3",
+    }
+    atomic_json(local / "request.json", request)
+    claim = {"request_sha256": sha256_file(local / "request.json")}
+    atomic_json(local / "launch-intent.json", claim)
+    atomic_json(local / "dispatch.json", claim | {"job_root": "/lab/jobs/" + run.id})
+    with patch("lurker_lab.common.transport.ssh.SSH") as transport:
+        transport.return_value.host = lab.hosts["debian"]
+        transport.return_value.python.return_value.stdout = b"true" if confirmed else b"false"
+        [job] = center.control(run.id + ".debian", "abort")
+        transport.assert_called_once_with(lab.hosts["debian"])
+        transport.return_value.python.assert_called_once()
+    assert job["actions"] == ["collect"]
+    if confirmed:
+        assert read_json(local / "abort-sent.json") == claim
+        assert "received" in job["message"]
+    else:
+        assert not (local / "abort-sent.json").exists()
+        assert "confirm delivery" in job["message"]
+    assert not run.running()
+    assert not (run.launch / "ubuntu/launch-intent.json").exists()

@@ -10,7 +10,9 @@ from lurker_lab.common.packages import read_release, release_path
 from lurker_lab.common.records import json_bytes, read_json, sync_directory
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.collection_lock import collection_lock
-from lurker_lab.suites.control import request_action
+from lurker_lab.suites.abort import send_stop
+from lurker_lab.suites.control import host_stopping, request_action
+from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planning.exclusions import load_exclusions
 from lurker_lab.suites.planning.groups import GROUPS
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
@@ -55,7 +57,7 @@ def actions(job):
             return []
         return ["retry"]
     if status == "interrupted":
-        return ["collect"]
+        return ["collect", "abort"] if job.get("can_abort") else ["collect"]
     if status in {"aborting", "collecting"}:
         return []
     if status in {"paused", "pausing"}:
@@ -263,6 +265,7 @@ class Center:
         return [decorate(run, job) for run in batches for job in run.jobs()]
 
     def control(self, job_id, action):
+        notification = None
         with self.editing() as site:
             run, name = resolve(site, job_id)
             job = decorate(run, run.detail(name))
@@ -285,6 +288,20 @@ class Center:
             if action == "collect":
                 execution_site(site, run)
                 spawn(site, run)
+            elif action == "abort" and job["status"] == "interrupted":
+                selected = execution_site(site, run)
+                target = job["target"]
+                frozen = verify_archive(run.root)
+                if frozen["plan"] != plan:
+                    raise ValueError("The frozen plan changed.")
+                request_action(run.launch, plan, target, action)
+                notification = (run.root, selected, target, frozen["plan_sha256"])
+                # Restarting collection before every stop is recorded could launch an unselected peer.
+                if all(host_stopping(run.launch, plan, host) for host in plan["hosts"]):
+                    spawn(site, run)
             else:
                 request_action(run.launch, plan, job["target"], action)
-            return [decorate(run, row) for row in run.jobs() if row["host"] == name]
+        if notification:
+            # The SSH operation can take time. The durable stop already prevents another launch.
+            send_stop(*notification)
+        return [decorate(run, row) for row in run.jobs() if row["host"] == name]

@@ -96,7 +96,7 @@ Omit `--host` to include every configured host, or use `--cell` to name exactly 
 .venv/bin/python lurker_test.py collect --job JOB_ID
 ```
 
-Pause and abort apply at safe case boundaries. Wait for acknowledgement. The original deadline still applies and package restoration runs when needed. Retry creates a new job for one host with the same eligible selection, recipes and package. Collect restarts coordination of the **original round** if its coordinator stopped. Check the related jobs before collecting.
+Pause and abort apply at safe case boundaries. Wait for acknowledgement. The original deadline still applies and package restoration runs when needed. Retry creates a new job for one host with the same eligible selection, recipes and package. Collect restarts coordination of the **original round** if its coordinator stopped. Check the related jobs before collecting. To stop just one interrupted job, abort it before collecting. That records the stop and attempts delivery to its original worker. If every host is stopped, collection restarts automatically.
 
 The synchronous `all` and `pilot` commands retain their eleven-target inventory contract and verdict exit codes. Their new runs also appear in the command center. See the [command center specification](../../DIRECTIVES/TEST_SUITES/COMMAND_CENTER.md) and [round procedure](../../DIRECTIVES/TEST_SUITES/ROUND.md) for report, recovery and qualification rules.
 

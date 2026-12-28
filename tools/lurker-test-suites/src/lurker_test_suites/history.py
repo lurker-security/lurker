@@ -310,18 +310,29 @@ class Run:
                     info["host_status"] = info.pop("status")
             elif preview["transfer"] != "verified":
                 info.update(message=preview["reason"], current=None)
-        if not active:
-            return info | {
-                "status": "interrupted",
-                "message": (error or {}).get("message", "Coordinator stopped. Resume collection."),
-            }
-        if (
+        collecting = bool(
             preview
             or state.get("status") in {"terminal", "blocked", "unavailable", "stopped", "aborted"}
             or (self.root / "collection" / (target + ".json")).exists()
-        ):
+        )
+        stopping = control.get("action") == "abort" or (self.launch / "abort.json").exists()
+        if not active:
+            message = (error or {}).get("message", "Coordinator stopped. Resume collection.")
+            if stopping and not collecting:
+                if not (local / "launch-intent.json").exists():
+                    message = "Stopped before launch. Resume collection to publish results."
+                elif (local / "abort-sent.json").exists():
+                    message = "The worker received the stop request. Resume collection to verify cleanup."
+                else:
+                    message = "Stop requested. Resume collection to confirm delivery and cleanup."
+            return info | {
+                "status": "interrupted",
+                "message": message,
+                "can_abort": not collecting and not stopping,
+            }
+        if collecting:
             status = "collecting"
-        elif control.get("action") == "abort" or (self.launch / "abort.json").exists():
+        elif stopping:
             status = "aborting"
         elif control.get("action") == "pause":
             acknowledged = (

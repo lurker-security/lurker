@@ -66,7 +66,7 @@ def test_cli_control_and_inspect(lab, run, capsys):
         return json.loads(capsys.readouterr().out)
 
     first = run.id + ".debian"
-    assert call("job", first)["actions"] == ["collect"]
+    assert call("job", first)["actions"] == ["collect", "abort"]
     with patch("lurker_test_suites.center.spawn") as spawn:
         call("collect", "--job", first)
         spawn.assert_called_once()

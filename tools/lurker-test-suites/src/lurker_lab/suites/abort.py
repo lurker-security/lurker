@@ -113,11 +113,28 @@ def release_idle(local, transport, identity, plan):
     return state
 
 
+def send_stop(root, site, name, plan_sha256):
+    """Notify one existing worker. Never launch an unstarted host or replace an uncertain claim."""
+    from lurker_lab.common.transport.ssh import SSH, RemoteError
+
+    local = root / "launch" / name
+    if not (local / "launch-intent.json").exists() or (root / "collection" / (name + ".json")).exists():
+        return True
+    try:
+        request = read_json(local / "request.json")
+        if request["plan_sha256"] != plan_sha256:
+            raise ValueError("The original plan changed.")
+        notify(SSH(site.hosts[name]), request, read_json(local / "dispatch.json"), local)
+        return (local / "abort-sent.json").is_file()
+    except (OSError, ValueError, KeyError, RemoteError):
+        # The collector checks the original worker and retries unconfirmed requests.
+        return False
+
+
 def abort_round(root, site):
     """Record the stop before waiting for the original coordinator to finish."""
     from concurrent.futures import ThreadPoolExecutor
     from lurker_lab.common.transport.collection_lock import collection_lock
-    from lurker_lab.common.transport.ssh import SSH, RemoteError
     from .coordinator import _collect_round
     from .frozen import verify_archive
     from .reports.publication import replay_snapshot, revisions
@@ -139,16 +156,7 @@ def abort_round(root, site):
     print("stopping_round=" + root.name, flush=True)
 
     def send(name):
-        local = launch / name
-        if not (local / "launch-intent.json").exists() or (root / "collection" / (name + ".json")).exists():
-            return
-        try:
-            request = read_json(local / "request.json")
-            if request["plan_sha256"] != frozen["plan_sha256"]:
-                raise ValueError("The original plan changed.")
-            notify(SSH(site.hosts[name]), request, read_json(local / "dispatch.json"), local)
-        except (OSError, ValueError, KeyError, RemoteError):
-            # The collector checks the original worker and retries unconfirmed requests.
+        if not send_stop(root, site, name, frozen["plan_sha256"]):
             print(name + " stop request awaits confirmation", flush=True)
 
     version = load_json(frozen["files"]["tools.json"])
