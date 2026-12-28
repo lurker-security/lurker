@@ -3,6 +3,7 @@
 import os
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -75,7 +76,8 @@ ssh = "fixture-one"
 platform = "debian"
 ssh = "fixture-two"
 ''')
-    return Center(inventory)
+    # Setup admission can pin this fixture's checkout even outside the product tree.
+    return Center(inventory, repo=Path(__file__).resolve().parents[2])
 
 
 def wait_for(center, identifier, *statuses, timeout=15):

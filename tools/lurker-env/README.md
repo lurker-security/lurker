@@ -70,7 +70,9 @@ machines for duplicate identities before changing the selected hosts.
 Repeat `--host` to target a subset or supply `--all`. Each host accepts one
 outstanding job. `run` returns after submission. Use `status` to check the
 outcome. `tui`, `web` and `run setup` accept `--repo` and `--commit`. Setup pins
-the product commit when you submit. Commit changes to the worker sources
+the product commit when you submit. If you use the Env subtree in a separate
+Git checkout, pass `--repo /path/to/lurker` when starting a dashboard or a
+setup run. Commit changes to the worker sources
 before dispatch so the coordinator can verify the files it ships.
 
 Use `pause JOB_ID`, `resume JOB_ID` or `abort JOB_ID` after the launcher name.

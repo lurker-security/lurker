@@ -26,7 +26,8 @@ KINDS = {"doctor": "Doctor", "ansible": "Ansible", "setup": "Environment setup"}
 RETRYABLE = {"failed", "blocked", "interrupted"}
 CHUNK = 64 * 1024
 SOURCE = Path(__file__).resolve().parents[1]
-DEFAULT_REPO = SOURCE.parents[2]
+PROJECT = SOURCE.parent
+DEFAULT_REPO = PROJECT.parent.parent if PROJECT.parent.name == "tools" else None
 
 
 def now():
@@ -110,7 +111,7 @@ def spawn(config, job_id, directory):
 class Center(Workspace):
     def __init__(self, config, *, repo=DEFAULT_REPO, commit="HEAD"):
         super().__init__(config)
-        self.repo = Path(repo).resolve()
+        self.repo = Path(repo).resolve() if repo is not None else None
         self.commit = commit
 
     def _save(self, site, jobs):
@@ -188,6 +189,8 @@ class Center(Workspace):
                 raise ValueError(f"{host.id} already has an active job")
         repo, commit = None, None
         if kind == "setup":
+            if not previous and self.repo is None:
+                raise ValueError("Pass --repo with the Lurker product checkout to run setup")
             repo = previous["repo"] if previous else str(self.repo)
             revision = previous["commit"] if previous else self.commit
             try:

@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 from conftest import wait_for
 
-from lurker_center.jobs import CHUNK, operation_root
+from lurker_center.jobs import CHUNK, Center, operation_root
 from lurker_env.environment.cli import main
 
 
@@ -39,6 +39,14 @@ def test_cli_rejects_ambiguous_or_missing_targets(workspace):
         assert error.value.code == 64
     assert main(["run", "doctor", "--all", "--upgrade", "--config", str(workspace.path)]) == 64
     assert not workspace.snapshot()["jobs"]
+
+
+def test_independent_checkout_requires_a_product_repo_only_for_setup(workspace):
+    center = Center(workspace.path, repo=None)
+    assert center.snapshot()["hosts"]
+    with pytest.raises(ValueError, match="--repo"):
+        center.submit("setup", ["first"])
+    assert not center.snapshot()["jobs"]
 
 
 def test_forward_log_pages_preserve_multibyte_characters(workspace):
