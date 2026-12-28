@@ -57,8 +57,10 @@ def tracked(site, build, prepare, execute, **options):
         if not (root / "packages.json").is_file():
             # Legacy source archives have no published package or center record.
             return execute(root, site)
-        pin = release_path(site.roots["package_root"], build) / (".using-" + root.name)
-        rollback.callback(pin.unlink, missing_ok=True)
+        published = read_json(root / "inventory.json")["build"]
+        if published:
+            pin = release_path(site.roots["package_root"], published) / (".using-" + root.name)
+            rollback.callback(pin.unlink, missing_ok=True)
         with collection_lock(registry(site), wait=True):
             run, plan = register(site, root, staging, rollback)
             descriptor = run.acquire()

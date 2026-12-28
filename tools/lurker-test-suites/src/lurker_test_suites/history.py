@@ -197,6 +197,9 @@ class Run:
                 "package": packages[host.id].get("sha256"),
                 "recipes": {key: recipes[key] for key in selected[name]},
             }
+            if host.id in inventory.get("build_files", []):
+                package = packages[host.id]
+                jobs[name].update(build_file=Path(package["path"]).name, package_bytes=package["bytes"])
         record = {
             "schema": 1,
             "round": self.id,
@@ -374,6 +377,8 @@ class Run:
                 selected=len(job["selected"]),
                 package=job["package"],
             )
+            if "build_file" in job:
+                row.update(build="manual", build_file=job["build_file"], package_bytes=job["package_bytes"])
             result[name] = row
         return result
 

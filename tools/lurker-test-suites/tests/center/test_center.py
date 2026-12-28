@@ -282,3 +282,68 @@ def test_interrupted_abort_reaches_only_the_original_claim(center, run, lab, con
         assert "confirm delivery" in job["message"]
     assert not run.running()
     assert not (run.launch / "ubuntu/launch-intent.json").exists()
+
+
+def test_manual_files_bind_to_aliases_even_when_targets_repeat(center, lab, tmp_path):
+    from lurker_lab.common.records import sha256_file
+
+    center.update_host("add", "blue", {"target": "debian", "ssh": "blue", "output_root": "/lab"})
+    files = {}
+    for host in ("debian", "blue"):
+        file = tmp_path / host / "test.deb"
+        file.parent.mkdir()
+        file.write_bytes(host.encode())
+        files[host] = file
+    jobs = center.submit(build_files=files, matrix={"blue": ["S01"], "debian": ["A01"]})
+    assert {j["host"] for j in jobs} == set(files)
+    assert len({j["round"] for j in jobs}) == 2
+    for job in jobs:
+        host = job["host"]
+        assert job["target"] == "debian" and job["build"] == "manual"
+        assert job["build_file"] == files[host].name
+        assert job["package"] == sha256_file(files[host])
+        assert job["package_bytes"] == len(host)
+        assert job["selected"] == 1 if host == "blue" else job["selected"] > 1
+        assert Center(lab.path).detail(job["id"])["build_file"] == files[host].name
+    assert not list(lab.roots["package_root"].glob("*/.using-*"))
+
+
+def test_retry_reads_the_archived_file_even_after_the_operator_replaces_it(center, lab, tmp_path):
+    file = tmp_path / "override.deb"
+    file.write_bytes(b"first")
+    jobs = center.submit(BUILD, "commands", build_files={"debian": file})
+    manual, published = jobs
+    assert published["build"] == BUILD and "build_file" not in published
+    assert manual["build_file"] == "override.deb" and manual["build"] == "manual"
+    assert manual["round"] == published["round"]
+    file.write_bytes(b"changed")
+    original = Run(lab, manual["round"])
+    finished = {"revision": 1, "jobs": {"debian": {"status": "failed"}, "ubuntu": {"status": "passed"}}}
+    atomic_json(original.directory / "finished.json", finished)
+    atomic_json(original.directory / "debian-cases.json", [])
+    (lab.roots["package_root"] / BUILD / "debian/fixture.deb").unlink()
+    saved = original.root / "manual/debian/override.deb"
+    saved.write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="package"):
+        center.control(manual["id"], "retry")
+    assert len(center.overview()["jobs"]) == 2
+    saved.write_bytes(b"first")
+    [retry] = center.control(manual["id"], "retry")
+    assert retry["retry_of"] == manual["id"]
+    assert retry["package"] == manual["package"] and retry["build_file"] == "override.deb"
+    root = Run(lab, retry["round"]).root
+    assert (root / "manual/debian/override.deb").read_bytes() == b"first"
+    assert read_json(root / "inventory.json")["build"] is None
+
+
+def test_manual_selection_must_cover_the_reviewed_hosts(center, lab, tmp_path):
+    file = tmp_path / "first.deb"
+    file.write_bytes(b"one")
+    with pytest.raises(ValueError, match="selected hosts"):
+        center.submit(BUILD, hosts=["ubuntu"], build_files={"debian": file})
+    with pytest.raises(ValueError, match="ubuntu"):
+        center.submit(hosts=["debian", "ubuntu"], build_files={"debian": file})
+    with pytest.raises(FileNotFoundError):
+        center.submit(BUILD, build_files={"debian": file, "ubuntu": tmp_path / "missing.deb"})
+    assert not center.overview()["jobs"]
+    assert not list(lab.roots["package_root"].glob("*/.using-*"))

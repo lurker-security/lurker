@@ -6,11 +6,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from lurker_lab.common.layout import prepare_layout
-from lurker_lab.common.packages import read_release, release_path
-from lurker_lab.common.records import json_bytes, read_json, sync_directory
+from lurker_lab.common.packages import SUFFIX, read_release, release_path
+from lurker_lab.common.records import json_bytes, load_json, read_json, sync_directory
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.suites.abort import send_stop
+from lurker_lab.suites.build_files import check_file
 from lurker_lab.suites.control import host_stopping, request_action
 from lurker_lab.suites.frozen import verify_archive
 from lurker_lab.suites.planning.exclusions import load_exclusions
@@ -140,6 +141,42 @@ def submission(site):
         rollback.pop_all()
 
 
+def published_packages(site, names, build, files):
+    if not isinstance(files, dict) or not files.keys() <= set(names):
+        raise ValueError("Choose build files only for selected hosts.")
+    for name, path in files.items():
+        check_file(site.hosts[name].id, path)
+    required = [name for name in names if name not in files]
+    if not required:
+        return {}
+    if build is None:
+        raise ValueError("Choose a published build or a build file for " + ", ".join(required) + ".")
+    targets = {site.hosts[name].id for name in required}
+    packages, _ = read_release(release_path(site.roots["package_root"], build), targets)
+    for target, item in packages.items():
+        if "problem" in item:
+            raise ValueError(f"{target} · {item['problem']}")
+    return packages
+
+
+def retry_file(run, previous):
+    """Use only the archived copy, never a mutable operator path or another publication."""
+    target = previous["target"]
+    frozen = verify_archive(run.root)
+    item = load_json(frozen["files"]["packages.json"])[target]
+    if (
+        frozen["plan"] != checked_plan(run)
+        or target not in load_json(frozen["files"]["inventory.json"]).get("build_files", [])
+        or item["sha256"] != previous["package"]
+        or item["path"] != f"{target}/{previous['build_file']}"
+    ):
+        raise ValueError("The original build file assignment changed.")
+    root = run.root / "manual"
+    if root.is_symlink() or (root / target).is_symlink():
+        raise ValueError("The saved build file directory changed.")
+    return root / item["path"]
+
+
 class Center:
     def __init__(self, config: Path):
         self.config = Path(config).absolute()
@@ -185,6 +222,7 @@ class Center:
             "campaigns": campaigns(site.path),
             "groups": GROUPS,
             "builds": builds(site),
+            "package_suffixes": SUFFIX,
             "package_root": str(site.roots["package_root"]),
             "parallel_hosts": site.parallel_hosts,
             "jobs": jobs,
@@ -210,39 +248,35 @@ class Center:
         run, name = resolve(self.site(), job_id)
         return run.case_log(name, key)
 
-    def submit(self, build, campaign="default", hosts=None, matrix=None, expected=None):
+    def submit(
+        self, build=None, campaign="default", hosts=None, matrix=None, expected=None, *, build_files=None
+    ):
         with self.editing(expected) as site:
-            names = list(site.hosts) if hosts is None else hosts
-            return self._submit(site, build, campaign, names, matrix)
+            files = {} if build_files is None else build_files
+            if hosts is None:
+                hosts = list(files) if files and build is None else list(site.hosts)
+            return self._submit(site, build, campaign, hosts, matrix, files)
 
-    def _submit(self, site, build, campaign, names, matrix, retry=None):
+    def _submit(self, site, build, campaign, names, matrix, files, retry=None):
         initial = revision(site)
         catalog = Catalog(site)
         selected = catalog.select(campaign, names, matrix)
         Reservations(history(site)).require_idle(site, names)
-        targets = {site.hosts[name].id for name in names}
-        packages, _ = read_release(release_path(site.roots["package_root"], build), targets)
-        for target, item in packages.items():
-            if "problem" in item:
-                raise ValueError(f"{target} · {item['problem']}")
-        retry_of = None
-        if retry:
-            retry_of, previous = retry
-            target = site.hosts[names[0]].id
-            recipes = {key: catalog.cells[key][target].digest for key in selected[names[0]]}
-            if packages[target]["sha256"] != previous["package"] or recipes != previous["recipes"]:
-                raise ValueError("The package or test recipes changed. Start a new run instead.")
-
-        release = release_path(site.roots["package_root"], build)
+        packages = published_packages(site, names, build, files)
+        retry_of = retry[0] if retry else None
         prepared = []
         # Keep provisional archives private until every target has frozen successfully.
         with submission(site) as (staging, rollback):
             for batch in partitions(site, names):
                 choices = {name: selected[name] for name in batch}
                 plan = catalog.plan(campaign, choices, complete=matrix is None)
+                overrides = {site.hosts[name].id: files[name] for name in batch if name in files}
+                if overrides:
+                    plan["build_files"] = overrides
                 root = prepare_qa(round_site(site, batch), build, staging=staging, **plan)
-                pin = release / (".using-" + root.name)
-                rollback.callback(pin.unlink, missing_ok=True)
+                if len(overrides) < len(batch):
+                    pin = release_path(site.roots["package_root"], build) / (".using-" + root.name)
+                    rollback.callback(pin.unlink, missing_ok=True)
                 run = Run(site, root.name, staging=staging)
                 record = run.register(
                     site, batch, campaign, catalog.campaigns[campaign]["label"], choices, retry_of
@@ -250,7 +284,13 @@ class Center:
                 for name, item in record["jobs"].items():
                     target = item["target"]
                     expected = {key: catalog.cells[key][target].digest for key in choices[name]}
-                    if item["package"] != packages[target]["sha256"] or item["recipes"] != expected:
+                    if retry and any(item[key] != retry[1][key] for key in ("package", "recipes")):
+                        raise ValueError("The package or test recipes changed. Start a new run instead.")
+                    if name in files:
+                        matches = item.get("build_file") == Path(files[name]).name
+                    else:
+                        matches = item["package"] == packages[target]["sha256"] and "build_file" not in item
+                    if not matches or item["recipes"] != expected:
                         raise ValueError(f"The package or recipes changed on {name} during preparation.")
                 prepared.append((run, Run(site, run.id)))
             check_revision(read_site(site.path), initial)
@@ -276,12 +316,14 @@ class Center:
                 current = site.hosts.get(name)
                 if not current or current.id != job["target"] or current.ssh != job["ssh"]:
                     raise ValueError("Restore the original host and SSH alias before retrying.")
+                files = {name: retry_file(run, previous)} if "build_file" in previous else {}
                 return self._submit(
                     site,
-                    job["build"],
+                    None if files else job["build"],
                     job["campaign"],
                     [name],
                     {name: previous["selected"]},
+                    files,
                     (job_id, previous),
                 )
             plan = checked_plan(run)
