@@ -32,8 +32,13 @@ if "lurker-lab-lock" in command:
     elif action == "inspect":
         print("null")
 elif any("machine-id" in arg for arg in command):
+    with (here / "ssh.probes").open("a") as log:
+        print(host, file=log)
     print("system\tLinux\narch\tx86_64\nrelease\t6.1\nuid\t1001\nhome\t/home/dev\n"
           "machine\t" + host + "\nboot\tboot123\nsudo\t/usr/bin/sudo\nsudo_uid\t0\nID\tdebian\nVERSION_ID\t13")
+elif (here / "fixture-worker").exists():
+    from fixture_transport import respond
+    respond(command, here)
 else:
     print("unexpected fixture request", file=sys.stderr)
     sys.exit(1)
