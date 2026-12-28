@@ -91,9 +91,11 @@ def main(argv=None):
                 else:
                     root = operation_root(site, args.operation)
                     if args.command == "retry":
+                        # The history reader uses the collector lock to recognize live work.
+                        # Check before taking it ourselves, including for pre-dashboard releases.
+                        original = site.select(read_plan(root)["hosts"])
+                        check_available(site, original.hosts)
                         with collection_lock(root):
-                            original = site.select(read_plan(root)["hosts"])
-                            check_available(site, original.hosts)
                             root = prepare(original, args.repo, args.commit, args.output, previous=root)
                 ownership.enter_context(collection_lock(root))
             code = 2

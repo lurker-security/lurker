@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import lurker_build
 from lurker_build.center.service import CommandCenter
-from lurker_build.common.records import read_json, sha256_file
+from lurker_build.common.records import atomic_json, read_json, sha256_file
 from lurker_build.common.source import local_files
 from lurker_build.common.transport.collection_lock import collecting
 
@@ -158,6 +158,44 @@ exit 1
             (self.temp / "contacts").read_text().splitlines(),
             ["example-debian", "example-fedora", "example-fedora"],
         )
+
+    def test_release_retry_recognizes_an_idle_archive_without_dashboard_state(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        from lurker_build.engine.cli import main
+        from lurker_build.engine.verify import verify
+
+        (self.temp / "ready").touch()
+        original = self.center.start(["fedora"])
+        self.release()
+        (self.base / original / "hosts/fedora/state.json").unlink()
+        with redirect_stdout(StringIO()):
+            code = main(
+                [
+                    "retry",
+                    "--config",
+                    str(self.config),
+                    "--repo",
+                    str(self.repo),
+                    "--commit",
+                    "HEAD",
+                    "--operation",
+                    original,
+                ]
+            )
+        self.assertEqual(code, 2)  # The fake SSH host declined the second build too.
+        self.assertEqual(len(self.center.snapshot()["jobs"]), 2)
+        retry = self.center.action(f"{original}:fedora", "retry")
+        self.release()
+        root = self.base / retry
+        output = read_json(root / "plan.json")["output"]
+        self.assertEqual(verify(root, output)["exit"], 2)
+        results = read_json(root / "results.json")
+        results["retry_of"] = "other:fedora"
+        atomic_json(root / "results.json", results)
+        with self.assertRaisesRegex(ValueError, "retry origin"):
+            verify(root, output)
 
     def test_stale_configuration_and_invalid_requests_never_launch(self):
         old = self.center.snapshot()["config_version"]

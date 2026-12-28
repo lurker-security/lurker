@@ -56,6 +56,8 @@ def verify(root, directory):
     results = read_json(root / "results.json")
     if plan.get("controls"):
         raise ValueError("source validation has no release packages")
+    if results.get("retry_of") != plan.get("retry_of"):
+        raise ValueError("Build retry origin changed")
     if results.get("reused") != plan.get("reused"):
         raise ValueError("Build package origins changed")
     names = ordered_hosts(plan["hosts"])
