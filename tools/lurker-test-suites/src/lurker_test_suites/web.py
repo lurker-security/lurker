@@ -160,6 +160,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
+    # Stopping the web client must let an accepted submission finish or roll back.
+    daemon_threads = False
+
     def __init__(self, center, port=0, directory=DIST):
         self.directory = Path(directory)
         if self.directory.is_symlink() or not (self.directory / "index.html").is_file():

@@ -181,3 +181,29 @@ def test_first_use_rejects_an_unsafe_workspace_and_never_replaces_a_bad_site(tmp
         center.setup(str(tmp_path / "replacement"), 2)
     assert config.read_text() == "not a valid site"
     assert not (tmp_path / "replacement").exists()
+
+
+def test_web_shutdown_drains_accepted_submissions(web):
+    from concurrent.futures import ThreadPoolExecutor
+
+    accepted = threading.Event()
+    finish = threading.Event()
+
+    def submit(*args):
+        accepted.set()
+        assert finish.wait(5)
+        return [{"id": "pending"}]
+
+    payload = {"build": BUILD, "campaign": "commands", "hosts": ["debian"], "matrix": None, "revision": "a"}
+    with patch.object(web.center, "submit", submit), ThreadPoolExecutor(2) as clients:
+        response = clients.submit(request, web, "/api/run", payload)
+        try:
+            assert accepted.wait(5)
+            web.shutdown()
+            closing = clients.submit(web.server_close)
+            with pytest.raises(TimeoutError):
+                closing.result(0.1)
+        finally:
+            finish.set()
+        assert response.result(5) == (200, [{"id": "pending"}])
+        closing.result(5)
