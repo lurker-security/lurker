@@ -36,6 +36,16 @@ class OutputTests(unittest.TestCase):
         self.assertIn("67", (self.root / "hosts/macos/host.log").read_text())
         self.assertIn("Connection reset", (self.root / "process.log").read_text())
 
+    def test_log_and_state_mask_credentials_before_persistence(self):
+        with redirect_stdout(io.StringIO()), operation(self.root, "Build", ["debian"]) as output:
+            output.progress("debian", "https://name:private@example.org token=private")
+            output.detail("debian", "Authorization: Bearer private\n" + '{"secret": "a private value"}')
+            output.finish()
+        for name in ("process.log", "hosts/debian/host.log", "hosts/debian/state.json"):
+            value = (self.root / name).read_text()
+            self.assertNotIn("private", value)
+            self.assertIn("[redacted]", value)
+
     def test_colour_and_inline_updates_are_confined_to_the_terminal(self):
         stream = Terminal()
         with patch.dict(os.environ, {"TERM": "xterm"}), patch.dict(os.environ, clear=False), redirect_stdout(stream):

@@ -2,11 +2,11 @@
 
 from contextlib import suppress
 from pathlib import Path
-import re
 import time
 
 from lurker_build.common.assertions import compare
 from lurker_build.common.commands import execute, utc_now
+from lurker_build.common.console import redact
 from lurker_build.common.control import Control
 from lurker_build.common.records import atomic_bytes, atomic_json, json_bytes, sha256_file
 from lurker_build.common.source import private_directory
@@ -20,13 +20,6 @@ class BuildStopped(Exception):
     def __init__(self, status, problem):
         super().__init__(problem)
         self.status = status
-
-
-def redact(value):
-    value = re.sub(r'(?i)(https?://)[^/\s@]+@', r'\1[redacted]@', value)
-    value = re.sub(r'(?i)(authorization\s*:\s*)[^\r\n]+', r'\1[redacted]', value)
-    return re.sub(r'(?i)((?:password|passphrase|token|secret|api[_-]?key)\s*[=:]\s*)[^\s&]+',
-                  r'\1[redacted]', value)
 
 
 class Stage:

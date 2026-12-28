@@ -26,9 +26,16 @@ LABELS = {"archlinux": "Arch Linux", "opensuse": "openSUSE", "freebsd": "FreeBSD
           "netbsd": "NetBSD", "openbsd": "OpenBSD", "dragonflybsd": "DragonFly BSD", "macos": "macOS"}
 
 
+def redact(value):
+    value = re.sub(r'(?i)(https?://)[^/\s@]+@', r'\1[redacted]@', value)
+    value = re.sub(r'(?i)(authorization\s*:\s*)[^\r\n]+', r'\1[redacted]', value)
+    return re.sub(r'(?i)((?:password|passphrase|token|secret|api[_-]?key)["\']?[ \t]*[=:][ \t]*)(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s&]+)',
+                  r'\1[redacted]', value)
+
+
 def clean(value):
     text = ANSI.sub("", str(value)).replace("\r", "")
-    return "".join(c for c in text if c in "\n\t" or c.isprintable())
+    return redact("".join(c for c in text if c in "\n\t" or c.isprintable()))
 
 
 def cause(value):
