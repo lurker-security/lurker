@@ -112,6 +112,7 @@ Setup .dialog {
 }
 #campaign-box { width: 4fr; }
 #build-box { width: 5fr; }
+#files-box { width: 10; }
 #hosts-box { width: 14; }
 #launch-box { width: 11; }
 #launcher Select, #launcher Button {
@@ -120,6 +121,23 @@ Setup .dialog {
   margin-top: 1;
 }
 .picker, .review { height: 85%; }
+.file-picker {
+  width: 92%;
+  max-width: 100;
+  height: 90%;
+}
+.file-picker DataTable {
+  margin: 1 0 0 0;
+  background: $panel;
+}
+.file-picker .heading { height: 1; }
+.file-picker #folder, .file-picker #file-detail {
+  color: $primary;
+  max-height: 2;
+}
+.file-picker #file-detail { height: 2; }
+.file-picker #package-path { margin: 1 0; }
+.file-picker #problem { margin: 0; max-height: 2; }
 #list, #assignments {
   height: 1fr;
   margin: 1 0;

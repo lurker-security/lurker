@@ -37,6 +37,7 @@ class Console(App):
         ("f3", "inventory", "SSH hosts"),
         ("f4", "appearance", "Theme"),
         ("f5", "reload", "Refresh"),
+        Binding("f6", "files", "Build files", show=False),
         Binding("slash", "filter", "Find", key_display="/"),
         Binding("escape", "clear_filter", "Clear filter", show=False),
         ("q", "quit", "Quit"),
@@ -128,6 +129,9 @@ class Console(App):
     def action_run_jobs(self):
         self.query_one(LaunchPanel).launch()
 
+    def action_files(self):
+        self.query_one(LaunchPanel).pick_files()
+
     def render_data(self):
         self.query_one(LaunchPanel).load(self.data)
         self.render_jobs()
@@ -182,8 +186,8 @@ class Console(App):
             if jobs
             else "No jobs yet. Press F3 to manage SSH hosts."
         )
-        if self.data["hosts"] and not self.data["builds"]:
-            message = "Publish a build to " + self.data["package_root"]
+        if self.data["hosts"] and not self.data["builds"] and not self.query_one(LaunchPanel).files:
+            message = "Press F6 to choose build files or publish a build to " + self.data["package_root"]
         if query:
             message = ("Enter opens a job." if jobs else "No matching jobs.") + " Esc clears the filter."
         if not self.offline:

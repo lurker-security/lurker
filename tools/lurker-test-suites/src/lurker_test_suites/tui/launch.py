@@ -8,6 +8,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, Select, SelectionList, Static
 
 from .dialogs import Popup
+from .files import BuildFiles
 from .widgets import ERRORS, build_label, text
 
 
@@ -53,6 +54,18 @@ class HostPicker(Popup):
         self.dismiss(set(self.query_one(SelectionList).selected))
 
 
+def selected_packages(selection, files):
+    """Limit local paths to the exact hosts included in a campaign or matrix."""
+    selected = {name: files[name] for name in selection["hosts"] if name in files}
+    if selected:
+        selection["build_files"] = selected
+        if len(selected) == len(selection["hosts"]):
+            selection["build"] = None
+    else:
+        selection.pop("build_files", None)
+    return selection
+
+
 class Review(Popup):
     def __init__(self, selection, label):
         super().__init__()
@@ -62,13 +75,19 @@ class Review(Popup):
 
     def compose(self) -> ComposeResult:
         matrix = self.selection["matrix"]
+        files = self.selection.get("build_files", {})
         with Vertical(classes="dialog review"):
             yield Static(text("Run " + self.campaign + "?"), classes="heading")
-            yield Static(text(self.selection["build"]))
+            if self.selection["build"]:
+                yield Static(text(self.selection["build"]))
+            if files:
+                yield Static("Use trusted files. This pilot saves a copy for retries.")
             with VerticalScroll(id="assignments"):
                 for name in self.selection["hosts"]:
                     count = f"{len(matrix[name])} selected" if matrix else "Full campaign"
                     yield Static(text(f"{name}   ·   {count}"), classes="target")
+                    if files:
+                        yield Static(text(files.get(name, "Published build")))
                     if matrix:
                         yield Static(text("\n".join(matrix[name])), classes="keys")
             yield Static(
@@ -108,6 +127,7 @@ class LaunchPanel(Horizontal):
         super().__init__(id="launcher")
         self.data = None
         self.picked = None
+        self.files = {}
         self.available = []
         self.names = []
         self.reasons = []
@@ -119,8 +139,11 @@ class LaunchPanel(Horizontal):
                 [("Default", "default")], value="default", allow_blank=False, id="campaign", compact=True
             )
         with Vertical(id="build-box"):
-            yield Static("Published build")
+            yield Static("Published build", id="build-title")
             yield Select([], prompt="No builds", id="build", disabled=True, compact=True)
+        with Vertical(id="files-box"):
+            yield Static("F6")
+            yield Button("Files", id="files", compact=True, disabled=True)
         with Vertical(id="hosts-box"):
             yield Static("Hosts")
             yield Button("Select", id="choose", compact=True)
@@ -131,21 +154,22 @@ class LaunchPanel(Horizontal):
     def load(self, data):
         previous = self.data
         self.data = data
-        if not previous or previous["revision"] != data["revision"]:
+        reset = not previous or previous["revision"] != data["revision"]
+        if reset:
             self.picked = None
+            self.files = {}
         if not previous or previous["campaigns"] != data["campaigns"]:
             menu = self.query_one("#campaign", Select)
             old = menu.value
             menu.set_options([(text(c["label"]), key) for key, c in data["campaigns"].items()])
             menu.value = old if old in data["campaigns"] else "default"
-        if not previous or previous["builds"] != data["builds"]:
+        if reset or previous["builds"] != data["builds"]:
             menu = self.query_one("#build", Select)
             old = menu.value
             builds = [item["id"] for item in data["builds"]]
             menu.set_options([(build_label(item), item) for item in builds])
             menu.disabled = not builds
-            menu.prompt = "Choose a build" if builds else "No builds"
-            if builds:
+            if builds and (not self.files or old in builds):
                 menu.value = old if old in builds else builds[0]
         self.adjust()
 
@@ -155,12 +179,19 @@ class LaunchPanel(Horizontal):
             return
         self.available = []
         self.reasons = []
-        build = self.query_one("#build", Select).value
+        menu = self.query_one("#build", Select)
+        menu.prompt = (
+            "Files only" if self.files else ("Choose a build" if self.data["builds"] else "No builds")
+        )
+        self.query_one("#build-title", Static).update("Other hosts" if self.files else "Published build")
+        build = menu.value
         current = next((b for b in self.data["builds"] if b["id"] == build), None)
         for host in self.data["hosts"]:
             if host["reserved_by"]:
                 self.reasons.append(host["id"] + " reserved")
-            elif current and host["target"] not in current["targets"]:
+            elif host["id"] not in self.files and (
+                host["target"] not in current["targets"] if current else self.files
+            ):
                 self.reasons.append(host["id"] + " missing package")
             else:
                 self.available.append(host)
@@ -171,7 +202,30 @@ class LaunchPanel(Horizontal):
             f"All ({total})" if total and total == len(self.names) else f"{len(self.names)} of {total}"
         )
         button.disabled = not total
-        self.query_one("#run", Button).disabled = not (self.names and current and not self.app.offline)
+        files = self.query_one("#files", Button)
+        files.disabled = not total
+        files.label = f"Files {len(self.files)}" if self.files else "Files"
+        self.query_one("#run", Button).disabled = not (
+            self.names and (current or self.files) and not self.app.offline
+        )
+
+    @on(Button.Pressed, "#files")
+    def pick_files(self):
+        if self.data and self.data["hosts"]:
+            value = self.query_one("#build", Select).value
+            build = None if value == Select.NULL else value
+            self.app.push_screen(BuildFiles(self.data, self.files, build), self.apply_files)
+
+    def apply_files(self, result):
+        if result is None:
+            return
+        files, build = result
+        if self.picked is not None:
+            self.picked.update(name for name, path in files.items() if self.files.get(name) != path)
+        self.files = files
+        self.query_one("#build", Select).value = build or Select.NULL
+        self.adjust()
+        self.app.render_jobs()
 
     @on(Button.Pressed, "#choose")
     def pick_hosts(self):
@@ -188,15 +242,16 @@ class LaunchPanel(Horizontal):
             raise ValueError("Choose at least one available host.")
         build = self.query_one("#build", Select).value
         campaign = self.query_one("#campaign", Select).value
-        if build == Select.NULL and not browse:
-            raise ValueError("Choose a published build from " + self.data["package_root"])
-        return {
+        if build == Select.NULL and not self.files and not browse:
+            raise ValueError("Press F6 to choose files or select a published build.")
+        request = {
             "build": None if build == Select.NULL else build,
             "campaign": campaign,
             "hosts": self.names.copy(),
             "matrix": None,
             "expected": self.data["revision"],
         }
+        return selected_packages(request, self.files)
 
     @on(Button.Pressed, "#run")
     def launch(self):

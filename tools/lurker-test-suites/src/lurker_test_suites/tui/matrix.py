@@ -10,7 +10,7 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Input, Static
 
 from .dialogs import Popup
-from .launch import Review
+from .launch import Review, selected_packages
 from .widgets import ERRORS, THEMES, Table, text
 
 
@@ -27,6 +27,7 @@ class Matrix(Popup):
     def __init__(self, selection, label):
         super().__init__()
         self.selection = selection
+        self.ready = bool(selection["build"] or selection.get("build_files"))
         self.label = label
         self.names = selection["hosts"]
         self.rows = {}
@@ -120,7 +121,7 @@ class Matrix(Popup):
         row = self.rows.get(variant)
         count = len(self.marks)
         hosts = len({name for name, _ in self.marks})
-        self.query_one("#review", Button).disabled = not count or not self.selection["build"]
+        self.query_one("#review", Button).disabled = not count or not self.ready
         detail = "No matching cases."
         if row:
             column = table.cursor_column
@@ -132,8 +133,8 @@ class Matrix(Popup):
                 detail = name + "   ·   " + (reason or detail)
         self.query_one("#description", Static).update(text(detail))
         message = f"{count} selected on {hosts} hosts   ·   {len(self.filtered)} visible rows"
-        if not self.selection["build"]:
-            message += "   ·   Choose a build on the overview to run."
+        if not self.ready:
+            message += "   ·   Choose a build or files on the overview to run."
         self.problem(message)
 
     @on(Table.CellSelected, "#matrix")
@@ -170,12 +171,13 @@ class Matrix(Popup):
 
     @on(Button.Pressed, "#review")
     def action_review(self):
-        if not self.marks or not self.selection["build"]:
+        if not self.marks or not self.ready:
             return
         matrix = {}
         for name, variant in sorted(self.marks):
             matrix.setdefault(name, []).append(variant)
         request = self.selection | {"hosts": list(matrix), "matrix": matrix}
+        selected_packages(request, self.selection.get("build_files", {}))
         self.app.push_screen(Review(request, self.label), self.submitted)
 
     def submitted(self, jobs):
