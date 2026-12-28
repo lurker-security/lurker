@@ -17,7 +17,7 @@ class ObservationRetryTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.local = self.root / "hosts/archlinux"
-        self.local.mkdir(parents=True)
+        self.local.mkdir(parents=True, mode=0o700)
         self.request = {"identity": {"boot": "same-boot"}, "python": "/usr/bin/python3",
                         "tools_path": "/worker/tools.zip", "tools_sha256": "a" * 64}
         atomic_json(self.local / "request.json", self.request)

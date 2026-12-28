@@ -151,8 +151,7 @@ def observe_worker(transport, request, job_root):
 
 def run_host(site, host, identity, profile, directory, manifest):
     transport = SSH(host)
-    local = directory / "hosts" / host.id
-    local.mkdir(parents=True, exist_ok=True)
+    local = private_directory(directory / "hosts" / host.id)
     request_file = local / "request.json"
     roots = host.resolved_roots(identity.home)
     job_root = str(setup_directory(roots, manifest["operation"]))
@@ -178,17 +177,23 @@ def run_host(site, host, identity, profile, directory, manifest):
             acquiring = None
             changes = []
             try:
-                if manifest["action"] == "apply":
+                if manifest["action"] in ("apply", "ansible"):
                     if console.active():
                         console.active().progress(host.id, "Installing dependencies")
                         console.active().watch(host.id, local / "ansible.log")
-                    if host.profile_id == "macos":
+                    if manifest["action"] == "apply" and host.profile_id == "macos":
                         changes = xcode_bootstrap.prepare(transport, identity, local / "xcode-bootstrap.json")
                     ansible.install(site, host, roots, manifest, local)
-                tools = resolve(transport)
+                if manifest["action"] != "ansible":
+                    tools = resolve(transport)
             except (OSError, RuntimeError, ValueError) as error:
                 lock.release()
                 record = {"status": "blocked", "reason": str(error), "lock_retained": False, "remote_root": job_root}
+                atomic_json(local / "result.json", record)
+                return record
+            if manifest["action"] == "ansible":
+                lock.release()
+                record = {"status": "ready", "lock_retained": False, "log": str(local / "ansible.log")}
                 atomic_json(local / "result.json", record)
                 return record
             missing = [name for name in ("python", "git") if not tools[name]]
@@ -278,7 +283,7 @@ def run(args, site, selected, identities, errors):
             check_release(profiles[host.id], identities[host.id])
         except ValueError as error:
             errors[host.id] = str(error)
-    if args.resume:
+    if getattr(args, "resume", None):
         if not all(character.isalnum() or character == "-" for character in args.resume):
             raise ValueError("invalid setup operation ID")
         directory = setup_base(site) / args.resume
@@ -296,9 +301,11 @@ def run(args, site, selected, identities, errors):
         manifest = {"schema": 1, "operation": identifier, "action": args.action, "inventory_sha256": site.sha256,
                     "hosts": [host.id for host in selected], "tokens": {host.id: uuid.uuid4().hex for host in selected},
                     "tools_commit": version["commit"], "tools_identity": version}
-        manifest["tools"] = package_tools(directory / "tools.zip", version)
-        if args.action == "apply":
+        if args.action != "ansible":
+            manifest["tools"] = package_tools(directory / "tools.zip", version)
+        if args.action in ("apply", "ansible"):
             manifest["upgrade"] = args.upgrade
+        if args.action == "apply":
             manifest["source"] = bundle_source(args.repo, args.commit, directory / "source.bundle")
         atomic_json(directory / "manifest.json", manifest)
     if console.active():
@@ -382,7 +389,7 @@ def execute(args, site, selected):
 def main(argv=None):
     parser = UsageParser(prog=sys.argv[0])
     commands = parser.add_subparsers(dest="action", required=True)
-    for name in ("doctor", "inspect", "apply", "verify", "recover", "reboot"):
+    for name in ("doctor", "inspect", "ansible", "apply", "verify", "recover", "reboot"):
         command = commands.add_parser(name)
         add_site_argument(command)
         if name in ("recover", "reboot"):
@@ -397,10 +404,11 @@ def main(argv=None):
             command.add_argument("--expected-release")
         if name == "recover":
             command.add_argument("--operation", required=True)
-        if name == "apply":
-            command.add_argument("--repo", type=Path, required=True)
+        if name in ("apply", "ansible"):
             command.add_argument("--upgrade", action="store_true",
                                  help="upgrade all native repository packages before normal installation")
+        if name == "apply":
+            command.add_argument("--repo", type=Path, required=True)
             command.add_argument("--commit", default="HEAD")
     args = parser.parse_args(argv)
     output = None
@@ -410,7 +418,7 @@ def main(argv=None):
         if args.action == "reboot":
             from .guest_reboot import validate_target
             validate_target(selected[0], args.expected_release, args.resume)
-        if args.action in ("doctor", "inspect", "apply", "verify"):
+        if args.action in ("doctor", "inspect", "ansible", "apply", "verify"):
             identifier = getattr(args, "resume", None) or operation_id()
             if not all(character.isalnum() or character == "-" for character in identifier):
                 raise ValueError("invalid setup operation ID")
@@ -418,7 +426,8 @@ def main(argv=None):
             root = setup_base(site)
             if args.action in ("doctor", "inspect"):
                 root = root / "doctor"
-            title = "Doctor" if args.action in ("doctor", "inspect") else "Setup" if args.action == "apply" else "Verify setup"
+            title = {"doctor": "Doctor", "inspect": "Doctor", "ansible": "Ansible",
+                     "apply": "Setup", "verify": "Verify setup"}[args.action]
             json_mode = args.action == "inspect" or (args.action == "doctor" and args.json)
             with console.operation(root / identifier, title, [host.id for host in selected], json_mode=json_mode) as output:
                 code = execute(args, site, selected)

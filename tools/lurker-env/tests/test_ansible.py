@@ -127,3 +127,26 @@ class AnsibleTests(unittest.TestCase):
         lock.release.assert_called_once()
         install.assert_called_once()
         transfer.assert_not_called()
+
+    def test_packages_only_command_checks_identity_holds_lock_and_never_dispatches_a_worker(self):
+        from lurker_env.environment.cli import main
+
+        site = replace(self.site, hosts={"debian": self.host})
+        identity = SimpleNamespace(home="/home/tester", host_id="debian", system="Linux",
+                                   distribution_release="13")
+        lock = Mock()
+        with (patch("lurker_env.environment.cli.SSH"),
+              patch("lurker_env.environment.cli.load_site", return_value=site),
+              patch("lurker_env.environment.cli.inspect_hosts", return_value=({"debian": identity}, {})),
+              patch("lurker_env.environment.cli.tools_identity", return_value={"commit": "a" * 40, "files": {}}),
+              patch("lurker_env.environment.cli.HostLock", return_value=lock),
+              patch("lurker_env.environment.cli.package_tools") as package,
+              patch.object(ansible, "install", side_effect=lambda *args: lock.acquire.assert_called_once()) as install,
+              patch("lurker_env.environment.cli.bundle_source") as bundle,
+              patch("lurker_env.environment.cli.transfer_file") as transfer):
+            self.assertEqual(main(["ansible", "--host", "debian", "--upgrade"]), 0)
+        self.assertTrue(install.call_args.args[3]["upgrade"])
+        lock.release.assert_called_once()
+        package.assert_not_called()
+        bundle.assert_not_called()
+        transfer.assert_not_called()

@@ -74,6 +74,14 @@ changes and capability details. The `inspect` command prints this report
 as JSON. A failed host does not stop checks on other selected hosts.
 See [console output and logs](OUTPUT.md) for log paths and terminal behaviour.
 
+### Install packages only
+
+`./tools/lurker-env/lurker_env.py ansible --host debian --host ubuntu` checks
+the target identities and release, locks each eligible machine, runs the package
+playbook and releases the lock. It creates no product checkout or native
+worker. Pass `--upgrade` for the package upgrade mode. A successful result
+covers the playbook only. Use Doctor to check all prerequisites.
+
 ### Apply missing requirements
 
 Apply checks the live host, takes its lock and runs the [Ansible playbook](../../tools/lurker-env/src/ansible/packages.yml)
