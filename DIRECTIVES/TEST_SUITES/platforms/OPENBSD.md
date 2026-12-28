@@ -38,3 +38,16 @@ Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite ident
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
+
+## Open files across rename
+
+Keep the [namespace checks](../MOUNTED_NAMESPACE.md#namespace-actions) on
+V01 exFAT and NTFS for both engines and V02 CryFS on NTFS. A successful
+destination read followed by `ENOENT` from `fstat` on the original descriptor
+fails the case. Reopening the destination cannot verify the original
+descriptor. A mount failure leaves this check untested.
+
+To isolate the [FUSE limitation](../../../docs/usage.md#renaming-open-files-on-openbsd),
+compare the same rename on disposable plain exFAT and NTFS mounts with
+native FFSv1 and FFSv2 controls. Record the mount type and failing operation.
+Keep these controls separate from product results.
