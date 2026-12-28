@@ -822,8 +822,11 @@ fn backend_command(kind: VolumeType, executable: &Path) -> Command {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     if kind == VolumeType::Cryfs {
+        // Private ReFUSE selects its API 29 sync callbacks by program name.
         #[cfg(target_os = "netbsd")]
-        command.env("LD_LIBRARY_PATH", crate::bsd::netbsd_access::PROVIDERS);
+        command
+            .arg0("cryfs")
+            .env("LD_LIBRARY_PATH", crate::bsd::netbsd_access::PROVIDERS);
         command
             .env("CRYFS_FRONTEND", "noninteractive")
             .env("CRYFS_NO_UPDATE_CHECK", "1");

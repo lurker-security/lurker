@@ -4,7 +4,7 @@ use std::io;
 
 #[cfg(target_os = "netbsd")]
 pub(super) fn require_fuse_access() -> AppResult<()> {
-    crate::bsd::netbsd_access::require_refuse()?;
+    crate::bsd::netbsd_access::require_cryfs_refuse()?;
     check_permissions(user_mounts_enabled(), puffs_access())
 }
 
