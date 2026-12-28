@@ -12,6 +12,15 @@ redacts the credential, bounds diagnostics, and atomically publishes a private
 folder fsync complete before the result is considered published. Passwords never
 travel through argv, environment variables or a persisted request.
 
+On FreeBSD the Cryptomator control socket can close while Open waits for
+the vault to unlock. Open keeps checking the supervisor until the startup
+deadline. It reports a failed unlock or provider setup and removes only its
+own journal when the adapter confirms rollback before a mount attempt, the
+worker exits with code 1 and the supervisor exits successfully. Both processes
+must be gone, the socket must refuse connections, the source must be unchanged
+and the original empty mountpoint must be visible. Any mount evidence,
+missing confirmation or uncertain identity preserves the journal.
+
 Unmount first verifies the recorded source, mount and process identities. A busy
 mount or live backend preserves its active session. A normal close requires an
 actual successful engine exit. The Cryptomator helper additionally emits a

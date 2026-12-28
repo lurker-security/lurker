@@ -7,12 +7,42 @@ use std::os::unix::process::ExitStatusExt;
 const OUTPUT_LIMIT: usize = 131072;
 const DIAGNOSTIC_LIMIT: usize = 8192;
 
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum ManagedFailure {
+    Unlock,
+    Prepare,
+}
+
+#[cfg(any(target_os = "freebsd", test))]
+fn managed_failure(stdout: &[u8]) -> Option<ManagedFailure> {
+    // Only the adapter's sole, complete pre-mount receipt is authoritative.
+    // Classify it before credential redaction can alter the protocol bytes.
+    match stdout {
+        b"{\"protocol\":1,\"status\":\"unlock-failed\"}\n" => Some(ManagedFailure::Unlock),
+        b"{\"protocol\":1,\"status\":\"prepare-failed\"}\n" => Some(ManagedFailure::Prepare),
+        _ => None,
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct BackendResult {
     code: Option<i32>,
     signal: Option<i32>,
     closed_ack: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    managed_failure: Option<ManagedFailure>,
     diagnostic: String,
+}
+
+#[cfg(any(target_os = "freebsd", all(test, target_os = "linux")))]
+pub(super) fn failed_before_mount(dir: &Path) -> AppResult<Option<ManagedFailure>> {
+    Ok(match read_record::<BackendResult>(dir, "backend-result.json")? {
+        Some(result) if result.code == Some(1) && result.signal.is_none() && !result.closed_ack => {
+            result.managed_failure
+        }
+        _ => None,
+    })
 }
 
 pub(super) fn write_record<T: Serialize>(dir: &Path, name: &str, record: &T) -> AppResult<()> {
@@ -201,7 +231,7 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
             // result so the frontend can retire this unmounted startup after
             // observing this monitor's exit, as it does for spawn failures.
             write_record(&dir, "backend-result.json", &BackendResult { code: None, signal: None,
-                closed_ack: false, diagnostic: "Native source/target preparation refused before engine startup.".into() })?;
+                closed_ack: false, managed_failure: None, diagnostic: "Native source/target preparation refused before engine startup.".into() })?;
             return Err(error);
         }
     };
@@ -215,7 +245,7 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         Ok(child) => child,
         Err(error) => {
             write_record(&dir, "backend-result.json", &BackendResult { code: None, signal: None,
-                closed_ack: false, diagnostic: "Native backend could not be started.".into() })?;
+                closed_ack: false, managed_failure: None, diagnostic: "Native backend could not be started.".into() })?;
             if let Some(file) = &held_fence { fence::guard_until_requested(&dir, &session, file)?; }
             return Err(AppError::io("Cannot start monitored backend", error));
         }
@@ -236,7 +266,7 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         {
             let status = dragonfly::abort_unmounted_start(&mut child)?;
             write_record(&dir, "backend-result.json", &BackendResult { code: status.code(), signal: status.signal(),
-                closed_ack: false, diagnostic: "Native startup ended before mount acquisition.".into() })?;
+                closed_ack: false, managed_failure: None, diagnostic: "Native startup ended before mount acquisition.".into() })?;
         }
         return Err(AppError::new("Cannot confirm monitored backend identity."));
     }
@@ -282,6 +312,10 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         .join()
         .map_err(|_| AppError::new("Backend diagnostic monitor failed."))?;
     let closed_ack = acknowledged(&stdout, "closed");
+    #[cfg(target_os = "freebsd")]
+    let managed_failure = session.managed.as_ref().and_then(|_| managed_failure(&stdout));
+    #[cfg(not(target_os = "freebsd"))]
+    let managed_failure = None;
     // Redact each stream before joining: either bounded capture may end
     // halfway through a password, independently of the other stream.
     #[cfg(target_os = "freebsd")]
@@ -299,6 +333,7 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         code: status.code(),
         signal: status.signal(),
         closed_ack,
+        managed_failure,
         diagnostic: combined.chars().take(DIAGNOSTIC_LIMIT).collect(),
     };
     password.fill(0);
@@ -344,7 +379,10 @@ pub(super) fn check_managed_close(dir: &Path) -> AppResult<()> {
 
 #[cfg(target_os = "freebsd")]
 fn managed_exit_accepted(result: &BackendResult) -> bool {
-    result.code == Some(0) && result.signal.is_none() && result.closed_ack
+    result.code == Some(0)
+        && result.signal.is_none()
+        && result.closed_ack
+        && result.managed_failure.is_none()
 }
 
 pub(super) fn dispatch() -> Option<i32> {
@@ -377,6 +415,22 @@ pub(super) fn dispatch() -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn managed_pre_mount_failure_requires_one_complete_receipt() {
+        let unlock = b"{\"protocol\":1,\"status\":\"unlock-failed\"}\n";
+        assert_eq!(managed_failure(unlock), Some(ManagedFailure::Unlock));
+        assert_eq!(
+            managed_failure(b"{\"protocol\":1,\"status\":\"prepare-failed\"}\n"),
+            Some(ManagedFailure::Prepare)
+        );
+        assert_eq!(managed_failure(&unlock[..unlock.len() - 1]), None);
+        assert_eq!(managed_failure(&unlock.repeat(2)), None);
+        let mut mounted = b"{\"protocol\":1,\"status\":\"mounted\"}\n".to_vec();
+        mounted.extend_from_slice(unlock);
+        assert_eq!(managed_failure(&mounted), None);
+    }
+
     #[cfg(target_os = "freebsd")]
     #[test]
     fn managed_close_requires_natural_zero_exit_and_independent_stdout_ack() {
@@ -388,8 +442,12 @@ mod tests {
             (Some(1), None, true, false),
             (None, None, true, false),
         ] {
-            let result = BackendResult { code, signal, closed_ack, diagnostic: String::new() };
+            let result = BackendResult { code, signal, closed_ack, managed_failure: None, diagnostic: String::new() };
             assert_eq!(managed_exit_accepted(&result), accepted);
+            assert!(!managed_exit_accepted(&BackendResult {
+                managed_failure: Some(ManagedFailure::Unlock),
+                ..result
+            }));
         }
     }
     #[test]
@@ -494,6 +552,7 @@ mod tests {
                 code: None,
                 signal: Some(6),
                 closed_ack: false,
+                managed_failure: None,
                 diagnostic: "storage failure".into(),
             },
         )
@@ -506,6 +565,7 @@ mod tests {
                 code: Some(143),
                 signal: None,
                 closed_ack: false,
+                managed_failure: None,
                 diagnostic: String::new(),
             },
         )
@@ -518,6 +578,7 @@ mod tests {
                 code: Some(143),
                 signal: None,
                 closed_ack: true,
+                managed_failure: None,
                 diagnostic: String::new(),
             },
         )
