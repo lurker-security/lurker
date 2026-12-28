@@ -17,8 +17,8 @@ underscores are allowed. The SSH alias can change without changing the ID.
 
 Lurker Env uses its own [site template](../../tools/lurker-env/conf/site.toml.example)
 and reads `tools/lurker-env/conf/site.toml`. Build and QA continue to
-use [tools/conf/site.toml](../../tools/conf/site.toml.example) by default. The scripts resolve this path from
-their own repository root. Use `--config PATH` to override the default for one command.
+use [tools/conf/site.toml](../../tools/conf/site.toml.example) by default. The scripts resolve these paths from
+the Lurker worktree. Use `--config PATH` to override the default for one command.
 A missing site file opens an empty command center. Dispatch requires a valid site with hosts.
 The template sets the mother host and each of the eleven SSH
 hosts to `/srv/build/lurker/workspace`. Each machine owns its local directory. The

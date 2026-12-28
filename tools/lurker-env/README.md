@@ -5,6 +5,10 @@ development checkouts. The CLI, terminal dashboard and browser share the same
 private inventory, job history and logs. You can start a run in one client,
 close it and check individual hosts from another.
 
+Env and Lurker Ansible live together in `tools/lurker-env/` within the
+Lurker Git repository. This directory groups their source, configuration,
+dependencies and tests. Use the usual Lurker branch and worktree for changes.
+
 ## Start here
 
 Run these commands from the Lurker repository root on a Unix coordinator with
@@ -70,10 +74,10 @@ machines for duplicate identities before changing the selected hosts.
 Repeat `--host` to target a subset or supply `--all`. Each host accepts one
 outstanding job. `run` returns after submission. Use `status` to check the
 outcome. `tui`, `web` and `run setup` accept `--repo` and `--commit`. Setup pins
-the product commit when you submit. If you use the Env subtree in a separate
-Git checkout, pass `--repo /path/to/lurker` when starting a dashboard or a
-setup run. Commit changes to the worker sources
-before dispatch so the coordinator can verify the files it ships.
+the product commit when you submit. The default is `HEAD` in the current
+Lurker worktree. Set `--repo /path/to/lurker` to select a different product
+checkout. Commit changes to the worker sources before dispatch so the
+coordinator can verify the files it ships.
 
 Use `pause JOB_ID`, `resume JOB_ID` or `abort JOB_ID` after the launcher name.
 A running step can take time to reach a checkpoint. Abort preserves completed
