@@ -1,6 +1,6 @@
 """Validate all site data before making a connection to any host."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -67,12 +67,21 @@ class Site:
         """Coordinator directories. Only the native workers own checkouts."""
         return {key: self.output_root / name for key, name in self.paths.items() if key != "source_root"}
 
-    def selected(self, host_id: str | None = None) -> tuple[Host, ...]:
-        if host_id is None:
-            return tuple(self.hosts.values())
-        if host_id not in self.hosts:
-            raise ValueError(f"unknown host ID {host_id}")
-        return (self.hosts[host_id],)
+    def select(self, names=None):
+        """Validate an explicit selection before freezing or contacting any host."""
+        ids = ordered_hosts(self.hosts if names is None else names)
+        missing = [name for name in ids if name not in self.hosts]
+        if missing:
+            raise ValueError("Unconfigured Build host " + ", ".join(missing))
+        return replace(self, hosts={name: self.hosts[name] for name in ids})
+
+
+def ordered_hosts(names):
+    if not isinstance(names, (list, tuple, dict)) or not names:
+        raise ValueError("Select at least one configured Build host")
+    if any(name not in HOST_IDS for name in names) or len(set(names)) != len(names):
+        raise ValueError("Select distinct supported Build targets")
+    return [name for name in HOST_IDS if name in names]
 
 
 def table(value, label):
@@ -221,11 +230,13 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     known_fields(defaults, {"output_root", "build_jobs", "tools"}, "defaults")
     default_tools = tools_table(defaults.get("tools", {}), "defaults.tools")
     raw_hosts = table(data.get("hosts"), "hosts")
-    if set(raw_hosts) != set(HOST_IDS):
-        raise ValueError(f"hosts must contain exactly {', '.join(HOST_IDS)}")
+    if raw_hosts:
+        ordered_hosts(raw_hosts)
     hosts = {}
     aliases = set()
     for host_id in HOST_IDS:
+        if host_id not in raw_hosts:
+            continue
         raw = raw_hosts[host_id]
         known_fields(raw, HOST_FIELDS, f"hosts.{host_id}")
         alias = raw.get("ssh")
@@ -243,7 +254,7 @@ def load_site(path: Path, *, package_qa=False) -> Site:
             raise ValueError(f"invalid hosts.{host_id}.test_in_home")
         validate_roots(roots, host_id)
         tools = dict(default_tools, **tools_table(raw.get("tools", {}), f"hosts.{host_id}.tools"))
-        jobs = 1 if package_qa else positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")
+        jobs = 1 if package_qa else positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs", 256)
         reboot = raw.get("allow_reboot", False)
         if type(reboot) is not bool or (host_id == "macos" and reboot):
             raise ValueError(f"invalid hosts.{host_id}.allow_reboot")

@@ -7,7 +7,7 @@ from pathlib import Path
 from lurker_build.common.commands import utc_now, utc_text
 from lurker_build.common import console
 from lurker_build.common.transport.contact import contacts
-from lurker_build.common.inventory import HOST_IDS, Host
+from lurker_build.common.inventory import Host, ordered_hosts
 from lurker_build.common.records import atomic_json, read_json
 from lurker_build.common.source import private_directory
 from lurker_build.common.transport.ssh import SSH
@@ -39,7 +39,7 @@ def assignment(folder, plan, collecting):
 
 
 def coordinate(root, plan, site, *, collecting=False):
-    hosts = {name: Host(**(plan["hosts"][name] | {"ssh": site.hosts[name].ssh})) for name in HOST_IDS}
+    hosts = {name: Host(**(plan["hosts"][name] | {"ssh": site.hosts[name].ssh})) for name in ordered_hosts(plan["hosts"])}
     results = {}
     packages = {}
     output = Path(plan["output"]) if plan.get("output") else None
@@ -137,4 +137,4 @@ def coordinate(root, plan, site, *, collecting=False):
             if (original.get("status") == "FAIL" and original.get("host") == name
                     and original.get("operation") == plan["operation"]):
                 results[name] = original | {"collection_error": results[name]["problem"]}
-    return {key: results[key] for key in HOST_IDS}
+    return {key: results[key] for key in hosts}

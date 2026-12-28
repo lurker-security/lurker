@@ -127,8 +127,8 @@ inspection can use a private system temporary directory.
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
 | `allow_reboot` | Optional Boolean. Default to false. Environment Setup can restart an assigned disposable Linux or BSD guest. |
 
-For [Build](../BUILD_AND_PACKAGING/BUILD.md#outcome), keep all eleven host
-entries. Use `parallel_hosts` for concurrent hosts and `build_jobs` for
+For [Build](../BUILD_AND_PACKAGING/BUILD.md#outcome), configure any subset of
+the eleven supported hosts. Full release qualification uses all eleven. Use `parallel_hosts` for concurrent hosts and `build_jobs` for
 compiler jobs on each host. The 45-minute release limit starts when the
 coordinator dispatches that target. Keep `output_root` and the original
 package directory available for collection and retries. Build uses private
@@ -139,7 +139,7 @@ To select a GnuPG installation for a host, set `hosts.ID.tools.gpg` to its execu
 To select an OpenSSL installation for a host, set `hosts.ID.tools.openssl` to its absolute executable path. Setup verifies the matching libcrypto.
 Supply `gpg-agent`, `gpgconf`, and `gpg-connect-agent` in the same installation directory.
 Setup verifies the configured GnuPG with isolated encryption and decryption probes.
-Reject unknown keys, missing hosts, invalid types, and unresolved paths before dispatch.
+Reject unknown keys, missing selected hosts, invalid types, and unresolved paths before dispatch.
 Never accept commands, credentials, test expectations, or case exclusions from the site file.
 
 ## Assigned resources

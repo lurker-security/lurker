@@ -11,6 +11,13 @@ With the [site configuration](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout
 ./tools/lurker-build/lurker_build.py all --repo . --commit PRODUCT_COMMIT
 ```
 
+For a subset, pass `--host debian` or repeat the option, for example
+`--host debian --host freebsd`. Both `all` and `validate` default to every
+configured host. Empty, unknown and duplicate selections fail before SSH.
+The plan freezes the selection. Reports, collection, verification and
+operation retries cover those same targets. A partial release does not
+qualify as an eleven-target release.
+
 Supply the inventory, prepared hosts, source repository and revision. Start one worker per target. Build one release
 per target. Return verified native package files, a manifest, results and
 logs. Finish without installation of Lurker, product tests or an operator
@@ -68,7 +75,7 @@ indicates incomplete work. Exit 64 indicates invalid input.
 | [Build checks](CHECKS.md) and [capacity estimates](CHECKS.md#build-stages-and-capacity) | Preserve the existing source, release and package checks. Separate them from installation. |
 | [Development policy](../SPECS/DEVELOPMENT.md) and [cross-platform policy](../SPECS/CATALOGS/PLATFORMS.md) | Approved native backends, platform boundaries and builder restrictions. |
 
-Keep the eleven-host inventory. Use the assigned physical Mac. Operate only
+Keep one assignment per supported target. Use the assigned physical Mac for macOS. Operate only
 inside the supplied SSH hosts. Never install prerequisites, repair a machine,
 create or manage a VM, resize storage or change persistent host configuration.
 
@@ -277,7 +284,7 @@ on the same hosts to finish first.
 ```
 
 The command checks out the selected commit. It runs B01, B02 and B03 on
-all targets. It runs R05 on Linux and BSD. The stable DragonFly profile
+all selected targets. It runs R05 on Linux and BSD. The stable DragonFly profile
 omits Y03. See the [source check requirements](CHECKS.md#source-validation)
 for native tools and source inputs.
 

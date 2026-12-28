@@ -12,7 +12,7 @@ class BuildReportTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         operation = root / "build"
         plan = dict(schema=1, operation="build", version="1.2.3", product={}, tools={}, lockfile_sha256="abc",
-                    output=str(root / "packages"), hosts={"private": "private-alias"})
+                    output=str(root / "packages"), hosts={key: "private-alias" for key in HOST_IDS})
         records = {key: dict(status="BLOCKED", stages=[], problem="<offline>") for key in HOST_IDS}
         log = operation / "hosts/debian/logs/b04-build.txt"
         log.parent.mkdir(parents=True)

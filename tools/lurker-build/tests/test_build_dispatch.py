@@ -77,7 +77,6 @@ class DispatchTests(unittest.TestCase):
             self.invoke()
         site = SimpleNamespace(hosts={"debian": self.host}, parallel_hosts=1)
         plan = self.plan | {"output": str(self.root / "packages")}
-        self.enterContext(patch.object(coordinator, "HOST_IDS", ("debian",)))
         resolve = Mock(side_effect=[(None, "sudo temporarily unavailable"), (self.identity, None)])
         self.enterContext(patch.object(coordinator, "contacts", return_value=(["debian"], resolve)))
         self.lock.inspect.return_value = read_json(self.root / "hosts/debian/request.json")

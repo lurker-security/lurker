@@ -41,6 +41,8 @@ def main(argv=None):
                                  description="Use the original destination. Allow up to five minutes per "
                                              "target to retrieve completed releases.")
     resume.add_argument("--operation", required=True, help="operation ID printed before dispatch")
+    for command in (build, validate):
+        command.add_argument("--host", action="append", help="target ID, repeat to select several (default: all configured)")
     for command in (build, retry, validate, resume):
         add_site_argument(command)
     for command in (build, retry, validate):
@@ -75,7 +77,7 @@ def main(argv=None):
             return exit_code(results)
         site = load_site(args.config)
         if args.command in {"all", "validate"}:
-            root = prepare(site, args.repo, args.commit, args.output)
+            root = prepare(site.select(args.host), args.repo, args.commit, args.output)
         else:
             if not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", args.operation):
                 raise ValueError("invalid operation ID")
@@ -84,7 +86,8 @@ def main(argv=None):
                 raise ValueError("unknown Build operation")
             if args.command == "retry":
                 with collection_lock(root):
-                    root = prepare(site, args.repo, args.commit, args.output, previous=root)
+                    original = site.select(read_plan(root)["hosts"])
+                    root = prepare(original, args.repo, args.commit, args.output, previous=root)
 
         def terminated(signum, frame):
             # Keep the signal exit status even if the console has gone away.
@@ -96,9 +99,10 @@ def main(argv=None):
 
         print(root.name, flush=True)
         previous = signal.signal(signal.SIGTERM, terminated)
-        with console.operation(root, "Build", list(site.hosts)) as output, collection_lock(root):
+        plan = read_plan(root)
+        selected = site.select(plan["hosts"])
+        with console.operation(root, "Build", list(selected.hosts)) as output, collection_lock(root):
             output.note("INFO", f"{args.command} · process {os.getpid()} · {root.name}")
-            plan = read_plan(root)
             code = 2
             records = coordinate(root, plan, site, collecting=args.command == "collect")
             code = publish(root, plan, records)

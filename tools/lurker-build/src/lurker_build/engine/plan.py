@@ -16,7 +16,7 @@ from lurker_build.common.dependencies import DIRECTORY, LEGACY_DIRECTORY
 from lurker_build.common.layout import prepare_layout
 from lurker_build.common.capacity import allocation_capacity
 from lurker_build.common.commands import utc_now, utc_text
-from lurker_build.common.inventory import HOST_IDS
+from lurker_build.common.inventory import HOST_IDS, ordered_hosts
 from lurker_build.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_build.common.records import atomic_json, json_bytes, load_json, read_json, sha256_file
 from lurker_build.common.source import bundle_source, package_tools, private_directory, worker_tools
@@ -111,8 +111,9 @@ def build_base(site):
 
 
 def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previous=None):
-    if set(site.hosts) != set(HOST_IDS):
-        raise ValueError("Build requires all eleven targets")
+    selected = ordered_hosts(site.hosts)
+    if previous is not None and set(read_plan(previous)["hosts"]) != set(selected):
+        raise ValueError("Retry must keep the original Build targets")
     packages = site.roots["package_root"]
     if site.output_root.resolve().is_relative_to(Path(repo).resolve()):
         raise ValueError("output_root must be outside the product checkout")
@@ -153,7 +154,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
             output = packages / identifier
         hosts = {name: asdict(site.hosts[name]) | {"devices": [], "allow_reboot": False,
                                                    "allow_physical_device_tests": False, "allow_hardware_stress_tests": False}
-                 for name in sorted(HOST_IDS)}
+                 for name in selected}
         limit = timedelta(seconds=RELEASE_SECONDS) if output is not None else timedelta(hours=4)
         value = {"schema": 1, "operation": identifier, "created": utc_text(now),
                  "deadline": utc_text(now + limit), "product": product, "version": release,
@@ -178,7 +179,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
                 receipt = read_json(work / "hosts/netbsd/terminal.json")
                 if "hammer2" in receipt:
                     value["hammer2"] = receipt["hammer2"]["path"]
-            else:
+            elif "netbsd" in hosts:
                 value["hammer2"] = hammer2_path(load_json(content(f"{directory}/netbsd-hammer2.json"))["version"])
         atomic_json(work / "plan.json", value)
         atomic_json(work / "plan-sha256.json", {"sha256": sha256_file(work / "plan.json")})
@@ -191,7 +192,10 @@ def read_plan(root):
     if sha256_file(root / "plan.json") != read_json(root / "plan-sha256.json")["sha256"]:
         raise ValueError("Build request changed after dispatch")
     plan = read_json(root / "plan.json")
-    if plan["operation"] != root.name or plan["schema"] != 1 or sorted(plan["hosts"]) != sorted(HOST_IDS):
+    names = ordered_hosts(plan["hosts"])
+    if (plan["operation"] != root.name or plan["schema"] != 1 or not isinstance(plan["hosts"], dict)
+            or any(plan["hosts"][name]["id"] != name for name in names)
+            or not set(plan.get("reused", {})).issubset(names)):
         raise ValueError("invalid Build request")
     for name, field in (("tools.zip", "tools"), ("source.bundle", "product")):
         path = root / name

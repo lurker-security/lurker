@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import re
 
-from lurker_build.common.inventory import HOST_IDS
+from lurker_build.common.inventory import ordered_hosts
 from lurker_build.common.packages import publish_manifest
 from lurker_build.common.records import atomic_bytes, atomic_json, json_bytes
 from .collect import matches, packages_match
@@ -26,7 +26,7 @@ def render(results):
         return "<pre>" + text(json.dumps(value, sort_keys=True, indent=2, ensure_ascii=False)) + "</pre>"
 
     rows = []
-    for name in HOST_IDS:
+    for name in ordered_hosts(results["hosts"]):
         item = results["hosts"][name]
         status = item["status"]
         parts = [text(item.get("problem", "")), text(item.get("collection_error", ""))]
@@ -68,7 +68,9 @@ def publish(root, plan, records):
     output = None if plan.get("controls") else Path(plan["output"])
     if output is None:
         results["controls"] = plan["controls"]
-    for name in HOST_IDS:
+    if records.keys() != plan["hosts"].keys():
+        raise ValueError("Build results must cover exactly the planned targets")
+    for name in ordered_hosts(records):
         item = hosts[name] = deepcopy(records[name])
         problems = []
         for stage in item["stages"]:

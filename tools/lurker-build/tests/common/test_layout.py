@@ -27,7 +27,7 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(site.paths, LAYOUT)
         self.assertEqual(set(site.hosts), set(HOST_IDS))
         self.assertNotIn("source_root", site.roots)
-        for host in site.selected():
+        for host in site.hosts.values():
             paths = host.resolved_roots("/different/login")
             native = Path("/opt/srv/build/lurker/workspace") if host.id == "macos" else base
             self.assertEqual(Path(paths.pop("source_root")) / "build-1", native / "source/build-1")
@@ -42,7 +42,7 @@ class LayoutTests(unittest.TestCase):
         prepare_layout(site.roots)
         self.assertEqual(set(site.roots), set(LAYOUT) - {"source_root"})
         self.assertFalse((site.output_root / "source").exists())
-        for host in site.selected():
+        for host in site.hosts.values():
             home = self.base / host.id
             root = self.base / "mac" if host.id == "macos" else home / "lab"
             paths = host.resolved_roots(str(home))
@@ -58,7 +58,7 @@ class LayoutTests(unittest.TestCase):
                 self.assertEqual(directory(site.roots, name).relative_to(site.output_root),
                                  directory(paths, name).relative_to(root))
         qa = self.load(self.text, package_qa=True)
-        for host in qa.selected():
+        for host in qa.hosts.values():
             self.assertEqual(set(host.roots), set(site.roots))
 
     def test_home_mount_policy_keeps_every_job_in_the_workspace(self):
@@ -67,7 +67,7 @@ class LayoutTests(unittest.TestCase):
         qa = self.load(text, package_qa=True)
         self.assertEqual(self.load(text).hosts, self.load(self.text).hosts)
         self.assertEqual(normal.roots, qa.roots)
-        for host in qa.selected():
+        for host in qa.hosts.values():
             expected = normal.hosts[host.id].resolved_roots(str(self.base))
             roots = host.resolved_roots(str(self.base))
             self.assertEqual(host.test_in_home, host.id == "ubuntu")

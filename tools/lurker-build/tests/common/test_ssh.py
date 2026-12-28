@@ -79,7 +79,7 @@ class SSHTests(unittest.TestCase):
             def shell(self, script):
                 return subprocess.CompletedProcess([], 0, probe(self.host.id), b"")
 
-        identities, errors = inspect_hosts(SITE.selected("debian") + SITE.selected("ubuntu"), FakeSSH)
+        identities, errors = inspect_hosts(SITE.select(["debian", "ubuntu"]).hosts.values(), FakeSSH)
         self.assertEqual(set(identities), {"debian", "ubuntu"})
         self.assertEqual(set(errors), set(identities))
         self.assertIn("duplicate native machine identity", errors["debian"])
@@ -97,7 +97,7 @@ class SSHTests(unittest.TestCase):
                             raw = probe("ubuntu").replace(change, b"arch\tarm64")
                         return subprocess.CompletedProcess([], 0, raw, b"")
 
-                identities, errors = inspect_hosts(SITE.selected("debian") + SITE.selected("ubuntu"), FakeSSH)
+                identities, errors = inspect_hosts(SITE.select(["debian", "ubuntu"]).hosts.values(), FakeSSH)
                 self.assertEqual(set(identities), {"debian"})
                 self.assertEqual(set(errors), {"debian", "ubuntu"})
                 self.assertTrue(all("duplicate native machine identity" in reason for reason in errors.values()))

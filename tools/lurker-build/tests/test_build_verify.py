@@ -22,8 +22,6 @@ class BuildVerificationTests(unittest.TestCase):
         output = directory / "packages"
         plan = dict(schema=1, operation=root.name, product={"commit": "a" * 40}, tools={}, version="1.2.3",
                     lockfile_sha256="b" * 64, output=str(output))
-        atomic_json(root / "plan.json", plan)
-        atomic_json(root / "plan-sha256.json", {"sha256": sha256_file(root / "plan.json")})
         items = {}
         for name in HOST_IDS:
             path = output / package_name(name)
@@ -50,6 +48,8 @@ class BuildVerificationTests(unittest.TestCase):
         site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example")
         plan["hosts"] = {name: vars(host) for name, host in site.hosts.items()}
         plan["deadline"] = "2099-01-01T00:00:00Z"
+        atomic_json(root / "plan.json", plan)
+        atomic_json(root / "plan-sha256.json", {"sha256": sha256_file(root / "plan.json")})
         manifest = output / "manifest.json"
         pending = ["archlinux", "debian", "ubuntu"]
         for name in pending:

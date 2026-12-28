@@ -80,6 +80,12 @@ class BuildPlanTests(unittest.TestCase):
             self.assertEqual(plan["version"], "1.2.3")
             self.assertEqual(plan["controls"], [])
             self.assertEqual(len(plan["hosts"]), 11)
+            partial = site.select(["fedora", "debian"])
+            chosen = read_plan(prepare(partial, repo, "HEAD", version=version))
+            self.assertEqual(set(chosen["hosts"]), {"debian", "fedora"})
+            self.assertNotIn("hammer2", chosen)
+            with self.assertRaisesRegex(ValueError, "original Build targets"):
+                prepare(partial, repo, "HEAD", version=version, previous=operation)
             with zipfile.ZipFile(operation / "tools.zip") as tools:
                 self.assertFalse(any(name.startswith(("lurker_build/environment/", "lurker_build/suites/"))
                                      for name in tools.namelist()))

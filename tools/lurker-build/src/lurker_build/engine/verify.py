@@ -5,7 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 import re
 
-from lurker_build.common.inventory import HOST_IDS
+from lurker_build.common.inventory import ordered_hosts
 from lurker_build.common.packages import release_metadata, validate_manifest
 from lurker_build.common.records import read_json, sha256_file
 from .collect import matches, packages_match, verify_release
@@ -58,7 +58,8 @@ def verify(root, directory):
         raise ValueError("source validation has no release packages")
     if results.get("reused") != plan.get("reused"):
         raise ValueError("Build package origins changed")
-    if (root.name != plan["operation"] or set(results["hosts"]) != set(HOST_IDS)
+    names = ordered_hosts(plan["hosts"])
+    if (root.name != plan["operation"] or results["hosts"].keys() != plan["hosts"].keys()
             or any(results[key] != plan[key] for key in ("operation", "product", "tools", "version", "lockfile_sha256"))):
         raise ValueError("Build results differ from planned inputs")
     if (root / "report.html").read_bytes() != render(results):
@@ -71,7 +72,9 @@ def verify(root, directory):
     if origins != release_metadata(plan, packages):
         raise ValueError("published package origins differ from Build")
     hosts = {}
-    for name in HOST_IDS:
+    if not set(packages).issubset(names):
+        raise ValueError("Unexpected target in package manifest")
+    for name in names:
         item = results["hosts"][name]
         try:
             hosts[name] = verify_host(root, name, plan, item, packages, directory)
