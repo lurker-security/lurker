@@ -129,7 +129,27 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS')
         self.assertEqual(result['steps'][-1]['id'], 'bounded-close-control-observed')
 
-    def test_dragonfly_workspace_tests_build_and_use_the_frozen_native_observer(self):
+    def test_current_dragonfly_workspace_uses_the_standard_cargo_recipe(self):
+        self.executable("cargo-fixture", "import sys\nassert sys.argv[1] == 'test'\nraise SystemExit(41)")
+        case = self.case("B02", host="dragonflybsd")
+        result = case.run(lambda item: workspace_tests(item, self.inputs))
+        self.assertEqual([step["id"] for step in result["steps"]], ["source-clean", "cargo-test-exit"])
+        self.assertEqual(result["steps"][-1]["exit"], 41)
+
+    def test_archived_dragonfly_observer_recipe_builds_and_uses_the_frozen_adapter(self):
+        from lurker_lab.build.dragonfly_workspace import dragonfly_test_argv
+        from lurker_lab.build.source_check import source_clean
+        from lurker_lab.build.source_controls import cargo_argv
+        from lurker_lab.common.recipes.source_recipes import assertion
+
+        def observer_recipe(recipe):
+            recipe["assertions"].insert(1, assertion("native-observer-ready"))
+
+        def execute(item):
+            source_clean(item, inputs)
+            argv = dragonfly_test_argv(item, inputs, cargo_argv(inputs, "test"))
+            item.command("cargo-test-exit", argv, inputs.source, inputs.environment)
+
         source = self.source / "lurker/native/folder/gocryptfs/dragonfly/native.c"
         source.parent.mkdir(parents=True)
         source.write_text("/* native adapter source fixture */\n")
@@ -148,9 +168,9 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.executable("cargo-fixture", "import os\nfrom pathlib import Path\n"
                          "assert (Path(os.environ['LURKER_BACKEND_DIR']) / 'lurker-dragonfly-native').is_file()\n"
                          "raise SystemExit(41)")
-        case = self.case("B02", host="dragonflybsd")
+        case = self.case("B02", observer_recipe, host="dragonflybsd")
         with patch("lurker_lab.build.dragonfly_workspace.platform.system", return_value="DragonFly"):
-            result = case.run(lambda item: workspace_tests(item, inputs))
+            result = case.run(execute)
         self.assertEqual([(step["id"], step["status"]) for step in result["steps"]],
                          [("source-clean", "PASS"), ("native-observer-ready", "PASS"), ("cargo-test-exit", "FAIL")])
         self.assertEqual(result["steps"][-1]["exit"], 41)
