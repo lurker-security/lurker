@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import zipfile
 from importlib.resources import files
+from io import BytesIO
 from pathlib import Path
 
 from .source import coordinator_git
@@ -36,11 +38,17 @@ def tools_identity():
             raise ValueError("commit the Build worker sources before dispatch")
         commit = git("rev-parse", "HEAD").decode().strip()
         tree = git("rev-parse", commit + "^{tree}").decode().strip()
-        sources = {}
-        for name in git("ls-files", "-z", "--", *paths).decode().split("\0"):
-            if name:
-                source = Path(root) / name
-                sources[source.relative_to(package).as_posix()] = hashlib.sha256(source.read_bytes()).hexdigest()
+        # Derive expected bytes from the named tree, never a second view of
+        # the mutable checkout. package_tools checks each file as it is packed.
+        data = git("archive", "--format=zip", commit, "--", *paths)
+        with zipfile.ZipFile(BytesIO(data)) as archive:
+            sources = {
+                Path(entry.filename).relative_to(relative).as_posix(): hashlib.sha256(
+                    archive.read(entry)
+                ).hexdigest()
+                for entry in archive.infolist()
+                if not entry.is_dir()
+            }
         return {"schema": 1, "commit": commit, "tree": tree, "files": sources}
-    except ValueError as error:
+    except (ValueError, zipfile.BadZipFile) as error:
         raise ValueError(f"Cannot identify the Build worker. {error}") from error

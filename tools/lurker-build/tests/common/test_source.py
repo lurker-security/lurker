@@ -4,8 +4,10 @@ import os
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
+from lurker_build.common import source, version
 from lurker_build.common.records import atomic_json, read_json
 from lurker_build.common.source import bundle_source, checkout_source, observe_checkout, package_tools, private_directory, worker_tools
 
@@ -78,6 +80,39 @@ class SourceTests(unittest.TestCase):
             identity["files"]["__init__.py"] = "0" * 64
             with self.assertRaisesRegex(ValueError, "source changed"):
                 package_tools(output, identity)
+
+    def test_checkout_worker_is_pinned_to_the_surrounding_commit_even_during_edits(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        repo = root / "product"
+        package = repo / "tools/lurker-build/src/lurker_build"
+        worker = package / "engine/worker.py"
+        for name in ("__init__.py", "common/version.py", "engine/worker.py", "center/cli.py"):
+            path = package / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"committed")
+        subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+        source.coordinator_git(repo, "add", ".")
+        source.coordinator_git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                               "commit", "--quiet", "-m", "worker fixture")
+        (package / "center/cli.py").write_bytes(b"client edit")
+        self.enterContext(patch.object(version, "__file__", str(package / "common/version.py")))
+        self.enterContext(patch.object(source, "__file__", str(package / "common/source.py")))
+
+        def edit_after_check(directory, command, *args):
+            result = source.coordinator_git(directory, command, *args)
+            if command == "status":
+                worker.write_bytes(b"late worker edit")
+            return result
+
+        with patch.object(version, "coordinator_git", side_effect=edit_after_check):
+            identity = version.tools_identity()
+        self.assertEqual(identity["commit"], source.coordinator_git(repo, "rev-parse", "HEAD").decode().strip())
+        self.assertEqual(set(identity["files"]), {"__init__.py", "common/version.py", "engine/worker.py"})
+        self.assertEqual(identity["files"]["engine/worker.py"], hashlib.sha256(b"committed").hexdigest())
+        with self.assertRaisesRegex(ValueError, "source changed"):
+            package_tools(root / "worker.zip", identity)
+        with self.assertRaisesRegex(ValueError, "commit the Build worker sources"):
+            version.tools_identity()
 
     def test_worker_excludes_operator_clients_and_settings(self):
         worker = {"__init__.py", "common/source.py", "engine/worker.py"}
