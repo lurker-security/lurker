@@ -34,7 +34,7 @@ If your inventory lives in another checkout, use its full path as the copy sourc
 
 The default inventory is `conf/site.toml`. Pass `--config PATH` after a subcommand for another inventory. Keep it private and use the same file and output root across clients. Leave keys, passwords, ports and jump host settings in OpenSSH. Use distinct aliases for distinct prepared machines. Check each host key, noninteractive login and noninteractive sudo before running a job.
 
-You can configure hosts and browse cases without a published build. Before launching, check that `builds` lists the desired release with a package for each target. The coordinator looks in `<output_root>/packages` by default. The host path is the prepared workspace **on that SSH host**.
+You can [choose package files per host](#choose-build-files-per-host) or use a published build. For published packages, check the available releases and targets with `builds`. The coordinator looks in `<output_root>/packages` by default. The host path is the prepared workspace **on that SSH host**.
 
 ```sh
 uv run --locked python lurker_test.py hosts add blue --target debian --ssh qa-debian --output-root /srv/build/lurker/workspace
@@ -58,6 +58,28 @@ Choose a build, campaign and one, several or all hosts on **Overview**. Review t
 
 Both interactive clients remember their own theme. Material, Monokai and Solarized each have light and dark versions.
 
+## Choose build files per host
+
+Use a **trusted native Lurker package** for each host. For example, two Debian hosts can test different `.deb` files with the same filename. Check the [package formats](../../DIRECTIVES/BUILD_AND_PACKAGING/packaging/package-interface.md#directory-layout) for all eleven targets. The worker verifies the package before installation.
+
+- **Web app** — Open **Build files** on Overview or Case matrix. Choose, change or remove a file on each host row. The browser uploads the files when you confirm **Start run**, with an 8 GiB limit per file.
+- **Terminal** — Press **F6** on the overview. Select a host and press Enter. Type a local path or use Tab and the arrow keys to browse. Press Enter to open a directory or select a package. Delete clears a host's selection. Choose **Apply** before reviewing a campaign or opening the matrix.
+- **CLI** — Repeat `--build-file HOST=PATH` with local paths on the coordinator. Quote paths containing spaces. In these examples, `blue` and `green` are Debian hosts.
+
+```sh
+# Only the two named hosts, each with its own package
+.venv/bin/python lurker_test.py run --campaign commands \
+  --build-file blue=./stable/lurker.deb --build-file green=./next/lurker.deb
+
+# One manual file on blue and the published package on green
+.venv/bin/python lurker_test.py run --campaign commands --build BUILD_ID \
+  --build-file blue=./next/lurker.deb --cell blue/A01 --cell green/S01
+```
+
+**Files only** is the interactive default when assigning files. Choose a published build under **Other hosts** to include selected hosts without files. Review the package beside each host before starting. A matrix run includes only hosts with marked cases.
+
+Each round with manual files is a **pilot**. The coordinator saves private copies and sends each worker its own package. Job details show the filename, byte count and SHA-256. Retry uses the saved copy even if you move or replace the original. To test changed bytes, start a new run. Keep the pilot archive for retries.
+
 ## Terminal shortcuts
 
 Press F4 to choose a theme. Textual honors the `NO_COLOR` environment variable. If all themes look gray, use a color terminal and unset `NO_COLOR` for this session.
@@ -65,7 +87,7 @@ Press F4 to choose a theme. Textual honors the `NO_COLOR` environment variable. 
 | Screen | Keys |
 | --- | --- |
 | First launch | Enter creates the inventory, F5 checks for an existing file, Esc exits |
-| Overview | Ctrl+R reviews a run, F2 opens the matrix, F3 opens hosts, F4 changes the theme, F5 refreshes, / searches jobs, Esc clears the search, Enter opens the focused job, Q quits |
+| Overview | Ctrl+R reviews a run, F2 opens the matrix, F3 opens hosts, F4 changes the theme, F5 refreshes, F6 picks build files, / searches jobs, Esc clears the search, Enter opens the focused job, Q quits |
 | SSH hosts | A adds, E edits, D removes, Enter opens the job on a reserved host |
 | Matrix | / filters, arrows move, Space toggles a cell, R a row, C a column, A all visible cells, Ctrl+R reviews |
 | Job | L shows the log, C shows cases, Enter opens a case log, F5 reloads the open log, D shows details, P pauses or resumes, A aborts, R retries, G collects an interrupted round |
@@ -84,7 +106,7 @@ The examples below use the project environment after `uv sync`. Replace `BUILD_I
 .venv/bin/python lurker_test.py run --build BUILD_ID --campaign commands --cell blue/A01 --cell green/S01
 ```
 
-Omit `--host` to include every configured host, or use `--cell` to name exactly the selected hosts and cases. A procedure such as `A01` expands to its eligible variants. To run just one, use the full `variant` from `matrix`, for example `--cell blue/A01/none/none/none/none/login-user/cli/none/none/add-key`. A run returns job IDs immediately after submission. Query those IDs for outcomes.
+With `--build`, omitting `--host` selects every configured host by default. With only `--build-file` options, the default is the named file hosts. Use `--cell` to name exactly the selected hosts and cases. Every selected host needs a file or a published package. A procedure such as `A01` expands to its eligible variants. To run just one, use the full `variant` from `matrix`, for example `--cell blue/A01/none/none/none/none/login-user/cli/none/none/add-key`. A run returns job IDs immediately after submission. Query those IDs for outcomes.
 
 ```sh
 .venv/bin/python lurker_test.py jobs
@@ -100,7 +122,7 @@ Omit `--host` to include every configured host, or use `--cell` to name exactly 
 
 Pause and abort apply at safe case boundaries. Wait for acknowledgement. The original deadline still applies and package restoration runs when needed. Retry creates a new job for one host with the same eligible selection, recipes and package. Collect restarts coordination of the **original round** if its coordinator stopped. Check the related jobs before collecting. To stop just one interrupted job, abort it before collecting. That records the stop and attempts delivery to its original worker. If every host is stopped, collection restarts automatically.
 
-The synchronous `all` and `pilot` commands retain their eleven-target inventory contract and verdict exit codes. Their new runs also appear in the command center. See the [command center specification](../../DIRECTIVES/TEST_SUITES/COMMAND_CENTER.md) and [round procedure](../../DIRECTIVES/TEST_SUITES/ROUND.md) for report, recovery and qualification rules.
+The synchronous `all` and `pilot` commands also accept `--build-file` with native target IDs. They retain their eleven-target inventory contract and verdict exit codes. Their new runs also appear in the command center. See the [command center specification](../../DIRECTIVES/TEST_SUITES/COMMAND_CENTER.md) and [round procedure](../../DIRECTIVES/TEST_SUITES/ROUND.md) for report, recovery and qualification rules.
 
 ## Project layout and checks
 
