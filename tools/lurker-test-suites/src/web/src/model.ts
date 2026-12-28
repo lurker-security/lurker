@@ -63,7 +63,7 @@ export type CaseResult = {
   operation: boolean
   log: string | null
 }
-export type Detail = Job & { cases: CaseResult[]; log: string[] }
+export type Detail = Job & { cases: CaseResult[]; log: string[]; round_hosts: string[] }
 export type Overview = {
   revision: string
   hosts: Host[]

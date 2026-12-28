@@ -11,6 +11,7 @@ afterEach(cleanup)
 const failed: Detail = {
   ...jobs[1]!,
   log: ["ubuntu collection verified"],
+  round_hosts: ["debian", "ubuntu"],
   report: "/tmp/fixture/index.html",
   cases: [
     {
@@ -52,7 +53,12 @@ test("inspect a failed case and retry only that host after confirmation", async 
 })
 
 test("the inspector follows the coordinator's controls and protects against accidental abort", async () => {
-  const running: Detail = { ...jobs[0]!, log: ["debian checking"], cases: [] }
+  const running: Detail = {
+    ...jobs[0]!,
+    log: ["debian checking"],
+    cases: [],
+    round_hosts: ["debian", "ubuntu"],
+  }
   vi.spyOn(api, "overview").mockResolvedValue(dashboard)
   vi.spyOn(api, "job")
     .mockResolvedValueOnce(running)
@@ -88,4 +94,23 @@ test("a checked host report is readable while the rest of the round collects", a
   expect(panel.queryByText("Retry job")).toBeNull()
   await user.click(panel.getByRole("button", { name: /View log for/ }))
   await panel.findByText("Verified trace before round publication")
+})
+
+test("interrupted collection names the entire round before restarting", async () => {
+  const interrupted: Detail = { ...failed, status: "interrupted", actions: ["collect", "abort"], cases: [] }
+  vi.spyOn(api, "overview").mockResolvedValue(dashboard)
+  vi.spyOn(api, "job").mockResolvedValue(interrupted)
+  const control = vi.spyOn(api, "control").mockResolvedValue([])
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole("button", { name: "Inspect " + interrupted.id }))
+  const panel = within(screen.getByRole("dialog"))
+  await user.click(await panel.findByText("Abort"))
+  expect(panel.getByText(/without launching its peers/)).toBeTruthy()
+  await user.click(panel.getByText("Cancel"))
+  await user.click(panel.getByText("Resume collection"))
+  expect(panel.getByText(/entire round on debian, ubuntu/)).toBeTruthy()
+  expect(control).not.toHaveBeenCalled()
+  await user.click(panel.getByText("Confirm collection"))
+  expect(control).toHaveBeenCalledWith(interrupted.id, "collect")
 })

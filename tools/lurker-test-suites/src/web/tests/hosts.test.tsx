@@ -63,7 +63,14 @@ test("removal requires explicit confirmation and sends only the name", async () 
 })
 
 test("the reserved SSH alias links to its job even with a different inventory name", async () => {
-  const running = { ...jobs[0]!, host: "blue", id: jobs[0]!.round + ".blue", cases: [], log: [] }
+  const running = {
+    ...jobs[0]!,
+    host: "blue",
+    id: jobs[0]!.round + ".blue",
+    cases: [],
+    log: [],
+    round_hosts: ["blue"],
+  }
   vi.spyOn(api, "overview").mockResolvedValue({
     ...dashboard,
     jobs: [running],

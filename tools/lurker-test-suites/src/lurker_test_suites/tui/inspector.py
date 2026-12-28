@@ -28,20 +28,30 @@ class Confirm(Popup):
 
     def compose(self) -> ComposeResult:
         abort = self.control == "abort"
-        host = self.job["host"]
-        with VerticalScroll(classes="dialog"):
-            yield Static(text(("Abort " if abort else "Retry ") + host + "?"), classes="heading")
-            yield Static(
-                "Stop after the active case and keep partial results."
-                if abort
-                else "Create a new job for this host with its original cases and build."
+        title = ("Abort " if abort else "Retry ") + self.job["host"] + "?"
+        message = "Create a new job for this host with its original cases and build."
+        if self.control == "collect":
+            title = "Resume collection for the entire round?"
+            message = (
+                "Unstarted jobs may begin. Hosts in this round include "
+                + ", ".join(self.job["round_hosts"])
+                + "."
             )
+        elif abort:
+            message = (
+                "Stop this host without launching its peers. Resume collection to verify cleanup."
+                if self.job["status"] == "interrupted"
+                else "Stop after the active case and keep partial results."
+            )
+        with VerticalScroll(classes="dialog"):
+            yield Static(text(title), classes="heading")
+            yield Static(text(message))
             yield Static(text(self.job["build"]))
             yield Static("")
             with Horizontal(classes="buttons"):
                 yield Button("Cancel", id="cancel", compact=True)
                 yield Button(
-                    "Confirm " + self.control,
+                    "Confirm collection" if self.control == "collect" else "Confirm " + self.control,
                     id="confirm",
                     variant="error" if abort else "primary",
                     compact=True,
@@ -284,7 +294,7 @@ class Inspector(Popup):
         if action not in available:
             self.problem("This action is unavailable for the current job.")
             return
-        if action in {"abort", "retry"}:
+        if action in {"abort", "retry", "collect"}:
             self.app.push_screen(Confirm(action, self.job), self.send_control)
         else:
             self.send_control(action)

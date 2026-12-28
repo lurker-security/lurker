@@ -402,7 +402,8 @@ class Run:
         return list(rows.values())
 
     def detail(self, name):
-        job = next((j for j in self.jobs() if j["host"] == name), None)
+        jobs = self.jobs()
+        job = next((j for j in jobs if j["host"] == name), None)
         if not job:
             raise ValueError("Unknown job.")
         target = job["target"]
@@ -411,7 +412,11 @@ class Run:
             cases = read_json(self.directory / f"{target}-cases.json")
         elif job.get("host_status"):
             cases = read_json(self.launch / target / "host-cases.json")
-        return job | {"log": log_tail(self.directory / "coordinator.log", target), "cases": cases}
+        return job | {
+            "log": log_tail(self.directory / "coordinator.log", target),
+            "cases": cases,
+            "round_hosts": [j["host"] for j in jobs],
+        }
 
     def case_log(self, name, key):
         job = self.detail(name)

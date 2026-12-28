@@ -26,6 +26,21 @@ const actions = {
   retry: { title: "Retry job", Icon: RotateCw },
 }
 
+function confirmation(action: Action, job: Detail) {
+  if (action === "collect") {
+    return (
+      "Resume collection for the entire round on " +
+      job.round_hosts.join(", ") +
+      "? Unstarted jobs may begin."
+    )
+  }
+  if (action === "retry") return "Start a new job for this host with the original build and selected cases?"
+  if (job.status === "interrupted") {
+    return "Stop only this host without launching its peers? Resume collection to verify cleanup."
+  }
+  return "Stop this host after its current case and keep partial results?"
+}
+
 function LogOutput({ text }: { text: string }) {
   const element = useRef<HTMLPreElement>(null)
   const follow = useRef(true)
@@ -200,7 +215,7 @@ export function Inspector({ id, close, refresh, offline, changed }: Props) {
   const active = tab ?? (job?.cases.length ? "Results" : "Live log")
   async function control(action: Action) {
     if (pending) return
-    if (["abort", "retry"].includes(action) && confirm !== action) {
+    if (["abort", "retry", "collect"].includes(action) && confirm !== action) {
       setConfirm(action)
       return
     }
@@ -274,11 +289,7 @@ export function Inspector({ id, close, refresh, offline, changed }: Props) {
             <div className="controls">
               {confirm && job.actions.includes(confirm) ? (
                 <>
-                  <p>
-                    {confirm === "abort"
-                      ? "Stop this host after its current case and keep partial results?"
-                      : "Start a new job for this host with the original build and selected cases?"}
-                  </p>
+                  <p>{confirmation(confirm, job)}</p>
                   <button className="subtle" disabled={!!pending} onClick={() => setConfirm(null)}>
                     Cancel
                   </button>
@@ -287,7 +298,7 @@ export function Inspector({ id, close, refresh, offline, changed }: Props) {
                     disabled={!!pending || offline || !!error}
                     onClick={() => void control(confirm)}
                   >
-                    {confirm === "abort" ? "Confirm abort" : "Confirm retry"}
+                    {confirm === "collect" ? "Confirm collection" : "Confirm " + confirm}
                   </button>
                 </>
               ) : (

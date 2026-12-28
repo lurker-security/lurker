@@ -67,6 +67,7 @@ def test_cli_control_and_inspect(lab, run, capsys):
 
     first = run.id + ".debian"
     assert call("job", first)["actions"] == ["collect", "abort"]
+    assert call("job", first)["round_hosts"] == ["debian", "ubuntu"]
     with patch("lurker_test_suites.center.spawn") as spawn:
         call("collect", "--job", first)
         spawn.assert_called_once()

@@ -27,7 +27,7 @@ Full CLI coverage on all eleven native targets can form a qualification round. P
 
 The coordinator records each submitted round under `<test_root>/center/<round-id>`. Its archive stays in `<test_root>/rounds` or `<test_root>/pilots`. Job IDs combine the round ID and host label with a dot. Synchronous `all` and `pilot` register their jobs in the same history. Offline reports and archives predating registration remain accessible through the report commands.
 
-The detached coordinator owns an exclusive process lease. Independent submissions share `parallel_hosts` capacity. Closing a client leaves detached jobs running. A stopped coordinator releases its lease. The clients then show an interrupted run and allow collection from the frozen archive. Collection applies to its entire round and can continue work that had not reached launch. An uncertain previous launch cannot create a second worker.
+The detached coordinator owns an exclusive process lease. Independent submissions share `parallel_hosts` capacity. Closing a client leaves detached jobs running. A stopped coordinator releases its lease. The clients then show an interrupted run and allow collection from the frozen archive. Collection applies to its entire round and can continue work that had not reached launch. The interactive clients list every host in that round before asking the operator to confirm collection. An uncertain previous launch cannot create a second worker.
 
 | Control | Observable behavior |
 | --- | --- |

@@ -366,3 +366,24 @@ def test_terminal_searches_hosts_and_keeps_a_filter_across_refreshes(lab, run):
             assert not field.value and jobs.has_focus
 
     asyncio.run(check())
+
+
+def test_interrupted_collection_reviews_the_whole_round(lab, run):
+    from lurker_test_suites.tui.inspector import Confirm
+
+    async def check():
+        center = Center(lab.path)
+        app = Console(center)
+        with patch.object(center, "control", return_value=[]) as command:
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press("enter", "g")
+                assert isinstance(app.screen, Confirm)
+                assert app.screen.job["round_hosts"] == ["debian", "ubuntu"]
+                await pilot.press("escape")
+                command.assert_not_called()
+                await pilot.press("g")
+                await pilot.click("#confirm")
+                await app.workers.wait_for_complete()
+                command.assert_called_once_with(run.id + ".debian", "collect")
+
+    asyncio.run(check())
