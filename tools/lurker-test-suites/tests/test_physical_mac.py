@@ -13,7 +13,7 @@ from lurker_lab.common.checks.physical_mac import hardware_problem
 
 class PhysicalMacTests(unittest.TestCase):
     def setUp(self):
-        self.host = Host("macos", "qa-mac", {}, {}, 1, (), False)
+        self.host = Host("macos", "qa-mac", {"work_root": "~/work"}, {}, 1, (), False)
         self.raw = (b"system\tDarwin\narch\tarm64\nrelease\t25.0\nuid\t501\nhome\t/Users/testing\n"
                     b"machine\tssh-key:test\nboot\tboot-id\nsudo\t/usr/bin/sudo\nsudo_uid\t0\n")
         self.identity = parse_identity(self.host, self.raw)
@@ -30,10 +30,16 @@ class PhysicalMacTests(unittest.TestCase):
         self.assertIn("changed", hardware_problem(transport, self.host, self.identity))
 
     def test_vm_blocks_before_lock_or_transfer(self):
-        with tempfile.TemporaryDirectory() as directory, patch("lurker_lab.suites.coordinator.SSH") as ssh:
+        with (tempfile.TemporaryDirectory() as directory,
+              patch("lurker_lab.suites.coordinator.SSH") as ssh,
+              patch("lurker_lab.suites.coordinator.acquire_for_test") as acquire,
+              patch("lurker_lab.suites.coordinator.transfer_file") as transfer):
             ssh.return_value.run.return_value.stdout = self.raw + b"model\tVirtualMac2,1\nhypervisor\t1\n"
-            plan = {"schema": 3, "deadline": utc_text(utc_now() + timedelta(minutes=1))}
+            plan = {"schema": 3, "round": Path(directory).name, "hosts": [self.host.id],
+                    "deadline": utc_text(utc_now() + timedelta(minutes=1))}
             result = observe_host(Path(directory), {"plan": plan}, self.host, self.identity, wait=True)
             self.assertEqual(result["status"], "blocked")
             self.assertFalse(result["lock_retained"])
             ssh.return_value.run.assert_called_once()
+            acquire.assert_not_called()
+            transfer.assert_not_called()
