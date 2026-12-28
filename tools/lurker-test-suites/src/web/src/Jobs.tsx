@@ -93,6 +93,8 @@ export function SearchField({
   )
 }
 
+const batchSize = 50
+
 const filters = [
   ["all", "All jobs"],
   ["active", "Active"],
@@ -103,13 +105,20 @@ const filters = [
 export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => void }) {
   const [filter, setFilter] = useState<string>("all")
   const [query, setQuery] = useState("")
+  const [limit, setLimit] = useState(batchSize)
+  function searchJobs(value: string) {
+    setQuery(value)
+    setLimit(batchSize)
+  }
   const search = query.trim().toLowerCase()
   const matches = jobs.filter((j) =>
-    [j.id, j.build, j.platform, j.label, j.ssh, j.status, j.host_status ?? ""].some((part) =>
+    [j.id, j.build, j.platform, j.campaign, j.label, j.ssh, j.status, j.host_status ?? ""].some((part) =>
       part.toLowerCase().includes(search),
     ),
   )
-  const visible = matches.filter((j) => filter === "all" || filter === group(j))
+  const results = matches.filter((j) => filter === "all" || filter === group(j))
+  const visible = results.slice(0, limit)
+  const more = Math.min(batchSize, results.length - visible.length)
 
   if (!jobs.length)
     return (
@@ -125,13 +134,20 @@ export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => 
       <div className="toolbar">
         <div className="filters">
           {filters.map(([key, name]) => (
-            <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+            <button
+              key={key}
+              aria-pressed={filter === key}
+              onClick={() => {
+                setFilter(key)
+                setLimit(batchSize)
+              }}
+            >
               {name}
               <span>{matches.filter((j) => key === "all" || group(j) === key).length}</span>
             </button>
           ))}
         </div>
-        <SearchField value={query} setValue={setQuery} placeholder="Search jobs" />
+        <SearchField value={query} setValue={searchJobs} placeholder="Search jobs" />
       </div>
       <div className="table-frame">
         <table className="jobs">
@@ -190,7 +206,7 @@ export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => 
             <button
               className="subtle"
               onClick={() => {
-                setQuery("")
+                searchJobs("")
                 setFilter("all")
               }}
             >
@@ -199,8 +215,16 @@ export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => 
           </div>
         )}
       </div>
-      <div className="footnote">
-        {plural(visible.length, "job")} · Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}
+      <div className="footnote job-count">
+        <span aria-live="polite">
+          {more > 0 && `Showing ${visible.length} of `}
+          {plural(results.length, "job")} · Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}
+        </span>
+        {more > 0 && (
+          <button className="subtle" onClick={() => setLimit(limit + batchSize)}>
+            Show {more} more
+          </button>
+        )}
       </div>
     </section>
   )

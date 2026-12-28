@@ -95,3 +95,22 @@ test("first use creates a private site and continues directly to SSH hosts", asy
   await screen.findByRole("heading", { name: "SSH hosts" })
   expect(screen.queryByText("Set up the coordinator")).toBeNull()
 })
+
+test("long histories show more jobs on demand and search all results", async () => {
+  const jobs = Array.from({ length: 55 }, (_, i) => ({
+    ...dashboard.jobs[1]!,
+    id: "job.host-" + i,
+    host: "host-" + i,
+  }))
+  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, jobs })
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText(/Showing 50 of 55 jobs/)
+  expect(screen.queryByText("host-54")).toBeNull()
+  await user.type(screen.getByRole("searchbox"), "host-54")
+  expect(screen.getByText("host-54")).toBeTruthy()
+  await user.click(screen.getByRole("button", { name: "Clear search" }))
+  await user.click(screen.getByRole("button", { name: "Show 5 more" }))
+  expect(screen.getByText("host-54")).toBeTruthy()
+  expect(screen.getAllByRole("progressbar")).toHaveLength(55)
+})

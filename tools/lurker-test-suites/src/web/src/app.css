@@ -446,6 +446,13 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: var(--fill);
 }
+.job-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .footnote {
   margin-top: 13px;
   color: var(--muted);
