@@ -1,0 +1,10 @@
+{
+  "url": "https://codeload.github.com/openzfsonosx/openzfs-fork/tar.gz/c4d92402765f6ea9dd19d295f276db80fac87065",
+  "sha256": "9e634ba87112897cccf920805221cfe4b36119bb125329b672039a3c5a141a05",
+  "bytes": 36391025,
+  "version": "2.4.1-p3",
+  "patches": {
+    "diskutil.patch": "a59c795ed2a8a1744f9f708c9a0e2cb27ee56549a5dac56a8d7c45b0505f0030",
+    "lurker_diskutil.h": "be050828d0227af16344e8d160bc3881c673b8503d4c7e044cb6eb42810d2a92"
+  }
+}
