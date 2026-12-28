@@ -16,7 +16,6 @@ rustc-ice-*.txt
 
 # Other generated output and local scratch directories
 build/
-!/tools/build/
 dist/
 tmp/
 temp/

@@ -1,0 +1,15 @@
+{
+  "id": "openbsd",
+  "release_pattern": "8\\.0",
+  "tool_search": [
+    "/usr/X11R6/bin"
+  ],
+  "tools": {
+    "make": "/usr/local/bin/gmake",
+    "patch": "/usr/local/bin/gpatch",
+    "openssl": "/usr/local/bin/eopenssl"
+  },
+  "package_minimums": {
+    "openssl": "3.0"
+  }
+}

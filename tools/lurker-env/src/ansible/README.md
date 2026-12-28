@@ -1,0 +1,73 @@
+# Development packages
+
+Run from the repository root in the [coordinator environment](../../../../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator). Use Ansible with `community.general` on the
+coordinator. The full Ansible distribution includes this collection.
+
+```sh
+uv sync --project tools/lurker-env --locked --extra ansible
+. tools/lurker-env/.venv/bin/activate
+workspace=/srv/build/lurker/workspace
+cp -n tools/lurker-env/conf/ansible.cfg.example tools/lurker-env/conf/ansible.cfg
+cp -n tools/lurker-env/conf/inventory.example.yml tools/lurker-env/conf/inventory.yml
+```
+
+On a macOS coordinator, set the workspace to `/opt/srv/build/lurker/workspace`.
+Edit the inventory. Use verified SSH aliases, non-root logins with passwordless
+sudo and the target's system Python path.
+Use one group per platform. The standalone inventory is independent of Env.
+Env builds a private, single-target inventory from [site.toml](../../conf/site.toml.example)
+for each job, using the same SSH login, port and alias as the machine check.
+It uses the site's `ansible.cfg` when present and the bundled defaults otherwise.
+Git ignores the private copies and `tools/lurker-env/conf/keys/`.
+
+## Run directly
+
+```sh
+mkdir -p -m 700 "$workspace/tmp"
+export TMPDIR="$workspace/tmp"
+export ANSIBLE_LOCAL_TEMP="$TMPDIR/ansible/local"
+export ANSIBLE_SSH_CONTROL_PATH_DIR="$TMPDIR/ssh"
+export ANSIBLE_HOME="$TMPDIR/ansible"
+export ANSIBLE_CONFIG="$PWD/tools/lurker-env/conf/ansible.cfg"
+ansible-playbook tools/lurker-env/src/ansible/packages.yml --tags list
+ansible-playbook tools/lurker-env/src/ansible/packages.yml --limit debian
+ansible-playbook tools/lurker-env/src/ansible/packages.yml --limit debian -e upgrade=true
+```
+
+`--tags list` prints the package lists offline. Omit `--limit` for all hosts.
+Use `-e with_optional=true` to include optional ZFS packages.
+The [module settings](../../conf/test-modules.toml) control desktop test
+packages, display setup and login checks. Setup keeps the desktop build
+dependencies when these tests are disabled. It leaves installed tools in place.
+
+| Ansible | `./tools/lurker-env/lurker_env.py apply` | Behavior |
+| --- | --- | --- |
+| Default | Default | Install missing dependencies and upgrade those below their minimums. |
+| `-e upgrade=true` | `--upgrade` | Upgrade all native repository packages, then run the default installation. |
+
+Use the target release's stable repositories. The upgrade covers Homebrew
+formulae on macOS. Casks, direct downloads and language tools installed
+outside the native package manager follow the default installation in both modes.
+
+Each [platform file](../../conf/group_vars/) groups packages by installer. Ansible
+installs both `argo` and `additional` without requiring Argo. It uses the login
+account for language tools and Homebrew. Approve [macOS extensions](../../../../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
+at the console.
+
+The first raw SSH tasks check the lock and prepare the login workspace
+before any module transfer. Use `/srv/build/lurker/workspace/` on Linux
+and BSD and `/opt/srv/build/lurker/workspace/` on macOS. If the site uses
+custom paths, match the inventory and the local Ansible configuration.
+Ansible uses `tmp/` for transfers and `tools/` for private commands.
+It leaves native packages and the shared Rust toolchain in place.
+
+## Run through Lurker Env
+
+Use `./tools/lurker-env/lurker_env.py run ansible --host debian` for a managed
+package job in the [command center](../../README.md). The foreground
+`./tools/lurker-env/lurker_env.py ansible --host debian` waits for completion.
+Neither requires a standalone inventory. Both accept `--upgrade`.
+
+[`./tools/lurker-env/lurker_env.py apply`](../../../README.md#environment-setup) runs the same playbook with
+the selected host and workspace paths, then configures the host and checkout.
+Doctor and Verify only check readiness.

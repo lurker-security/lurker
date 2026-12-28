@@ -9,9 +9,9 @@ import unittest
 
 import historical_tools  # noqa: F401
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.common.source import package_tools
-from lurker_lab.build.deb_build import ASSETS, payload_expectations
-from lurker_lab.build.linux_build import build_linux
+from lurker_build.common.source import package_tools
+from lurker_build.engine.deb_build import ASSETS, payload_expectations
+from lurker_build.engine.linux_build import build_linux
 from packages import test_arch_package as native_fixtures
 from packages import test_rpm_package as native_os
 import test_workspace as fixtures
@@ -53,7 +53,7 @@ class NativeArchBuilderControls(unittest.TestCase):
                 data = (self.source/source).read_bytes()
             self.contents[name] = data
         self.seed = self.root/'seed.pkg.tar.zst'
-        script = self.source/'tools/build/src/packaging/build-linux-package.py'
+        script = self.source/'tools/lurker-build/src/packaging/build-linux-package.py'
         script.parent.mkdir(parents=True)
         script.write_text('import pathlib,shutil,sys\nshutil.copyfile(' + repr(str(self.seed)) + ',pathlib.Path(sys.argv[sys.argv.index("--output")+1]))\n')
         archive = self.root/'tools.zip'
@@ -91,7 +91,7 @@ class NativeArchBuilderControls(unittest.TestCase):
         self.assertNotIn('candidate', state)
 
     def test_successful_wrapper_with_no_package_is_a_fixed_failed_assertion(self):
-        (self.source/'tools/build/src/packaging/build-linux-package.py').write_text('raise SystemExit(0)\n')
+        (self.source/'tools/lurker-build/src/packaging/build-linux-package.py').write_text('raise SystemExit(0)\n')
         state = {'staged': self.stage}
         result = self.case().run(lambda case: build_linux(case, self.inputs, self.identity, state, self.assets, "arch"))
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'native-package-valid'))

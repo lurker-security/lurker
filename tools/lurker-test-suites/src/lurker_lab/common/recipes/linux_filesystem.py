@@ -4,14 +4,15 @@ import errno
 import re
 import shutil
 
-from lurker_lab.common.dependencies import DIRECTORY, inputs
+from lurker_lab.common.dependencies import inputs
 from lurker_lab.common.downloads import fetch_pinned
 from lurker_lab.common.records import sha256_file
 
 
 ROLE = "linux-filesystem"
-BUILDER = "tools/environment/src/builders/build-host-filesystem.py"
-RECIPE = (BUILDER, "tools/lurker-test-suites/src/lurker_lab/common/linux_sources.py", f"{DIRECTORY}/{ROLE}.json",
+BUILDER = "tools/lurker-env/src/builders/build-host-filesystem.py"
+ENV_COMMON = "tools/lurker-env/src/lurker_env/common"
+RECIPE = (BUILDER, f"{ENV_COMMON}/linux_sources.py", f"{ENV_COMMON}/dependencies/{ROLE}.json",
           "lurker/native/linux/userspace/patches/lkl.patch", "lurker/native/linux/userspace/patches/host-io-error.patch")
 
 

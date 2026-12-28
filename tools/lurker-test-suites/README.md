@@ -21,7 +21,7 @@ Choose **one** way to set up this checkout.
 
 ```sh
 # Existing lab with a Build inventory in this checkout
-(umask 077 && cp -n ../conf/site.toml conf/site.toml)
+(umask 077 && cp -n ../lurker-build/conf/site.toml conf/site.toml)
 
 # Or start the terminal setup
 uv run --locked python lurker_test.py tui

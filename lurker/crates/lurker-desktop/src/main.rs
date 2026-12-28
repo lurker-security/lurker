@@ -520,6 +520,7 @@ mod tests {
 
     use slint::PhysicalSize;
 
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Mutex;
     thread_local! {
         static TEST_CLOCK: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::ZERO) };
@@ -531,6 +532,7 @@ mod tests {
 
     type TestEvent = Box<dyn FnOnce() + Send>;
     static TEST_EVENTS: Mutex<Vec<TestEvent>> = Mutex::new(Vec::new());
+    static ACCEPT_EVENTS: AtomicBool = AtomicBool::new(false);
     static EVENT_QUEUED: std::sync::Condvar = std::sync::Condvar::new();
     struct TestProxy;
     impl EventLoopProxy for TestProxy {
@@ -538,7 +540,11 @@ mod tests {
             Ok(())
         }
         fn invoke_from_event_loop(&self, event: TestEvent) -> Result<(), slint::EventLoopError> {
-            TEST_EVENTS.lock().unwrap().push(event);
+            let mut events = TEST_EVENTS.lock().unwrap();
+            if !ACCEPT_EVENTS.load(Ordering::Relaxed) {
+                return Err(slint::EventLoopError::NoEventLoopProvider);
+            }
+            events.push(event);
             EVENT_QUEUED.notify_one();
             Ok(())
         }
@@ -554,7 +560,9 @@ mod tests {
         }
 
         fn new_event_loop_proxy(&self) -> Option<Box<dyn EventLoopProxy>> {
-            self.with_proxy
+            // Slint installs one process-wide proxy across the per-thread test platforms.
+            static INSTALLED: AtomicBool = AtomicBool::new(false);
+            (self.with_proxy && !INSTALLED.swap(true, Ordering::Relaxed))
                 .then(|| Box::new(TestProxy) as Box<dyn EventLoopProxy>)
         }
         fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
@@ -573,7 +581,13 @@ mod tests {
     }
 
     fn setup_test_window_with_proxy(with_proxy: bool) -> Rc<MinimalSoftwareWindow> {
-        slint::platform::set_platform(Box::new(TestPlatform { with_proxy })).ok();
+        // Only asynchronous tests drain live probes. Other tests supply their own availability.
+        {
+            let mut events = TEST_EVENTS.lock().unwrap();
+            ACCEPT_EVENTS.store(with_proxy, Ordering::Relaxed);
+            events.clear();
+        }
+        slint::platform::set_platform(Box::new(TestPlatform { with_proxy })).unwrap();
         let window = TEST_WINDOW.with(|test_window| test_window.clone());
         window.set_size(PhysicalSize::new(1280, 900));
         window
@@ -877,13 +891,13 @@ mod tests {
             render(&surface);
             let z = w.get_zoom();
             assert!((z * 10. - step as f32).abs() < 0.01, "step {step}, got {z}");
-            let gutter = if 450. * z > 888. { 12. } else { 0. };
-            click(&w, 1280. - gutter - 38. * z, 36. * z);
+            // The plus button spans 24–52 units from the right edge, or 10–38 when narrow.
+            click(&w, 1280. - 31. * z, 36. * z);
         }
         render(&surface);
         assert_eq!(w.get_zoom(), 2.5);
         snapshot(&surface, "zoom");
-        click(&w, 1268. - 78. * 2.5, 90.);
+        click(&w, 1280. - 64. * 2.5, 90.);
         render(&surface);
         assert_eq!(w.get_zoom(), 1.);
         w.hide().unwrap();
@@ -1773,7 +1787,7 @@ mod tests {
             tick();
             assert_eq!(w.get_countdown(), 9);
             match cancel {
-                "button" => click(&w, 710., 608.),
+                "button" => click(&w, 760., 608.),
                 "escape" => w.window().dispatch_event(WindowEvent::KeyPressed {
                     text: slint::platform::Key::Escape.into(),
                 }),

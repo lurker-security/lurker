@@ -1,8 +1,8 @@
 # Source, release and package checks
 
 Use [Build](BUILD.md) for the checks below. Run source validation only
-with `./tools/build/lurker_build.py validate`. A release uses `./tools/build/lurker_build.py all` or
-`./tools/build/lurker_build.py retry` and ends with a verified
+with `./tools/lurker-build/lurker_build.py validate`. A release uses `./tools/lurker-build/lurker_build.py all` or
+`./tools/lurker-build/lurker_build.py retry` and ends with a verified
 [package](packaging/package-interface.md). Test Suites owns
 [installation and restoration](../TEST_SUITES/PACKAGE_INSTALLATION.md#what-needs-a-build).
 
@@ -12,7 +12,7 @@ with `./tools/build/lurker_build.py validate`. A release uses `./tools/build/lur
 | --- | --- | --- |
 | B01 | Run `cargo check --manifest-path lurker/Cargo.toml --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
 | B02 | Run `cargo test --manifest-path lurker/Cargo.toml --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
-| B03 | Run script unit tests from `tools/{build,environment,qa}/tests/scripts/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
+| B03 | Run script unit tests from `tools/{lurker-build,lurker-env,qa}/tests/scripts/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 
 Build gives source checks a short, private `TMPDIR` in `workspace/tmp/`.
 Root checks use `protected/tmp/` and reject unsafe path components.
@@ -58,10 +58,10 @@ dependent work if the proof is missing or mismatched. Leave the driver unchanged
 ### Native development scripts
 
 The inactive DragonFly Y03 recipe uses `freeze.py` and `build.py` in
-`tools/build/src/backends/dragonfly/`. The native adapter, patches,
+`tools/lurker-build/src/backends/dragonfly/`. The native adapter, patches,
 ABI probe and Go tests stay in `lurker/native/folder/gocryptfs/dragonfly/`.
 
-The separate OpenBSD checks in `tools/environment/standalone/openbsd/`
+The separate OpenBSD checks in `tools/lurker-env/src/standalone/openbsd/`
 use an unprivileged login. Give `run-controls.py` and `build-flush-host.py`
 the adapted LKL source directory with `--baseline`, the expected SHA-256 of
 `tools/lkl/liblkl.a` with `--library-sha256`, and a new `--output` directory.
@@ -82,12 +82,12 @@ Verify both public programs, the helper, desktop integration, private engines,
 the private Java runtime where applicable, manifests, dependencies and permissions.
 Record the signing status and signer identity on macOS.
 
-For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `build/prerequisites.py` before the product builder.
+For FreeBSD and OpenBSD B04 with VeraCrypt selected, use `engine/prerequisites.py` before the product builder.
 Check the required native tools and record their paths and digests. Use native `pkg-config` to check `fuse` and `libpcsclite`.
 Block B04 for a missing prerequisite. Report a timed-out release probe as ERROR.
 Stop its process group. Retain the host lock if you cannot confirm exit.
 Do not install packages during this check. These observations give no product acceptance credit.
-Run `tests/build/test_prerequisites.py` and `tests/build/test_build_worker.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
+Run `tools/lurker-build/tests/test_prerequisites.py` and `tools/lurker-build/tests/test_build_worker.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
 
 For B05 on Unix, create and audit the native package from the verified stage.
 On macOS, B04 creates and audits the DMG. Publish the verified artifact and
@@ -95,7 +95,7 @@ record its identity and digest before installation. The QA B05 result is separat
 
 ## Build stages and capacity
 
-Use the paths for each stage in [the build worker](../../tools/build/src/workspace.py).
+Use the paths for each stage in [the build worker](../../tools/lurker-build/src/lurker_build/engine/workspace.py).
 Add the allocations on each filesystem and reserve another 256 MiB per filesystem.
 These estimates control admission and do not establish measured peaks.
 
@@ -132,7 +132,7 @@ be verified. This procedure does not apply to the macOS release adapter.
 
 ## Unix staging controls
 
-Run `python -m unittest discover -s tools/build/tests/scripts -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Omit startup and shutdown services from the package.
+Run `PYTHONPATH=tools/lurker-build/src python -m unittest discover -s tools/lurker-build/tests/scripts -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Omit startup and shutdown services from the package.
 
 For FreeBSD, admit `/libexec/ld-elf.so.1` as an external native dependency.
 Require that exact original and resolved path. Check administrator ownership, parent permissions, and the recorded digest.
@@ -157,7 +157,7 @@ Embed the same reader in the administrator verifier. Run `test_elf_libraries.py`
 
 ## Mac release controls
 
-Use `tools/build/src/macos_release.py` for B04.
+Use `tools/lurker-build/src/lurker_build/engine/macos_release.py` for B04.
 Freeze the license, icon source, DMG background, and native launcher source before SSH dispatch.
 Check the installed `ds-store` and `mac-alias` versions and imports with the selected Python. Verify their file digests again before packaging. Missing DMG tools block the build only.
 Keep Cargo output and backend caches outside the detached product checkout.
@@ -186,7 +186,7 @@ These controls do not qualify Lurker or its encryption backends.
 
 ## Linux RPM controls
 
-Use `build/linux_build.py` and `common/rpm_package.py` for the Fedora and openSUSE build and audit stage of B05.
+Use `engine/linux_build.py` and `common/formats/rpm_package.py` for the Fedora and openSUSE build and audit stage of B05.
 Compare the native RPM header and CPIO payload with the verified staging files and frozen integration assets.
 Check the package identity, architecture, release, runtime dependencies, and compiled glibc floor.
 Reject scriptlets, verification hooks, triggers, extra paths, special files, capabilities, and changed payload bytes.
@@ -194,14 +194,14 @@ Read the CPIO stream without extracting it. Resolve each symbolic link within th
 
 ## Arch package controls
 
-Use `build/linux_build.py` and `common/arch_package.py` for native Arch packaging. Run makepkg as the login user.
+Use `engine/linux_build.py` and `common/formats/arch_package.py` for native Arch packaging. Run makepkg as the login user.
 Read the package through the native zstd tool. Do not extract its members during inspection.
 Match file bytes, links, permissions, metadata, dependencies, and mtree records to the verified stage and frozen assets.
 Reject install scripts, extra files, special files, unsafe attributes, and inconsistent mtree records.
 
 ## Gentoo package controls
 
-Use `build/linux_build.py` and `common/gentoo_package.py` to build and audit the repository bundle as the login user.
+Use `engine/linux_build.py` and `common/formats/gentoo_package.py` to build and audit the repository bundle as the login user.
 Check both archive layers without executing the ebuild or extracting payload members.
 Match the exact repository controls and ebuild to the fixed recipe.
 Match the distfile length, BLAKE2B, SHA-512, file bytes, links, and permissions to the verified inputs.

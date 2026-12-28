@@ -1,8 +1,11 @@
 # Use the host setup tool
 
-Use `./tools/environment/lurker_env.py` from the independent Python project at `tools/`.
+Use `./tools/lurker-env/lurker_env.py` from the independent Python project at `tools/lurker-env/`.
 The tool does not import the Lurker Cargo workspace. The tool revision and the
 product revision can be different.
+
+The [command center](COMMAND_CENTER.md) shares a persistent job queue across
+the CLI, TUI and browser. The foreground commands below run synchronously.
 
 ## Prepare the coordinator
 
@@ -12,14 +15,14 @@ Run the Python scripts directly from the repository root. They use
 `python3` on `PATH`. For a fresh checkout without a Python environment, run
 
 ```sh
-uv venv --python '>=3.11'
-. .venv/bin/activate
-uv pip install -r tools/pyproject.toml
+uv sync --project tools/lurker-env --locked --extra ansible
+. tools/lurker-env/.venv/bin/activate
 ```
 
-Activate the environment in each shell or use direnv. If you already have
-an environment, install only missing dependencies. For Apply, also
-[prepare Ansible](../../tools/ansible/README.md).
+Activate the environment in each shell or use direnv. Omit the Ansible
+extra if a suitable `ansible-playbook` already exists on `PATH` or you only
+run Doctor. The [independent playbook](../../tools/lurker-env/src/ansible/README.md)
+uses its own inventory when invoked directly.
 
 Commit the tool sources before dispatch. The coordinator records the Git
 revision, tree ID and file digests. Source updates need no installation.
@@ -27,13 +30,14 @@ Each dispatched worker uses the files frozen for its operation.
 
 ## Prepare the site file
 
-Copy `tools/conf/site.toml.example` to `tools/conf/site.toml`. Git ignores the private copy.
+Add a host in the command center or copy `tools/lurker-env/conf/site.toml.example`
+to `tools/lurker-env/conf/site.toml`. Git ignores the private copy.
 The scripts use the site file in their checkout from any directory.
-To select a different file, pass `--config /path/to/checkout/tools/conf/site.toml`.
-Keep the [platform package lists](../../tools/conf/group_vars/) beside the site file.
-For Apply, [configure Ansible](../../tools/ansible/README.md) in the same tools checkout.
+To select a different file, pass `--config /path/to/checkout/tools/lurker-env/conf/site.toml`.
+Env uses the [platform package lists](../../tools/lurker-env/conf/group_vars/) unless a site supplies its own `group_vars/`.
+For Ansible and Apply, Env creates a one-host inventory for each selected target.
 Follow the [inventory contract](INVENTORY.md).
-Include all eleven host IDs, even when you select one host for an operation.
+Include the hosts you manage. Give each named host a supported platform.
 Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.
 
 For each host, provide the assigned OS and architecture, a POSIX shell, verified SSH access,
@@ -45,16 +49,36 @@ absolute path.
 Keep the four remote roots separate. Keep credentials and device assignments
 outside Git. Never assign a shared system disk as scratch storage.
 
+## Manage SSH hosts
+
+Run `./tools/lurker-env/lurker_env.py hosts list` to see connection settings.
+The optional `--config` goes between `hosts` and its subcommand.
+
+```sh
+./tools/lurker-env/lurker_env.py hosts add builder --platform debian --ssh qa-debian
+./tools/lurker-env/lurker_env.py hosts edit builder --user developer --port 2222
+./tools/lurker-env/lurker_env.py hosts remove builder
+```
+
+Use `hosts edit builder --user "" --clear-port` to return to OpenSSH's
+configured login and port. Either setting can be cleared independently.
+
+The first addition creates a private site file when none exists. By default
+it uses a directory in the login account's state directory for coordinator
+output. Each edit validates the full inventory and replaces the TOML file
+atomically. Removing an entry changes only the inventory. SSH keys, remote
+files and past records are unaffected.
+
 ## Run setup
 
 ```sh
-./tools/environment/lurker_env.py doctor
-./tools/environment/lurker_env.py doctor --host debian --json
-./tools/environment/lurker_env.py apply --repo /absolute/lurker --commit HEAD
+./tools/lurker-env/lurker_env.py doctor
+./tools/lurker-env/lurker_env.py doctor --host debian --json
+./tools/lurker-env/lurker_env.py apply --repo /absolute/lurker --commit HEAD
 ```
 
-Use `--host debian`, or another host ID, to select one host. Without this
-option the tool selects all eleven hosts. Doctor contacts only the selected
+Use `--host debian` to select one host or repeat `--host` to select several.
+Omit the option to select all configured hosts. Doctor contacts only the selected
 hosts. Apply checks the full inventory for duplicate machines before changes.
 
 ### Check the host
@@ -74,12 +98,20 @@ changes and capability details. The `inspect` command prints this report
 as JSON. A failed host does not stop checks on other selected hosts.
 See [console output and logs](OUTPUT.md) for log paths and terminal behaviour.
 
+### Install packages only
+
+`./tools/lurker-env/lurker_env.py ansible --host debian --host ubuntu` checks
+the target identities and release, locks each eligible machine, runs the package
+playbook and releases the lock. It creates no product checkout or native
+worker. Pass `--upgrade` for the package upgrade mode. A successful result
+covers the playbook only. Use Doctor to check all prerequisites.
+
 ### Apply missing requirements
 
-Apply checks the live host, takes its lock and runs the [Ansible playbook](../../tools/ansible/packages.yml)
+Apply checks the live host, takes its lock and runs the [Ansible playbook](../../tools/lurker-env/src/ansible/packages.yml)
 for the selected platform. It needs no saved Doctor report. By default, install
 missing dependencies and upgrade those below their minimums. With `--upgrade`,
-upgrade all native repository packages first. Both [modes](../../tools/ansible/README.md#run-directly)
+upgrade all native repository packages first. Both [modes](../../tools/lurker-env/src/ansible/README.md#run-directly)
 stay on the targeted stable OS release and leave a current installation unchanged.
 
 The coordinator logs the playbook under `hosts/HOST_ID/ansible.log` in the
@@ -94,7 +126,7 @@ file and respects a direnv denial. It checks SDKs, host settings, drivers and
 runtime capabilities and prints the final summary and blocked checks. Run Doctor again
 at any time to check the current state.
 
-Use `./tools/environment/lurker_env.py verify` to compare the
+Use `./tools/lurker-env/lurker_env.py verify` to compare the
 host with a previous Apply receipt. Report package and toolchain changes.
 Accept compatible updates. Verify installs nothing.
 
@@ -125,7 +157,7 @@ setup receipt does not give installed-product or filesystem qualification credit
 Use the original inventory, action, selected hosts, and operation ID.
 
 ```sh
-./tools/environment/lurker_env.py apply --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
+./tools/lurker-env/lurker_env.py apply --repo /absolute/lurker --commit HEAD --resume OPERATION_ID
 ```
 
 On macOS, use the kernel boot session UUID for new setup records and locks. The UUID stays fixed during a clock adjustment. A retained lock with an older boot timestamp needs separate reconciliation before a new operation can use the host.
@@ -143,7 +175,7 @@ to collect its result.
 For a terminal worker failure that retains its lock, run
 
 ```sh
-./tools/environment/lurker_env.py recover --host debian --operation OPERATION_ID
+./tools/lurker-env/lurker_env.py recover --host debian --operation OPERATION_ID
 ```
 
 Recovery checks the saved owner, terminal records, live processes and managed
@@ -157,8 +189,8 @@ The command checks the expected boot, keeps the machine lock across the
 restart and requires a separate host selection. It does not install a kernel.
 
 ```sh
-./tools/environment/lurker_env.py reboot --host archlinux --expected-release EXPECTED_RELEASE
-./tools/environment/lurker_env.py reboot --host archlinux --resume OPERATION_ID
+./tools/lurker-env/lurker_env.py reboot --host archlinux --expected-release EXPECTED_RELEASE
+./tools/lurker-env/lurker_env.py reboot --host archlinux --resume OPERATION_ID
 ```
 
 The coordinator records `reboot_operation=OPERATION_ID`. It verifies the machine,

@@ -1,0 +1,13 @@
+{
+  "id": "macos",
+  "release_pattern": "27\\..*",
+  "tool_search": [
+    "/opt/homebrew/opt/rustup/bin",
+    "/opt/homebrew/opt/openjdk/bin",
+    "/opt/homebrew/opt/llvm@19/bin",
+    "/opt/homebrew/opt/openssl@4/bin"
+  ],
+  "tools": {
+    "patch": "/opt/homebrew/bin/gpatch"
+  }
+}

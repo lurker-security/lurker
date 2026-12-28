@@ -1,0 +1,38 @@
+{
+  "material-dark": {
+    "name": "Material Dark", "dark": true,
+    "bg": "#101318", "surface": "#181c23", "raised": "#232932", "line": "#323945",
+    "text": "#e6eaf2", "muted": "#a1adbf", "accent": "#a6c8ff", "onAccent": "#052d5c",
+    "good": "#78dca7", "bad": "#ff938d", "warn": "#f6cb79", "log": "#0c0f14"
+  },
+  "material-light": {
+    "name": "Material Light", "dark": false,
+    "bg": "#f6f8fc", "surface": "#ffffff", "raised": "#ebeff6", "line": "#d6dce7",
+    "text": "#19202b", "muted": "#546377", "accent": "#125bb8", "onAccent": "#ffffff",
+    "good": "#087347", "bad": "#b42324", "warn": "#895404", "log": "#f1f4f9"
+  },
+  "monokai-dark": {
+    "name": "Monokai Dark", "dark": true,
+    "bg": "#21221d", "surface": "#282923", "raised": "#36372f", "line": "#45473c",
+    "text": "#f8f8f2", "muted": "#bbbbae", "accent": "#a6e22e", "onAccent": "#21221d",
+    "good": "#74e8ef", "bad": "#ff669b", "warn": "#ffc16a", "log": "#1b1c18"
+  },
+  "monokai-light": {
+    "name": "Monokai Light", "dark": false,
+    "bg": "#f8f7f2", "surface": "#fffef8", "raised": "#eeede4", "line": "#dad9cf",
+    "text": "#302e28", "muted": "#676457", "accent": "#596d00", "onAccent": "#ffffff",
+    "good": "#00727e", "bad": "#ba1454", "warn": "#924d09", "log": "#f2f1eb"
+  },
+  "solarized-dark": {
+    "name": "Solarized Dark", "dark": true,
+    "bg": "#002b36", "surface": "#073642", "raised": "#103f4b", "line": "#23515a",
+    "text": "#eee8d5", "muted": "#a0b6b8", "accent": "#62bfff", "onAccent": "#002b36",
+    "good": "#8bdfad", "bad": "#ff8980", "warn": "#ebbe48", "log": "#00252f"
+  },
+  "solarized-light": {
+    "name": "Solarized Light", "dark": false,
+    "bg": "#fdf6e3", "surface": "#fffaf0", "raised": "#eee8d5", "line": "#dcd5bc",
+    "text": "#073642", "muted": "#51696e", "accent": "#0966a1", "onAccent": "#ffffff",
+    "good": "#006f64", "bad": "#ba2c27", "warn": "#835c00", "log": "#f6efdb"
+  }
+}

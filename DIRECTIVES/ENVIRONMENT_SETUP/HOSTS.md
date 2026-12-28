@@ -85,7 +85,7 @@ for packages, including `patch`. Setup selects `/usr/pkg/bin/gpatch` as `patch`.
 For Linux unprivileged VeraCrypt, prepare [the filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) for packaging.
 Install the native PC/SC development headers and `libpcsclite` pkg-config metadata for these builds.
 Use `pcsclite` on Arch, `libpcsclite-dev` on Debian and Ubuntu, `pcsc-lite-devel` on Fedora and openSUSE,
-and `sys-apps/pcsc-lite` on Gentoo. List these packages in the [platform files](../../tools/conf/group_vars/).
+and `sys-apps/pcsc-lite` on Gentoo. List these packages in the [platform files](../../tools/lurker-env/conf/group_vars/).
 For DragonFly and OpenBSD, use the supported system Rust toolchain. Honor site tool paths on every target.
 Doctor, Setup and Build share the login account's uv and rustup installations.
 Build keeps Cargo dependencies and uv downloads in the workspace.
@@ -100,8 +100,8 @@ Test each optional tool's actual operation. A matching executable name or versio
 Use the native Apple silicon Homebrew installation at `/opt/homebrew`.
 
 ```sh
-./tools/environment/lurker_env.py doctor --host macos
-./tools/environment/lurker_env.py apply --host macos --repo /absolute/lurker
+./tools/lurker-env/lurker_env.py doctor --host macos
+./tools/lurker-env/lurker_env.py apply --host macos --repo /absolute/lurker
 ```
 
 Doctor checks Homebrew and the Xcode command line tools over SSH before it
@@ -139,7 +139,7 @@ For manual setup, install the dependencies in a private environment.
 
 ```sh
 uv venv build/macos-dmg-tools
-uv pip install --python build/macos-dmg-tools/bin/python -r tools/build/src/packaging/requirements-macos-dmg.txt
+uv pip install --python build/macos-dmg-tools/bin/python -r tools/lurker-build/src/packaging/requirements-macos-dmg.txt
 ```
 
 See [macOS app and DMG packaging](../BUILD_AND_PACKAGING/packaging/macos-backends.md)

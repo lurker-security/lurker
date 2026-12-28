@@ -11,8 +11,8 @@ import unittest
 
 import historical_tools  # noqa: F401
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.common.source import package_tools
-from lurker_lab.build.pkg_build import build_pkg, payload_expectations
+from lurker_build.common.source import package_tools
+from lurker_build.engine.pkg_build import build_pkg, payload_expectations
 from packages.test_pkg_package import expected_payload
 import test_workspace as fixtures
 
@@ -57,7 +57,7 @@ class NativePkgBuilderTests(unittest.TestCase):
         self.create_argv = ["/usr/local/sbin/pkg", "create", "-f", "txz", "-m", str(meta), "-p", str(plist),
                             "-r", str(self.root / "image"), "-o", str(self.root)]
         self.seed = self.root / "lurker-0.1.0.pkg"
-        script = self.source / "tools/build/src/packaging/build-bsd-package.py"
+        script = self.source / "tools/lurker-build/src/packaging/build-bsd-package.py"
         script.parent.mkdir(parents=True)
         script.write_text("import pathlib,shutil,sys\nshutil.copyfile(" + repr(str(self.seed)) + ",pathlib.Path(sys.argv[sys.argv.index('--output')+1]))\n")
         tools = self.root / "tools.zip"
@@ -70,7 +70,7 @@ class NativePkgBuilderTests(unittest.TestCase):
         def configure(recipe):
             recipe["assertions"] = [item for item in recipe["assertions"] if item["id"] in {"native-package-exit", "native-package-valid"}]
         state = {"staged": self.stage}
-        with patch("lurker_lab.build.pkg_build.observe_inputs", return_value=self.native):
+        with patch("lurker_build.engine.pkg_build.observe_inputs", return_value=self.native):
             result = self.fixture.case("B05", configure).run(lambda case: build_pkg(case, self.inputs, self.identity, state))
         return result, state
 

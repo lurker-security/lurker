@@ -28,7 +28,7 @@ class PreparedHostTests(unittest.TestCase):
                                         set(tools), set(), building)
 
     def test_existing_host_needs_no_receipt_package_manager_or_development_clone(self):
-        with patch("lurker_lab.environment.packages.inventory", side_effect=AssertionError("no package database needed")):
+        with patch("lurker_env.environment.packages.inventory", side_effect=AssertionError("no package database needed")):
             result = self.observe()
         self.assertTrue(result["ready"])
         self.assertEqual(result["tool_ready"], {"python": True})
@@ -37,8 +37,8 @@ class PreparedHostTests(unittest.TestCase):
         self.assertFalse((self.root / "cache").exists())
 
     def test_package_qa_observes_only_runtime_tools(self):
-        with (patch("lurker_lab.environment.profiles.select_tools", side_effect=AssertionError("no setup profile")),
-              patch("lurker_lab.build.prerequisites.check", side_effect=AssertionError("no build checks")),
+        with (patch("lurker_env.environment.profiles.select_tools", side_effect=AssertionError("no setup profile")),
+              patch("lurker_build.engine.prerequisites.check", side_effect=AssertionError("no build checks")),
               patch.dict(os.environ, {"CARGO_HOME": "/absent"})):
             result = self.observe()
         self.assertEqual(result["tool_ready"], {"python": True})

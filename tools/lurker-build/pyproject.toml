@@ -1,0 +1,15 @@
+[project]
+name = "lurker-build"
+version = "0.1.0"
+description = "Local command center for native Lurker builds over SSH"
+requires-python = ">=3.11"
+dependencies = [
+    "textual>=8.2.8,<9",
+    "tomlkit>=0.13,<1",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110

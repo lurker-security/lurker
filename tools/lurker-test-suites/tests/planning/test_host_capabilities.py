@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import historical_tools  # noqa: F401
+from lurker_lab.common.checks.filesystem_probes import UFS2_SOURCE
 from lurker_lab.suites.planning import host_capabilities as probes
 
 
@@ -90,10 +90,9 @@ class HostCapabilityTests(unittest.TestCase):
                 self.assertEqual(rows[1]["observed"]["openssl_version"], version or "")
 
     def test_patched_driver_must_match_both_reviewed_patches(self):
-        from lurker_lab.environment.linux_ufs2 import SOURCE
         driver = {"path": "/usr/local/bin/fuse-ufs", "manifest": "/protected/manifest.json", "sha256": "a" * 64}
         with patch.object(probes, "observe_installation", return_value=driver), \
-             patch.object(probes, "read_json", return_value={"upstream": SOURCE, "binary_sha256": driver["sha256"]}), \
+             patch.object(probes, "read_json", return_value={"upstream": UFS2_SOURCE, "binary_sha256": driver["sha256"]}), \
              patch.object(probes, "sha256_file", return_value="unexpected"), patch.object(probes.subprocess, "run") as run:
             self.assertEqual(probes.corrected_driver({})["status"], "blocked")
             run.assert_not_called()

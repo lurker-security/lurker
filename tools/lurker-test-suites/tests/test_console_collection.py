@@ -19,13 +19,14 @@ import unittest
 from unittest.mock import patch
 
 from release_fixture import BUILD, release
-from historical_tools import load_profile
+import historical_tools  # noqa: F401
 from lurker_lab.common.inventory import HOST_IDS, load_site
 from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.records import atomic_bytes, atomic_json, json_bytes, read_json, sha256_file
 from lurker_lab.common.source import private_directory
 from lurker_lab.common.transport.ssh import Identity, NATIVE_IDENTITIES, inspect_hosts
-from lurker_lab.environment.probes import tool_probe
+from lurker_env.environment.profiles import load_profile
+from lurker_env.environment.probes import tool_probe
 from lurker_lab.suites import worker
 from lurker_lab.suites.bundles import load_json, publish_manifest
 from lurker_lab.suites.classification import case_path

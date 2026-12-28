@@ -1,22 +1,29 @@
 # Host inventory and setup
 
-Keep operator settings in [tools/conf/](../../tools/conf/). Copy the tracked
-[site](../../tools/conf/site.toml.example), [inventory](../../tools/conf/inventory.example.yml)
-and [Ansible configuration](../../tools/conf/ansible.cfg.example) examples to
-`site.toml`, `inventory.yml` and `ansible.cfg`. Git ignores these copies and
-private keys in `keys/`.
+Keep Env settings in [tools/lurker-env/conf/](../../tools/lurker-env/conf/).
+Add hosts in the [command center](COMMAND_CENTER.md) or copy the
+[site example](../../tools/lurker-env/conf/site.toml.example) to `site.toml`.
+For standalone Ansible, copy the [inventory](../../tools/lurker-env/conf/inventory.example.yml)
+and [Ansible configuration](../../tools/lurker-env/conf/ansible.cfg.example) examples to
+`inventory.yml` and `ansible.cfg`. Git ignores these copies and private keys in `keys/`.
 
-Each Ansible platform group matches one site host ID. Use the same machine and
-login in both files. The SSH alias can change without changing the host ID.
+The standalone Ansible inventory groups hosts by platform. Env generates a
+private inventory with one target from the selected site's connection settings.
+Env accepts a subset of the platforms and multiple machines per platform.
+Use a stable lowercase name beginning with a letter or digit. Hyphens and
+underscores are allowed. The SSH alias can change without changing the ID.
 
 ## Site file
 
-Setup and Build use the private copy of the [site template](../../tools/conf/site.toml.example)
-at `tools/conf/site.toml`. Test Suites use [their own inventory](../../tools/lurker-test-suites/conf/site.toml.example)
-at `tools/lurker-test-suites/conf/site.toml`. Keep the output roots and SSH aliases
-aligned for package testing. Each launcher resolves its default relative to
-the checkout. Use `--config PATH` to override the default for one command.
-A missing or invalid site file stops the operation before SSH dispatch.
+Each tool reads its own private site file from the Lurker worktree.
+Start from the corresponding example for [Env](../../tools/lurker-env/conf/site.toml.example),
+[Build](../../tools/lurker-build/conf/site.toml.example) or
+[Test Suites](../../tools/lurker-test-suites/conf/site.toml.example).
+The default paths are `tools/lurker-env/conf/site.toml`,
+`tools/lurker-build/conf/site.toml` and `tools/lurker-test-suites/conf/site.toml`.
+Keep SSH aliases and package roots aligned. Use `--config PATH` to override
+the default for one command. The interactive clients offer setup if the
+file is missing. Dispatch requires a valid site with hosts.
 The template sets the mother host and each of the eleven SSH
 hosts to `/srv/build/lurker/workspace`. Each machine owns its local directory. The
 mother collects verified packages, reports and evidence over SSH.
@@ -115,20 +122,22 @@ inspection can use a private system temporary directory.
 | --- | --- |
 | `setup_owner` | Optional login name for the build hosts. It must match the SSH account. The default uses each SSH login. |
 | `setup_openbsd_memory_maps` | Optional Boolean. Default false. Permit Apply to set `kern.allowkmem=1` at boot on the [OpenBSD QA guest](HOSTS.md). This does not permit a reboot. |
-| `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
+| `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Env accepts 1 to 64 concurrent hosts. Build and QA accept 1 to 11. |
 | `keep_builds` | Positive integer. Default 5. Apply to completed release sets on the coordinator and workers. |
 | `keep_test_rounds` | Positive integer. Default 5. Apply separately to completed full rounds on the coordinator and workers. |
 | `hosts.ID.output_root` | Use an absolute remote path or a path beginning with `~/` for the SSH account. |
 | `hosts.ID.test_in_home` | Optional boolean. The default is false. Use `~/.lurker-test/` only for Linux FUSE mount points when host policy requires the login home. Keep the other paths under the output root. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
-| `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
+| `hosts.ID.ssh` | Use an SSH alias, DNS name or IP address. Reject options, whitespace and duplicate endpoints. |
+| `hosts.ID.platform` | Env selects one of the eleven profile IDs. Omit when the ID is a profile name. |
+| `hosts.ID.user`, `hosts.ID.port` | Optional login and port (1–65535). Otherwise use OpenSSH defaults. |
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, `gpg` and `openssl`. Verify each configured path. |
 | `paths` | Use the names above or override individual names. Reject traversal, nested names and case-insensitive collisions. |
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
 | `allow_reboot` | Optional Boolean. Default to false. Environment Setup can restart an assigned disposable Linux or BSD guest. |
 
-For [Build](../BUILD_AND_PACKAGING/BUILD.md#outcome), keep all eleven host
-entries. Use `parallel_hosts` for concurrent hosts and `build_jobs` for
+For [Build](../BUILD_AND_PACKAGING/BUILD.md#outcome), configure any subset of
+the eleven supported hosts. Full release qualification uses all eleven. Use `parallel_hosts` for concurrent hosts and `build_jobs` for
 compiler jobs on each host. The 45-minute release limit starts when the
 coordinator dispatches that target. Keep `output_root` and the original
 package directory available for collection and retries. Build uses private
@@ -139,7 +148,7 @@ To select a GnuPG installation for a host, set `hosts.ID.tools.gpg` to its execu
 To select an OpenSSL installation for a host, set `hosts.ID.tools.openssl` to its absolute executable path. Setup verifies the matching libcrypto.
 Supply `gpg-agent`, `gpgconf`, and `gpg-connect-agent` in the same installation directory.
 Setup verifies the configured GnuPG with isolated encryption and decryption probes.
-Reject unknown keys, missing hosts, invalid types, and unresolved paths before dispatch.
+Reject unknown keys, missing selected hosts, invalid types, and unresolved paths before dispatch.
 Never accept commands, credentials, test expectations, or case exclusions from the site file.
 
 ## Assigned resources
@@ -173,12 +182,12 @@ Verify the native machine identity after login. Two aliases for one machine inva
 
 ## Setup recipes
 
-Each [platform YAML file](../../tools/conf/group_vars/) lists the packages for
+Each [platform YAML file](../../tools/lurker-env/conf/group_vars/) lists the packages for
 that host by installer. `argo` lists packages also supplied by Argo and
-`additional` lists the rest. The [playbook](../../tools/ansible/README.md)
+`additional` lists the rest. The [playbook](../../tools/lurker-env/src/ansible/README.md)
 uses both lists. Optional ZFS packages require `-e with_optional=true`.
 
-[Target profiles](../../tools/environment/src/profiles/) specify OS releases,
-minimum versions and tool paths. Doctor and the Setup worker use the same native
+[Target profiles](../../tools/lurker-env/src/lurker_env/environment/profiles/) specify OS releases,
+minimum versions and tool paths. Build freezes its own [profiles](../../tools/lurker-build/conf/profiles/) from the product commit. Doctor and the Setup worker use the same native
 package lists as Ansible. Check installed versions and probe capabilities as
 the account that uses them. Explicit tool paths take precedence.

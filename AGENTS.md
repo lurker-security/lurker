@@ -29,11 +29,13 @@ plans and roadmap prose. Markdown may include illustrative code snippets.
 Operational code must never load or parse files from `DIRECTIVES/`.
 
 Keep configuration examples, executable recipes, templates, fixtures and
-machine-readable data with the tools that use them. Use `tools/conf/` for
-Setup and Build. Test Suites own [their configuration](tools/lurker-test-suites/conf/)
-and private support code under `tools/lurker-test-suites/`. Each configuration
-directory keeps its own Git-ignored `site.toml`. Track only public examples
-and defaults.
+machine-readable data with the tools that use them. Keep Env and Ansible in
+[tools/lurker-env/](tools/lurker-env/), Build in
+[tools/lurker-build/](tools/lurker-build/) and Test Suites in
+[tools/lurker-test-suites/](tools/lurker-test-suites/) in this Git repository.
+Each tool owns its `src/`, `conf/` and private support modules. Keep operator
+settings in each tool's Git-ignored `conf/site.toml`. Track only public
+examples and defaults.
 Put generated documentation in `docs/`. Keep inactive research samples
 and their manifests in `docs/research/` and link to them from the roadmap.
 

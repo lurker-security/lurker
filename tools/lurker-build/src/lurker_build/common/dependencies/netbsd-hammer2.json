@@ -1,0 +1,9 @@
+{
+  "version": "1.2.13",
+  "repository": "kusumi/netbsd_hammer2",
+  "revision": "64095c3947f246f3eb6a8d7341ba856e057b6a6c",
+  "sha512": "7628c61b6015538688213ce6ced4cd92e148326d822e4eb2b3b49c1ae5a0e8aec9b580f7b5d9eeb84e8ac891604aaf148c8d156173eca954ee8020a70bf37ea7",
+  "patches": {
+    "hammer2-build.patch": "5e05d24f93375f8d405b00f84bf427d39a76d80fc04058278515fd149e6ee967"
+  }
+}

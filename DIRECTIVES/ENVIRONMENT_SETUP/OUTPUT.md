@@ -5,6 +5,9 @@ counts and elapsed time. A terminal updates one row per host in place and
 uses colour for status. Redirected output uses plain progress lines.
 `NO_COLOR` disables colour. JSON commands keep standard output as JSON.
 
+For managed jobs, the [command center](COMMAND_CENTER.md#state-and-logs)
+shows the log and progress for each attempt across all three clients.
+
 ## Progress and final results
 
 The console shows progress, errors, warnings and useful notes. Successful
@@ -42,15 +45,17 @@ logs and replaces the summary with the current final result.
 Keep the operation directory with its report. Original command journals and
 verified Build evidence remain in their existing locations. The combined
 host log makes collected output readable in one file. It does not replace
-evidence used for verification.
+evidence used for verification. Build summarizes each stage in the host log
+and saves the full record in `process.log` and `results.json`.
 
 ## Collection and interruptions
 
 Workers remain detached. The coordinator collects bounded log updates over
-SSH at most once per minute during normal observation. It collects again
-when a worker finishes. Saved offsets prevent repeated collection of the
-same bytes after a resume. Local package-playbook output is added to the
-host log while it runs. It has no colour or decorative banners.
+SSH at most once per minute for Setup and once every five seconds for
+Build. It collects again when a worker finishes. Saved offsets prevent
+repeated collection of the same bytes after a resume. Local package-playbook
+output is added to the host log while it runs. It has no colour or decorative
+banners.
 
 A log transfer failure produces a warning and the remote log location. It
 does not change a worker result. Final log collection has a 30-second limit

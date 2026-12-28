@@ -13,7 +13,7 @@ Build the host prerequisite as an ordinary user with native FUSE3 development
 files and the build tools named by the recipe:
 
 ```sh
-python tools/environment/src/builders/build-host-filesystem.py \
+python tools/lurker-env/src/builders/build-host-filesystem.py \
   --source-dir /path/to/host-filesystem-source-cache \
   --output-dir /path/to/new-host-filesystem-output --jobs 2
 ```
@@ -28,7 +28,7 @@ build process group if the floor is crossed, and preserves the source checkpoint
 A retained output can be verified without executing or rebuilding it:
 
 ```sh
-python tools/environment/src/builders/build-host-filesystem.py --verify-output /path/to/host-output
+python tools/lurker-env/src/builders/build-host-filesystem.py --verify-output /path/to/host-output
 ```
 
 This checks the recorded executable, configuration and source-input identities;
@@ -91,7 +91,7 @@ package or administrator-controlled host prerequisite.
 Build application crypto separately:
 
 ```sh
-python tools/build/src/backends/build-linux-userspace.py --crypto-only \
+python tools/lurker-build/src/backends/build-linux-userspace.py --crypto-only \
   --output-dir /path/to/new-private-crypto-output
 ```
 

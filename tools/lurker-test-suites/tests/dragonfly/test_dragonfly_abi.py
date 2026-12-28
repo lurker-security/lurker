@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import historical_tools  # noqa: F401
-from lurker_lab.build import dragonfly_abi as abi
+from lurker_build.engine import dragonfly_abi as abi
 from lurker_lab.common.assertions import validate_expected
 from lurker_lab.suites.cases import CaseBlocked
 from lurker_lab.common.commands import execute, utc_now, utc_text

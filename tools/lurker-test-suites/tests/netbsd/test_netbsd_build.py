@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 import historical_tools  # noqa: F401
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.common.source import package_tools
-from lurker_lab.build.netbsd_build import build_netbsd
-from lurker_lab.build.pkg_build import build_pkg, payload_expectations
+from lurker_build.common.source import package_tools
+from lurker_build.engine.netbsd_build import build_netbsd
+from lurker_build.engine.pkg_build import build_pkg, payload_expectations
 from netbsd import test_netbsd_package as native_fixtures
 import test_workspace as fixtures
 from packages.test_unix_stage import payload
@@ -64,7 +64,7 @@ class NativeNetbsdBuilderControls(unittest.TestCase):
         self.contents = {'usr/pkg/' + name: value for name, value in self.contents.items()}
         self.contents['usr/pkg/share/lurker/manifest.json'] = json_bytes(manifest)
         self.seed = self.root/'seed.tgz'
-        script = self.source/'tools/build/src/packaging/build-bsd-package.py'
+        script = self.source/'tools/lurker-build/src/packaging/build-bsd-package.py'
         script.parent.mkdir(parents=True)
         script.write_text('import pathlib,shutil,sys\nshutil.copyfile(' + repr(str(self.seed)) + ',pathlib.Path(sys.argv[sys.argv.index("--output")+1]))\n')
         tool_archive = self.root/'tools.zip'
@@ -87,7 +87,7 @@ class NativeNetbsdBuilderControls(unittest.TestCase):
             recipe['assertions'] = [item for item in recipe['assertions'] if item['id'] in {'native-package-exit', 'native-package-valid'}]
         case = self.fixture.case('B05', configure, host='netbsd')
         state = {'staged': self.stage}
-        with patch('lurker_lab.build.netbsd_build.observe_inputs', return_value=self.native):
+        with patch('lurker_build.engine.netbsd_build.observe_inputs', return_value=self.native):
             result = case.run(lambda current: build_netbsd(current, self.inputs, self.identity, state))
         return result, state
 
@@ -108,7 +108,7 @@ class NativeNetbsdBuilderControls(unittest.TestCase):
 
     def test_successful_wrapper_with_no_package_is_a_fixed_failed_assertion(self):
         self.native = {}
-        (self.source/'tools/build/src/packaging/build-bsd-package.py').write_text('raise SystemExit(0)\n')
+        (self.source/'tools/lurker-build/src/packaging/build-bsd-package.py').write_text('raise SystemExit(0)\n')
         result, state = self.run_builder()
         self.assertEqual((result['status'], result['steps'][-1]['id']), ('FAIL', 'native-package-valid'))
         self.assertNotIn('candidate', state)

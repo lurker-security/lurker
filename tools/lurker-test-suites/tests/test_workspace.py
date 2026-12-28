@@ -10,14 +10,17 @@ import unittest
 from dataclasses import replace
 from unittest.mock import patch
 
-from historical_tools import source_test_archive
+import historical_tools  # noqa: F401
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.build.cargo_observations import MANIFESTS
+from lurker_build.common.source import package_tools
+from lurker_build.engine.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.recipes.source_recipes import bounded_close_recipe
 from lurker_lab.suites.planning.catalog import CLI_ACTIONS, pilot_recipes
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.build.source_controls import script_tests, workspace_check, workspace_tests
+from lurker_build.engine.dragonfly_workspace import dragonfly_test_argv
+from lurker_build.engine.source_controls import cargo_argv, script_tests, workspace_check, workspace_tests
+from lurker_build.common.recipes.source_recipes import assertion
 from archive_inputs import ArchiveInputs
 from test_schema import plan
 
@@ -129,27 +132,14 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS')
         self.assertEqual(result['steps'][-1]['id'], 'bounded-close-control-observed')
 
-    def test_current_dragonfly_workspace_uses_the_standard_cargo_recipe(self):
-        self.executable("cargo-fixture", "import sys\nassert sys.argv[1] == 'test'\nraise SystemExit(41)")
-        case = self.case("B02", host="dragonflybsd")
-        result = case.run(lambda item: workspace_tests(item, self.inputs))
-        self.assertEqual([step["id"] for step in result["steps"]], ["source-clean", "cargo-test-exit"])
+    def test_stable_dragonfly_workspace_runs_the_frozen_cargo_command(self):
+        self.executable("cargo-fixture", "import os, sys\nassert sys.argv[1] == 'test'\nassert 'LURKER_BACKEND_DIR' not in os.environ\nraise SystemExit(41)")
+        result = self.case("B02", host="dragonflybsd").run(lambda item: workspace_tests(item, self.inputs))
+        self.assertEqual([(step["id"], step["status"]) for step in result["steps"]],
+                         [("source-clean", "PASS"), ("cargo-test-exit", "FAIL")])
         self.assertEqual(result["steps"][-1]["exit"], 41)
 
-    def test_archived_dragonfly_observer_recipe_builds_and_uses_the_frozen_adapter(self):
-        from lurker_lab.build.dragonfly_workspace import dragonfly_test_argv
-        from lurker_lab.build.source_check import source_clean
-        from lurker_lab.build.source_controls import cargo_argv
-        from lurker_lab.common.recipes.source_recipes import assertion
-
-        def observer_recipe(recipe):
-            recipe["assertions"].insert(1, assertion("native-observer-ready"))
-
-        def execute(item):
-            source_clean(item, inputs)
-            argv = dragonfly_test_argv(item, inputs, cargo_argv(inputs, "test"))
-            item.command("cargo-test-exit", argv, inputs.source, inputs.environment)
-
+    def test_archived_dragonfly_observer_builds_and_runs_from_the_frozen_source(self):
         source = self.source / "lurker/native/folder/gocryptfs/dragonfly/native.c"
         source.parent.mkdir(parents=True)
         source.write_text("/* native adapter source fixture */\n")
@@ -168,9 +158,19 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.executable("cargo-fixture", "import os\nfrom pathlib import Path\n"
                          "assert (Path(os.environ['LURKER_BACKEND_DIR']) / 'lurker-dragonfly-native').is_file()\n"
                          "raise SystemExit(41)")
-        case = self.case("B02", observer_recipe, host="dragonflybsd")
-        with patch("lurker_lab.build.dragonfly_workspace.platform.system", return_value="DragonFly"):
-            result = case.run(execute)
+        # The stable B02 recipe no longer requests an observer. Exercise the retained
+        # observer adapter and its own explicit assertion separately.
+        def with_observer(recipe):
+            recipe["assertions"].insert(1, assertion("native-observer-ready"))
+
+        def run_archive(item):
+            inputs.source_clean(item)
+            argv = dragonfly_test_argv(item, inputs, cargo_argv(inputs, "test"))
+            item.command("cargo-test-exit", argv, inputs.source, inputs.environment)
+
+        case = self.case("B02", configure=with_observer, host="dragonflybsd")
+        with patch("lurker_build.engine.dragonfly_workspace.platform.system", return_value="DragonFly"):
+            result = case.run(run_archive)
         self.assertEqual([(step["id"], step["status"]) for step in result["steps"]],
                          [("source-clean", "PASS"), ("native-observer-ready", "PASS"), ("cargo-test-exit", "FAIL")])
         self.assertEqual(result["steps"][-1]["exit"], 41)
@@ -183,9 +183,9 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.assertEqual([step["id"] for step in result["steps"]], ["source-clean"])
 
     def script_fixture(self, body):
-        tests = self.source / "tools/build/tests/scripts"
+        tests = self.source / "tools/lurker-build/tests/scripts"
         tests.mkdir(parents=True)
-        for directory in ("environment/tests/scripts", "qa/tests/scripts"):
+        for directory in ("lurker-env/tests/scripts", "lurker-test-suites/tests/scripts"):
             (self.source / "tools" / directory).mkdir(parents=True)
         (tests / "test_fixture.py").write_text(body)
         subprocess.run([self.git, "-C", str(self.source), "add", "."], check=True)
@@ -195,9 +195,9 @@ class WorkspaceAdapterTests(unittest.TestCase):
                    "tree": subprocess.check_output([self.git, "-C", str(self.source), "rev-parse", "HEAD^{tree}"], text=True).strip()}
         self.product = product
         archive = self.root / "tools.zip"
-        digest = source_test_archive(archive)
+        packaged = package_tools(archive)
         self.inputs = replace(self.inputs, product=product, tools=self.inputs.tools | {"python": sys.executable},
-                              tools_archive=archive, tools_sha256=digest)
+                              tools_archive=archive, tools_sha256=packaged["sha256"])
 
     def test_script_tests_record_each_result_with_the_frozen_helper_archive(self):
         self.script_fixture('import unittest\nclass Cases(unittest.TestCase):\n def test_pass(self): self.assertEqual(1,1)\n')

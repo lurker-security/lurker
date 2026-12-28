@@ -3,6 +3,3 @@
 !/.gitignore
 !/*.example
 !/test-modules.toml
-!/*.example.yml
-!/group_vars/
-!/group_vars/*.yml

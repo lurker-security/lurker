@@ -13,8 +13,8 @@ See the [package console](ROUND.md#package-console) and [acceptance criteria](AC
 
 | Tool | Operator supplies | Tool does | Output |
 | --- | --- | --- | --- |
-| Environment Setup (`./tools/environment/lurker_env.py`) | Site inventory and requested setup inputs | Prepare or verify hosts. Provide an editable clone when requested. | Readiness report |
-| Build (`./tools/build/lurker_build.py`) | Prepared hosts, product source and revision | Compile and package once per requested target. Run source checks only on request. | Native packages, manifest and build report |
+| Environment Setup (`./tools/lurker-env/lurker_env.py`) | Site inventory and requested setup inputs | Prepare or verify hosts. Provide an editable clone when requested. | Readiness report |
+| Build (`./tools/lurker-build/lurker_build.py`) | Prepared hosts, product source and revision | Compile and package once per requested target. Run source checks only on request. | Native packages, manifest and build report |
 | Test Suites (`./tools/lurker-test-suites/lurker_test.py`) | Prepared hosts and a published Build ID, individual package files or both | Verify, install as necessary, exercise and restore | QA report, case results and raw logs |
 
 Run Setup once and again when prerequisites change. An independently
@@ -25,8 +25,8 @@ the release is available. Pilots can also use
 [individual build files](COMMAND_CENTER.md#per-host-build-files) for some or all hosts.
 
 Run each command independently. Never start another tool automatically,
-including after an error or retry. Share the site configuration,
-package paths and common utilities. The coordinator identifies the suite
+including after an error or retry. Align host assignments and package paths
+across the [site files](../ENVIRONMENT_SETUP/INVENTORY.md#site-file). Each tool owns its worker library. The coordinator identifies the suite
 from its tools checkout. QA requires no Build report, product source
 checkout or Setup receipt. Record the product commit when known, package SHA-256 and
 suite revision separately.

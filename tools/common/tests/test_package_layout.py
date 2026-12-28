@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from lurker_lab import package_roots
 from lurker_lab.common.assets import source_path
 from lurker_lab.common.source import package_tools
 from lurker_lab.common.records import sha256_file
@@ -16,18 +17,19 @@ class PackageLayoutTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             tools = Path(directory) / "tools"
             package = tools / "common/src/lurker_lab"
-            identity = {"files": {}}
-            for owner, name in (("common", "common/source.py"), ("environment", "environment/cli.py"),
-                                ("build", "build/cli.py")):
-                path = package / name if owner == "common" else tools / owner / "src" / "cli.py"
-                path.parent.mkdir(parents=True)
-                path.write_text(owner)
-                self.assertEqual(source_path(package, name), path)
-                identity["files"][name] = sha256_file(path)
+            for project in ("lurker-build", "lurker-env", "lurker-test-suites"):
+                (tools / project / "src").mkdir(parents=True)
+            self.assertEqual(package_roots(package), {"": package})
+            name = "common/source.py"
+            path = package / name
+            path.parent.mkdir(parents=True)
+            path.write_text("common")
+            self.assertEqual(source_path(package, name), path)
+            identity = {"files": {name: sha256_file(path)}}
             archive = tools / "worker.zip"
             with patch("lurker_lab.common.source.__file__", str(package / "common/source.py")):
                 package_tools(archive, identity)
             with ZipFile(archive) as worker:
-                self.assertEqual(worker.read("lurker_lab/build/cli.py"), b"build")
+                self.assertEqual(worker.read("lurker_lab/common/source.py"), b"common")
                 self.assertEqual(set(worker.namelist()), {"lurker_lab/" + name for name in identity["files"]}
                                  | {"lurker_lab/_build.json"})

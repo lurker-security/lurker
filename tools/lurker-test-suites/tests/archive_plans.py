@@ -13,12 +13,13 @@ import tempfile
 import uuid
 
 import lurker_lab
-from historical_tools import load_profile
+import historical_tools  # noqa: F401
 from lurker_lab.common.assets import source_path
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.records import json_bytes
 from lurker_lab.common.source import bundle_source, package_tools, private_directory
 from lurker_lab.common.version import tools_identity
+from lurker_env.environment.profiles import load_profile
 from lurker_lab.suites.reports.baseline import freeze_baseline
 from lurker_lab.suites.planning.candidate_catalog import candidate_catalog
 from lurker_lab.suites.packages.candidates import candidate_bytes, candidate_input_path, load_candidates

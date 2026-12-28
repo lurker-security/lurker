@@ -44,7 +44,7 @@ def live_identity(record):
 def launch_job(root, request_path, request_digest, tools_path, tools_digest, module):
     """The immutable claim precedes Popen. An uncertain launch is retained."""
     root = Path(root)
-    if module not in ("lurker_lab.environment.worker", "lurker_lab.suites.worker", "lurker_lab.build.worker"):
+    if module != "lurker_lab.suites.worker":
         raise ValueError("unknown native worker module")
     request_bytes = Path(request_path).read_bytes()
     if hashlib.sha256(request_bytes).hexdigest() != request_digest or sha256_file(tools_path) != tools_digest:

@@ -154,10 +154,10 @@ check out or rebuild Lurker.
 
 ### Development tools
 
-- `tools/build/src/packaging/build-macos-backends.py` builds VeraCrypt and wxWidgets, audits private dependencies and uses the installed FUSE runtime.
-- `tools/build/src/backends/build-folder-backends.py` and `tools/build/src/backends/build-cryptomator.py` build private directory engines and the Cryptomator Java runtime.
+- `tools/lurker-build/src/packaging/build-macos-backends.py` builds VeraCrypt and wxWidgets, audits private dependencies and uses the installed FUSE runtime.
+- `tools/lurker-build/src/backends/build-folder-backends.py` and `tools/lurker-build/src/backends/build-cryptomator.py` build private directory engines and the Cryptomator Java runtime.
 - `tools/lurker-test-suites/src/lurker_lab/suites/native/` contains the programs that the Test Executor stages on the host.
-- `tools/build/src/packaging/build-macos-dmg.py`: native release app bundle and drag-to-Applications DMG packaging; helper stays beside the desktop executable inside `Contents/MacOS`
+- `tools/lurker-build/src/packaging/build-macos-dmg.py` packages the release app bundle in a drag-to-Applications DMG. The helper stays beside the desktop executable inside `Contents/MacOS`.
 - Linux builds the [VeraCrypt backend and filesystem helper](../BUILD_AND_PACKAGING/packaging/unix-packaging.md#filesystem-components)
   separately and delivers both for unprivileged access.
 - `docs/research/linux-userspace.md`: stock VeraCrypt/FUSE distinction, Linux privileged/unprivileged comparison, security findings, implementation lessons, validation evidence and open hardening work

@@ -2,14 +2,22 @@
 
 ## Outcome
 
-[Prepare the coordinator](../ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
-Run these examples from the repository root. Build reads `tools/conf/site.toml`
+[Prepare the coordinator](../../tools/lurker-build/README.md#first-use).
+Use the [command center](COMMAND_CENTER.md) for a detached launch or interactive inspection.
+Run these examples from the repository root. Build reads `tools/lurker-build/conf/site.toml`
 by default. Set `--repo` to the checkout that contains the product commit.
-With the [site configuration](../ENVIRONMENT_SETUP/INVENTORY.md#directory-layout), this command starts a fresh build on all eleven targets.
+With all [eleven targets](../ENVIRONMENT_SETUP/INVENTORY.md#target-profiles) configured, this command starts a fresh build on each one.
 
 ```sh
-./tools/build/lurker_build.py all --repo . --commit PRODUCT_COMMIT
+./tools/lurker-build/lurker_build.py all --repo . --commit PRODUCT_COMMIT
 ```
+
+For a subset, pass `--host debian` or repeat the option, for example
+`--host debian --host freebsd`. Both `all` and `validate` default to every
+configured host. Empty, unknown and duplicate selections fail before SSH.
+The plan freezes the selection. Reports, collection, verification and
+operation retries cover those same targets. A partial release does not
+qualify as an eleven-target release.
 
 Supply the inventory, prepared hosts, source repository and revision. Start one worker per target. Build one release
 per target. Return verified native package files, a manifest, results and
@@ -29,8 +37,8 @@ If the coordinator stops, collect the original operation by ID. To reproduce its
 HTML offline, use the saved results file.
 
 ```sh
-./tools/build/lurker_build.py collect --operation OPERATION_ID
-./tools/build/lurker_build.py report --results OUTPUT_ROOT/build/OPERATION_ID/results.json
+./tools/lurker-build/lurker_build.py collect --operation OPERATION_ID
+./tools/lurker-build/lurker_build.py report --results OUTPUT_ROOT/build/OPERATION_ID/results.json
 ```
 
 `all` and `retry` create `OUTPUT_ROOT/packages/OPERATION_ID/`.
@@ -68,13 +76,13 @@ indicates incomplete work. Exit 64 indicates invalid input.
 | [Build checks](CHECKS.md) and [capacity estimates](CHECKS.md#build-stages-and-capacity) | Preserve the existing source, release and package checks. Separate them from installation. |
 | [Development policy](../SPECS/DEVELOPMENT.md) and [cross-platform policy](../SPECS/CATALOGS/PLATFORMS.md) | Approved native backends, platform boundaries and builder restrictions. |
 
-Keep the eleven-host inventory. Use the assigned physical Mac. Operate only
+Keep one assignment per supported target. Use the assigned physical Mac for macOS. Operate only
 inside the supplied SSH hosts. Never install prerequisites, repair a machine,
 create or manage a VM, resize storage or change persistent host configuration.
 
 ## Select release inputs
 
-Use the [target profile](../ENVIRONMENT_SETUP/INVENTORY.md#setup-recipes)
+Use the [Build target profile](../../tools/lurker-build/conf/profiles/) at the selected product commit
 for native dependencies. Declare the runtime dependencies in the package.
 
 Read [bundled inputs](../SPECS/DEVELOPMENT.md#dependency-versions) from
@@ -87,14 +95,22 @@ Embed age and stage private engines where needed.
 Include the source, patches and binaries for [extensions Lurker supplies](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions),
 including experimental drivers and helpers built during Setup.
 
+Build verifies installed Linux and FreeBSD filesystem helpers against its own
+[builder hashes and guardian headers](../../tools/lurker-build/src/lurker_build/common/dependencies/host-builders.json).
+When a host builder changes, review and pin its exact recipe before using its output.
+Keep the Linux builder and source helper digests together. The release includes
+the verified sources and notices.
+
 ## Build procedure
 
 Keep the normal path short. Check the target, prepare one checkout,
-compile once, package, verify, transfer and clean up. Do not add a framework, service or automatic rebuild.
+compile once, package, verify, transfer and clean up. The CLI and interactive
+clients share one coordinator. Client dependencies stay outside the worker
+archive. Every rebuild requires an explicit request.
 
-Use [build/src/](../../tools/build/src/) for orchestration,
-[common/](../../tools/common/src/lurker_lab/common/) for shared file
-checks and [backends/](../../tools/build/src/backends/) and [packaging/](../../tools/build/src/packaging/) for native builders. Keep installation
+Use [the Build engine](../../tools/lurker-build/src/lurker_build/engine/) for orchestration,
+[common/](../../tools/lurker-build/src/lurker_build/common/) for Build file
+checks and [backends/](../../tools/lurker-build/src/backends/) and [packaging/](../../tools/lurker-build/src/packaging/) for native builders. Keep installation
 in QA and provisioning in Setup. Keep the existing CLI and manifest format.
 
 Keep site data, notes and output outside Git. Scripts alone run the operation.
@@ -113,7 +129,7 @@ Reuse a verified completed stage when possible. Record the actual revision for e
 Fix the reported cause. Run this command with the latest operation ID. Retry assigns a fresh destination.
 
 ```sh
-./tools/build/lurker_build.py retry --operation OPERATION_ID --repo . --commit PRODUCT_COMMIT
+./tools/lurker-build/lurker_build.py retry --operation OPERATION_ID --repo . --commit PRODUCT_COMMIT
 ```
 
 Use the same package version. The command checks the earlier receipts,
@@ -127,9 +143,9 @@ collection, verification and any subsequent retry.
 
 | Target | Requirement | Check |
 | --- | --- | --- |
-| Physical Mac | In `build/workspace.py` and `build/prerequisites.py`, honor explicit tool paths. Include Homebrew's Rustup bin directory in discovery. Use the same Cargo and Rust compiler for the checks and the build. | With a minimal SSH PATH, find both tools under `/opt/homebrew/opt/rustup/bin`. A missing tool must block only this target. Show the paths checked. |
-| Fedora | In `tools/build/src/backends/linux_private_elf.py`, identify the `zlib-ng-compat` RPM that owns the bundled library. Match its architecture and verify the `zlib-ng` notice against its source and version. Do not assume a package name returns one row. | Accept a valid x86_64 library with both x86_64 and i686 packages installed. Reject an unrelated or absent notice. |
-| NetBSD | In `tools/build/src/packaging/build-bsd-package.py`, set the public build information file to mode `0644` before `pkg_create`. Keep the worker’s private `077` umask. | Verify that `+BUILD_INFO` has mode `0644` in the package. The audit must still reject `0600`. Keep private logs private. |
+| Physical Mac | In `engine/workspace.py` and `engine/prerequisites.py`, honor explicit tool paths. Include Homebrew's Rustup bin directory in discovery. Use the same Cargo and Rust compiler for the checks and the build. | With a minimal SSH PATH, find both tools under `/opt/homebrew/opt/rustup/bin`. A missing tool must block only this target. Show the paths checked. |
+| Fedora | In `tools/lurker-build/src/backends/linux_private_elf.py`, identify the `zlib-ng-compat` RPM that owns the bundled library. Match its architecture and verify the `zlib-ng` notice against its source and version. Do not assume a package name returns one row. | Accept a valid x86_64 library with both x86_64 and i686 packages installed. Reject an unrelated or absent notice. |
+| NetBSD | In `tools/lurker-build/src/packaging/build-bsd-package.py`, set the public build information file to mode `0644` before `pkg_create`. Keep the worker’s private `077` umask. | Verify that `+BUILD_INFO` has mode `0644` in the package. The audit must still reject `0600`. Keep private logs private. |
 
 For Fedora, also check the Go runtime notices if the compiler RPM omits
 them from `GOROOT`. Match the source RPM and architecture. Check the
@@ -151,11 +167,11 @@ with mode `0755` before signing. Keep its private source permissions unchanged.
 
 ### Target deadline
 
-For `./tools/build/lurker_build.py all`, start the target's clock at dispatch. Save its
+For `./tools/lurker-build/lurker_build.py all`, start the target's clock at dispatch. Save its
 absolute deadline. A queued host gets its own 45 minutes. The worker must
 enforce the same limit if the coordinator disconnects.
 
-- In `build/plan.py`, `dispatch.py` and `worker.py`, use the same deadline
+- In `engine/plan.py`, `dispatch.py` and `worker.py`, use the same deadline
   for that target across SSH, preparation, compilation, packaging, verification
   and normal transfer. Pass only the time left to each operation. A reconnect,
   restart or stage change must never reset the clock.
@@ -173,7 +189,7 @@ of unrelated processes. Check that other hosts finish independently.
 
 ### Publication and failure handling
 
-- In `build/collect.py`, `coordinator.py` and `report.py`, check the length
+- In `engine/collect.py`, `coordinator.py` and `report.py`, check the length
   and digest of each transfer. Publish the verified file by atomic rename.
   After each success, have one writer atomically replace `manifest.json`
   from verified local receipts in target ID order. Never wait for the last
@@ -187,7 +203,7 @@ of unrelated processes. Check that other hosts finish independently.
   stage, exit status and relevant log. Include the actual prerequisite that
   failed. For insufficient storage, show the path, required bytes and
   available bytes. Stop the affected target and report BLOCKED.
-- In `build/verify.py`, keep the original build result intact. Show a
+- In `engine/verify.py`, keep the original build result intact. Show a
   separate unsuccessful verification verdict and reason if the package,
   receipt or log fails verification. Never present that verification as PASS.
 - Write `results.json`, `report.html` and per-target logs under the operation
@@ -216,7 +232,7 @@ twice offline and compare the HTML bytes.
   dependency manifest and lockfile digests, tool version, controls, packaging inputs and
   target list. Permit a local commit. Exclude uncommitted edits. Reject
   invalid global input or a nonempty destination before dispatch. In
-  `build/plan.py`, isolate missing platform assets to the targets that use
+  `engine/plan.py`, isolate missing platform assets to the targets that use
   them. A missing Mac asset must leave Unix builds available.
 - Keep one detached worker per target within `parallel_hosts`. Honor
   `build_jobs`. Verify SSH identity, native OS, distribution, architecture,
@@ -252,7 +268,7 @@ Verify the staged inventory independently. Compare the native package with
 the staged inputs and distribution rules. Record each command, exit status,
 duration and log digest. Leave installation, B06 and product tests to QA.
 
-| Targets | Current files in `build/` or `common/` | Native procedure and checks |
+| Targets | Current files in `engine/` or `common/formats/` | Native procedure and checks |
 | --- | --- | --- |
 | All Unix targets | `release.py`, `unix_stage.py`, `staging_cleanup.py` | [Unix staging](packaging/unix-packaging.md) and [staging controls](CHECKS.md#unix-staging-controls). Remove only owned duplicate output. |
 | Debian, Ubuntu | `deb_build.py`, `deb_package.py` | [DEB](packaging/unix-packaging.md#debian-and-ubuntu-packages). Verify payload, control data and desktop integration. |
@@ -273,16 +289,16 @@ Use this optional command on the prepared hosts. Wait for other operations
 on the same hosts to finish first.
 
 ```sh
-./tools/build/lurker_build.py validate --repo . --commit PRODUCT_COMMIT
+./tools/lurker-build/lurker_build.py validate --repo . --commit PRODUCT_COMMIT
 ```
 
 The command checks out the selected commit. It runs B01, B02 and B03 on
-all targets. It runs R05 on Linux and BSD. The stable DragonFly profile
+all selected targets. It runs R05 on Linux and BSD. The stable DragonFly profile
 omits Y03. See the [source check requirements](CHECKS.md#source-validation)
 for native tools and source inputs.
 
 The command prints the paths to the JSON and HTML
-reports. Use `./tools/build/lurker_build.py collect --operation OPERATION_ID`
+reports. Use `./tools/lurker-build/lurker_build.py collect --operation OPERATION_ID`
 to resume collection. These checks can compile test binaries. They do not
 create a release or a package manifest. Neither the release command nor
 Test Suites runs these source checks.
@@ -293,7 +309,7 @@ Before QA, verify the packages against the build operation directory.
 If you move the packages, include `manifest.json` and use the same relative paths.
 
 ```sh
-./tools/build/lurker_build.py verify --operation-dir OUTPUT_ROOT/build/OPERATION_ID --packages ./relocated-packages > verification.json
+./tools/lurker-build/lurker_build.py verify --operation-dir OUTPUT_ROOT/build/OPERATION_ID --packages ./relocated-packages > verification.json
 ```
 
 The verifier compares the saved HTML with a new render in memory. It checks

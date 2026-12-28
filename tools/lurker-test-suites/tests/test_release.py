@@ -11,9 +11,9 @@ from unittest.mock import Mock, patch
 
 import historical_tools  # noqa: F401
 from lurker_lab.common.records import json_bytes
-from lurker_lab.common.source import package_tools
-from lurker_lab.build.release import build_unix, failed_build_stage
-from lurker_lab.build.stage import BuildStopped
+from lurker_build.common.source import package_tools
+from lurker_build.engine.release import build_unix, failed_build_stage
+from lurker_build.engine.stage import BuildStopped
 import test_workspace as fixtures
 from packages.test_unix_stage import MANIFEST, payload
 
@@ -24,7 +24,7 @@ class NativeReleaseTests(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.root, self.source, self.git = self.fixture.root, self.fixture.source, self.fixture.git
-        script = self.source / "tools/build/src/packaging/build-unix.py"
+        script = self.source / "tools/lurker-build/src/packaging/build-unix.py"
         script.parent.mkdir(parents=True)
         self.seed = self.root / "input-stage.tar.gz"
         script.write_text('''import argparse,hashlib,pathlib,shutil
@@ -81,7 +81,7 @@ shutil.copyfile(''' + repr(str(self.seed)) + ''',output/"package.tar.gz")
 
     def test_unverified_retirement_fails_cleanup_and_preserves_the_published_archive(self):
         self.seed_archive()
-        with patch("lurker_lab.build.release.retire_unix_staging", return_value={"schema": 1, "clean": False, "status": "retained"}):
+        with patch("lurker_build.engine.release.retire_unix_staging", return_value={"schema": 1, "clean": False, "status": "retained"}):
             result, state = self.run_case()
         self.assertEqual((result["status"], result["reason"], result["cleanup"]), ("FAIL", "cleanup", "retained"))
         self.assertTrue(state["staged"]["archive"].is_file())

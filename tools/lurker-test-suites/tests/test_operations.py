@@ -84,7 +84,7 @@ class NativeOperationAdmissionTests(unittest.TestCase):
     def test_unsupported_native_action_is_rejected_before_calling_a_builder(self):
         case = SimpleNamespace(recipe={"operation": "unimplemented-native-operation"})
         context = {"inputs": None, "identity": SimpleNamespace(host_id="openbsd"), "state": {}}
-        with patch("lurker_lab.build.release.build_unix", side_effect=AssertionError("must not dispatch")):
+        with patch("lurker_build.engine.release.build_unix", side_effect=AssertionError("must not dispatch")):
             with self.assertRaisesRegex(ValueError, "not implemented"):
                 execute_case(case, context)
 
@@ -298,8 +298,8 @@ class NativeOperationAdmissionTests(unittest.TestCase):
         context = {"inputs": ArchiveInputs(None, {}, {}, {}, 1), "identity": SimpleNamespace(host_id="macos"), "state": {},
                    "roots": {"cache_root": "/private/lab/cache"}, "assets": {"LICENSE": "frozen source"},
                    "build_runtimes": {"macos-dmg": {"site": "/private/lab/verified-sdk"}}}
-        with patch("lurker_lab.build.release.build_unix", side_effect=AssertionError("must use the native Mac adapter")), \
-             patch("lurker_lab.build.macos_release.build_macos", return_value="native-mac-control") as native:
+        with patch("lurker_build.engine.release.build_unix", side_effect=AssertionError("must use the native Mac adapter")), \
+             patch("lurker_build.engine.macos_release.build_macos", return_value="native-mac-control") as native:
             self.assertEqual(execute_case(case, context), "native-mac-control")
             self.assertEqual(native.call_args.args[-2:], (context["assets"], context["build_runtimes"]))
 

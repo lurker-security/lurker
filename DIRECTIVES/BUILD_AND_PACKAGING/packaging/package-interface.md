@@ -2,7 +2,8 @@
 
 Select the Build operation with `./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID`.
 The default release directory is `DIR=/srv/build/lurker/workspace/packages/BUILD_ID`.
-Use the same site for Build and QA. Neither command starts the other.
+Build and QA read [separate site files](../../ENVIRONMENT_SETUP/INVENTORY.md#site-file).
+Use the same SSH assignments and package roots in both. Neither command starts the other.
 Use the [target profiles](../../ENVIRONMENT_SETUP/INVENTORY.md#target-profiles) for target IDs
 and native identities. The [installation rules](../../TEST_SUITES/PACKAGE_INSTALLATION.md#candidate-reuse-across-runs)
 apply after file selection.

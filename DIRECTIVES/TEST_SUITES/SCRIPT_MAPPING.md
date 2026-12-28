@@ -5,8 +5,8 @@ cases. The [planner](../../tools/lurker-test-suites/src/lurker_lab/suites/planni
 and expected results. The executor starts the [native helpers](../../tools/lurker-test-suites/src/lurker_lab/suites/native/)
 from the worker archive. Use [the QA launcher](README.md) to run the cases.
 
-Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/build/standalone/`.
-Environment owns the macOS and NetBSD driver controls in `tools/environment/tests/`.
+Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/lurker-build/src/standalone/`.
+Environment owns the macOS and NetBSD driver controls in `tools/lurker-env/tests/`.
 Run these separately from installed package QA.
 
 Use Rust workspace tests for parser, profile, recovery and Slint checks.
