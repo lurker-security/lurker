@@ -1,0 +1,39 @@
+Screen { background: $background; color: $foreground; }
+#header { height: 1; background: $surface; }
+#brand { width: auto; background: $primary; color: $on-brand; padding: 0 2; text-style: bold; }
+#title { width: 1fr; padding: 0 2; text-style: bold; }
+#connection { width: auto; padding: 0 2; color: $success; }
+#workspace { height: 6fr; min-height: 8; }
+.panel { background: $surface; border: round $subtle; border-title-color: $subtle; }
+.panel:focus-within { border: round $primary; border-title-color: $primary; border-title-style: bold; }
+#inventory { width: 30%; min-width: 24; max-width: 42; }
+#history { width: 1fr; }
+#host-description { text-wrap: nowrap; text-overflow: ellipsis; color: $subtle; height: 1; padding: 0 1; background: $panel; }
+#jobs, #hosts, #log { height: 1fr; width: 1fr; border: none; padding: 0; background: $surface; }
+#hosts { padding: 0 1; }
+#hosts > .selection-list--button, #hosts > .selection-list--button-highlighted { color: $panel; background: $panel; }
+#hosts > .selection-list--button-selected, #hosts > .selection-list--button-selected-highlighted { color: $on-brand; background: $primary; }
+#hosts > .option-list--option-highlighted { background: $primary; color: $on-brand; }
+#jobs > .datatable--header { background: $panel; color: $subtle; text-style: bold; }
+#jobs > .datatable--cursor { background: $primary; color: $on-brand; }
+#jobs:blur > .datatable--cursor { background: $panel; color: $foreground; }
+#inspector { height: 5fr; min-height: 6; background: $log-base; }
+#log { color: $log-text; background: $log-base; padding: 0 1; }
+.toolbar { height: 1; background: $surface; }
+.toolbar Button, #header Button {
+    width: auto;
+    min-width: 3;
+    height: 1;
+    margin-right: 1;
+    border: none !important;
+    padding: 0;
+    color: $foreground;
+    background: $panel;
+}
+.toolbar Button.-primary { color: $on-brand; background: $primary; }
+.toolbar Button.-error { color: $error; }
+.toolbar Button:disabled { opacity: 45%; }
+.toolbar Button:focus, #header Button:focus { text-style: bold reverse; }
+.toolbar Button:hover, #header Button:hover { text-style: underline; }
+#appearance { color: $primary; }
+Footer { height: 1; background: $panel; }

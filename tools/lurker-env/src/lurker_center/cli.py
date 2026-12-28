@@ -15,6 +15,12 @@ def add_source_arguments(parser):
     parser.add_argument("--commit", default="HEAD", help="product revision pinned when setup is submitted")
 
 
+def terminal_client(args):
+    from .tui.app import launch
+
+    return launch(args)
+
+
 def web_client(args):
     from .web import launch
 
@@ -22,6 +28,11 @@ def web_client(args):
 
 
 def register(commands):
+    terminal = commands.add_parser("tui", help="open the terminal command center")
+    add_site_argument(terminal)
+    add_source_arguments(terminal)
+    terminal.set_defaults(handler=terminal_client)
+
     web = commands.add_parser("web", help="serve the command center on loopback")
     add_site_argument(web)
     add_source_arguments(web)

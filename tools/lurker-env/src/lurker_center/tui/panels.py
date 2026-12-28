@@ -145,7 +145,7 @@ class JobGrid(DataTable):
             sizes = {"Host": min(21, max(10, width // 5)), "Job": 11, "Status": 11}
             if width >= 77:
                 sizes["Submitted"] = 11
-            sizes["Progress"] = max(12, width - sum(sizes.values()) - 2 * (len(sizes) + 1) - 1)
+            sizes["Progress"] = max(10, width - sum(sizes.values()) - 2 * (len(sizes) + 1) - 2)
             for title, size in sizes.items():
                 self.add_column(title, key=title, width=size)
         for name, job in history.items():
