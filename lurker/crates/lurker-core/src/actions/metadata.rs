@@ -124,10 +124,10 @@ fn validate(kind: VolumeType, files: &[Vec<u8>]) -> AppResult<Value> {
             report["config"] = "Encrypted".into();
         }
         Pefs => {
-            if data != b"aes256-xts:600000" || files[1].is_empty() {
+            if data != crate::folder::PEFS_PROFILE.as_bytes() || files[1].is_empty() {
                 return Err(invalid());
             }
-            report["profile"] = "aes256-xts:600000".into();
+            report["profile"] = crate::folder::PEFS_PROFILE.into();
         }
         Cgd => {
             let text = std::str::from_utf8(data).map_err(|_| invalid())?;
@@ -298,6 +298,18 @@ impl Request {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pefs_metadata_requires_the_same_profile_as_open() {
+        let profile = b"aes256-xts:600000".to_vec();
+        let database = b"private verifier".to_vec();
+        let report = validate(Pefs, &[profile.clone(), database.clone()]).unwrap();
+        assert_eq!(report["profile"], "aes256-xts:600000");
+        assert!(!report.to_string().contains("private verifier"));
+        assert!(validate(Pefs, &[b"aes256-xts:1".to_vec(), database]).is_err());
+        assert!(validate(Pefs, &[profile, Vec::new()]).is_err());
+    }
+
     #[test]
     fn metadata_projection_omits_secrets() {
         let input=br#"{"Version":2,"EncryptedKey":"sensitive","ScryptObject":{"N":65536,"Salt":"sensitive"}}"#.to_vec();
