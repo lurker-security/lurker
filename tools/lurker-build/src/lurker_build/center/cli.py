@@ -11,6 +11,12 @@ from .service import REPOSITORY, CommandCenter
 
 
 def add_commands(commands):
+    web = commands.add_parser("web", help="open a loopback command center with a private session link")
+    add_repo(web)
+    add_site_argument(web)
+    web.add_argument("--port", type=int, default=0, help="local port (default: choose an available port)")
+    web.set_defaults(handle=web_command)
+
     start = commands.add_parser("start", help="start a detached build or validation")
     add_repo(start)
     start.add_argument(
@@ -121,3 +127,9 @@ def job_command(args):
     else:
         print(center.action(args.job, "retry" if args.command == "retry-job" else args.command))
     return 0
+
+
+def web_command(args):
+    from .web import serve
+
+    return serve(CommandCenter(args.config, args.repo), args.port)
