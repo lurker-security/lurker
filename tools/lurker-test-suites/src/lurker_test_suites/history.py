@@ -315,6 +315,7 @@ class Run:
                 info.update(message=preview["reason"], current=None)
         collecting = bool(
             preview
+            or progress.get("completed") == job["planned"]
             or state.get("status") in {"terminal", "blocked", "unavailable", "stopped", "aborted"}
             or (self.root / "collection" / (target + ".json")).exists()
         )

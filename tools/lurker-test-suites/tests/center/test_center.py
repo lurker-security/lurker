@@ -238,6 +238,20 @@ def test_ssh_reservation_applies_to_another_inventory_in_the_same_workspace(cent
     assert center.overview()["hosts"][1]["reserved_by"] is None
 
 
+def test_finalizing_host_has_no_case_controls(center, run):
+    job = f"{run.id}.debian"
+    atomic_json(
+        run.launch / "debian/progress.json",
+        {"round": run.id, "host": "debian", "planned": 3, "completed": 3, "current_key": None},
+    )
+    assert center.detail(job)["actions"] == ["collect"]
+    center.control(job, "collect")
+    assert center.detail(job)["status"] == "collecting"
+    assert center.detail(job)["actions"] == []
+    with pytest.raises(ValueError, match="Cannot abort"):
+        center.control(job, "abort")
+
+
 def test_interrupted_abort_never_launches_an_unselected_peer(center, run):
     first = run.id + ".debian"
     second = run.id + ".ubuntu"
