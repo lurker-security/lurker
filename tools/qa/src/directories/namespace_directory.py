@@ -94,8 +94,13 @@ class NamespaceDirectory(PayloadDirectory):
                 operation = 'stat-held-file'
                 held = payload_file_record(os.fstat(descriptor))
             except OSError as error:
-                raise PayloadMismatch({'rename_completed': True, 'old_name_absent': True,
-                                       'operation': operation, 'native_errno': error.errno},
+                observation = {'rename_completed': True, 'old_name_absent': True,
+                               'operation': operation, 'native_errno': error.errno}
+                stage = getattr(error, 'payload_read_stage', None)
+                if operation == 'read-renamed-file' and stage in (
+                        'lookup', 'open', 'fstat-opened', 'pread', 'stat-after-read', 'fstat-after-read', 'close'):
+                    observation['read_stage'] = stage
+                raise PayloadMismatch(observation,
                                       'namespace file verification failed after rename') from error
             # NetBSD and DragonFly derive file inodes from MSDOS directory
             # entries. The held file must still match the new entry.

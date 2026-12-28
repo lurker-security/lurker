@@ -17,6 +17,7 @@ from lurker_lab.suites.storage.mounted_namespace import (FREEBSD_EXFAT_MTIME_NS,
 from lurker_lab.suites.storage.mounted_payload import payload_journal_path
 from lurker_lab.suites.directories.namespace_directory import NamespaceDirectory
 from lurker_lab.suites.storage.payload_files import PAYLOAD_DIRECTORY
+from lurker_lab.suites.storage import payload_files
 
 
 class MountedNamespaceControls(unittest.TestCase):
@@ -105,6 +106,38 @@ class MountedNamespaceControls(unittest.TestCase):
         namespace = self.mount / value['directory']
         self.assertFalse((namespace / 'after.bin').exists())
         self.assertEqual((namespace / 'directory.after' / 'moved.bin').read_bytes(), namespace_bytes())
+
+    def test_cross_parent_destination_failure_identifies_the_syscall_and_preserves_errno(self):
+        read, syscall = NamespaceDirectory.read, payload_files._read_syscall
+        calls = {'lookup': os.stat, 'open': os.open, 'fstat-opened': os.fstat, 'pread': os.pread,
+                 'stat-after-read': os.stat, 'fstat-after-read': os.fstat, 'close': os.close}
+
+        def fail(*args, **kwargs):
+            if stage == 'close':
+                os.close(*args, **kwargs)
+            raise FileNotFoundError(errno.ENOENT, 'private error', '/private/path')
+
+        def inject(current, function, *args, **kwargs):
+            self.assertIs(function, calls[current])
+            return syscall(current, fail if current == stage else function, *args, **kwargs)
+
+        def observe(directory, name, **kwargs):
+            if name == 'moved.bin':
+                with patch.object(payload_files, '_read_syscall', inject):
+                    return read(directory, name, **kwargs)
+            return read(directory, name, **kwargs)
+
+        for stage in calls:
+            with self.subTest(stage=stage), patch.object(NamespaceDirectory, 'read', observe):
+                with self.assertRaises(NamespaceFailure) as caught:
+                    run_namespace_phase(self.guard, self.inputs, 'write', self.root / stage)
+                receipt = caught.exception.receipt
+                self.assertEqual(receipt['first_failure'], 'move-file-between-parents')
+                self.assertEqual(receipt['actions'][-1]['observation'], {
+                    'rename_completed': True, 'old_name_absent': True, 'operation': 'read-renamed-file',
+                    'read_stage': stage, 'native_errno': errno.ENOENT})
+                self.assertNotIn('private error', json.dumps(receipt))
+                self.assertNotIn('/private/path', json.dumps(receipt))
 
     def test_corrupt_protected_file_refuses_before_creating_namespace(self):
         (self.mount/PAYLOAD_DIRECTORY/'page.txt').write_bytes(b'corrupt')
