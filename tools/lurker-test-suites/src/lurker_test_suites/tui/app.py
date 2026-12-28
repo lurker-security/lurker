@@ -11,6 +11,7 @@ from textual.widgets import Footer, Select, Static
 
 from ..history import FINISHED, optional, registry
 from .dialogs import Inventory
+from .launch import LaunchPanel
 from .widgets import (
     ERRORS,
     THEMES,
@@ -28,6 +29,7 @@ class Console(App):
     CSS_PATH = "console.tcss"
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar = [
+        ("ctrl+r", "run_jobs", "Run"),
         ("f3", "inventory", "SSH hosts"),
         ("f4", "appearance", "Theme"),
         ("f5", "reload", "Refresh"),
@@ -59,6 +61,7 @@ class Console(App):
                 compact=True,
                 id="theme",
             )
+        yield LaunchPanel()
         yield Static("Job overview", id="summary")
         yield Table("jobs")
         yield Static("", id="message")
@@ -99,7 +102,11 @@ class Console(App):
         finally:
             self.loading = False
 
+    def action_run_jobs(self):
+        self.query_one(LaunchPanel).launch()
+
     def render_data(self):
+        self.query_one(LaunchPanel).load(self.data)
         jobs = self.data["jobs"]
         active = sum(j["status"] not in FINISHED and j["status"] != "interrupted" for j in jobs)
         passed = sum(j["status"] == "passed" for j in jobs)
@@ -126,7 +133,9 @@ class Console(App):
         message = (
             "Times shown in the local timezone." if jobs else "No jobs yet. Press F3 to manage SSH hosts."
         )
-        self.query_one("#message", Static).update(message)
+        if self.data["hosts"] and not self.data["builds"]:
+            message = "Publish a build to " + self.data["package_root"]
+        self.query_one("#message", Static).update(text(message))
 
     def action_inventory(self):
         self.push_screen(Inventory(), lambda _: self.action_reload())

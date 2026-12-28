@@ -88,3 +88,33 @@ Popup {
   margin-top: 1;
   color: $warning;
 }
+#launcher {
+  height: 3;
+  margin: 1 1 0 1;
+}
+#launcher > Vertical {
+  height: 3;
+  margin: 0 1;
+}
+#launcher Static {
+  color: $text-muted;
+  height: 1;
+}
+#campaign-box { width: 4fr; }
+#build-box { width: 5fr; }
+#hosts-box { width: 14; }
+#launch-box { width: 11; }
+#launcher Select, #launcher Button {
+  width: 1fr;
+  min-width: 8;
+  margin-top: 1;
+}
+.picker, .review { height: 85%; }
+#list, #assignments {
+  height: 1fr;
+  margin: 1 0;
+  background: $panel;
+}
+#assignments { padding: 0 1; }
+.target { text-style: bold; color: $primary; }
+.keys { margin: 0 0 1 1; }

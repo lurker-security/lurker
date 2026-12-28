@@ -69,3 +69,42 @@ def test_host_editor_adds_updates_and_confirms_removal(lab):
             assert app.screen is app.home_screen
 
     asyncio.run(check())
+
+
+def test_launch_requires_review_and_submits_one_selected_host(lab):
+    from lurker_test_suites.tui.launch import Review
+    from release_fixture import BUILD
+    from textual.widgets import Button, SelectionList
+
+    async def check():
+        center = Center(lab.path)
+        app = Console(center)
+        with patch.object(center, "submit", return_value=[{"id": "new"}]) as submit:
+            async with app.run_test(size=(90, 28)) as pilot:
+                app.query_one("#campaign", Select).value = "files"
+                await pilot.click("#choose")
+                await pilot.click("#clear")
+                await pilot.click("#apply")
+                await pilot.pause()
+                assert app.query_one("#run", Button).disabled
+                await pilot.click("#choose")
+                app.screen.query_one(SelectionList).select("ubuntu")
+                await pilot.click("#apply")
+                await pilot.press("ctrl+r")
+                assert isinstance(app.screen, Review)
+                assert app.screen.selection["hosts"] == ["ubuntu"]
+                await pilot.press("escape")
+                submit.assert_not_called()
+                await pilot.click("#run")
+                await pilot.click("#start")
+                await pilot.pause()
+                submit.assert_called_once_with(
+                    build=BUILD,
+                    campaign="files",
+                    hosts=["ubuntu"],
+                    matrix=None,
+                    expected=center.overview()["revision"],
+                )
+                assert app.screen is app.home_screen
+
+    asyncio.run(check())
