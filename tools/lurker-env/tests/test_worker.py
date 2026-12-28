@@ -27,6 +27,8 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(len(checks), 3)
 
     def inputs(self, root, host_id="debian"):
+        # Running the worker in-process replaces PATH with the target's tool paths.
+        self.enterContext(patch.dict(os.environ))
         self.enterContext(patch("lurker_env.environment.worker.subprocess.check_output", return_value=b""))
         host = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example").hosts[host_id]
         host = replace(host, roots={name: str(root / name) for name in host.roots})
@@ -130,7 +132,6 @@ class WorkerTests(unittest.TestCase):
             request['identity'] = identity.record()
             native_lock = {'manager': 'pkg', 'packages': {}}
             atomic_json(root/'dependency-lock.json', native_lock)
-            stack.enter_context(patch.dict(os.environ, dict(os.environ)))
             stack.enter_context(patch('lurker_env.environment.worker.HostLock'))
             replacements = {
                 'parse_identity': identity, 'measure_resources': ({}, []),
@@ -168,7 +169,6 @@ class WorkerTests(unittest.TestCase):
             development.mkdir(mode=0o700)
             native_lock = {"manager": "brew", "packages": {}}
             atomic_json(root / "dependency-lock.json", native_lock)
-            stack.enter_context(patch.dict(os.environ, dict(os.environ)))
             stack.enter_context(patch("lurker_env.environment.worker.HostLock"))
             stack.enter_context(patch("lurker_env.common.macos.capabilities", return_value=[]))
             stack.enter_context(patch("lurker_env.common.macos_fuse.require_build_library",
