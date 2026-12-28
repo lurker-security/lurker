@@ -9,5 +9,15 @@
     "lurker_diskutil.h": "be050828d0227af16344e8d160bc3881c673b8503d4c7e044cb6eb42810d2a92",
     "supervisor.h": "50abf22e1e5151c0bd5a0cd2e67fea264be2e3998da96f72b0a724642278fd94",
     "zpool.patch": "b829cfca09b681050bf20437e5d48dd0d6b0c6a4d40027e614b6f652b245c882"
+  },
+  "openssl": {
+    "url": "https://codeload.github.com/openssl/openssl/tar.gz/938b2b47eb2a7c2d12fd0f23aa14b560249883ca",
+    "sha256": "d02b6e969838d102887af8f3956e2710472dae2a070b4d943f5c76d1885a5672",
+    "bytes": 53524465
+  },
+  "gettext": {
+    "url": "https://ftp.gnu.org/gnu/gettext/gettext-0.26.tar.gz",
+    "sha256": "39acf4b0371e9b110b60005562aace5b3631fed9b1bb9ecccfc7f56e58bb1d7f",
+    "bytes": 31353014
   }
 }

@@ -109,3 +109,32 @@ int main(int argc, char **argv) {
                 proc.stdin.close()
                 proc.stdin = None
                 self.assertEqual(proc.communicate(timeout=2), (b"", b"OpenZFS create cancelled or timed out\n"))
+
+
+class CreatorPackage(unittest.TestCase):
+    def test_patches_are_the_pinned_inputs(self):
+        from lurker_lab.common.dependencies import inputs
+        from lurker_lab.common.records import sha256_file
+        expected = inputs("macos-openzfs", NATIVE.parents[3])["patches"]
+        self.assertEqual(expected, {item.name: sha256_file(item) for item in NATIVE.iterdir() if item.is_file()})
+
+    def test_signature_cannot_be_weakened_by_an_arbitrary_receipt(self):
+        from lurker_lab.common.macos_openzfs import signature_requirement
+        self.assertIn('certificate leaf[subject.OU] = "ABCDEF1234"', signature_requirement("ABCDEF1234"))
+        for team in ("", None, 'X" or true', "12345678901", "abcdefghij"):
+            with self.assertRaises(ValueError):
+                signature_requirement(team)
+
+    def test_only_apple_system_dylibs_can_be_loaded(self):
+        from unittest.mock import patch
+        from lurker_lab.common import macos_openzfs as zfs
+        native = {"filetype": 2, "rpaths": [], "libraries": [{"name": "/usr/lib/libSystem.B.dylib"}]}
+        with patch.object(zfs, "inspect_macho", return_value=native):
+            zfs.check_linkage("zpool")
+            for path in ("/usr/local/zfs/lib/libzfs.dylib", "@rpath/libzfs.dylib", "/usr/lib/../../tmp/zfs"):
+                native["libraries"] = [{"name": path}]
+                with self.assertRaises(ValueError):
+                    zfs.check_linkage("zpool")
+            native.update(libraries=[{"name": "/System/Library/Frameworks/Foundation"}], rpaths=["/tmp"])
+            with self.assertRaises(ValueError):
+                zfs.check_linkage("zpool")
