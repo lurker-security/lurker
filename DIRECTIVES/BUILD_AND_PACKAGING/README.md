@@ -1,5 +1,9 @@
 # Build and packaging
 
+Open the [command center](COMMAND_CENTER.md) to manage SSH hosts, launch one
+or more jobs, and inspect or control them from the CLI, terminal or browser.
+The [operator guide](../../tools/lurker-build/README.md) includes setup and examples.
+
 Use the [Build command](BUILD.md#outcome) with the
 [inventory](../ENVIRONMENT_SETUP/INVENTORY.md#site-file), a committed source revision and a
 new output directory. The command checks each host, builds once and

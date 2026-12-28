@@ -14,13 +14,13 @@ Run Setup initially and when prerequisites change. Build once and test the same 
 ## First use
 
 Run the scripts directly from the repository root on a Unix coordinator with
-Git, OpenSSH and Python 3.11 or later. If your active Python environment
-already has the [dependencies](pyproject.toml), skip the dependency step.
+Git, OpenSSH and Python 3.11 or later. For Build alone, start with the
+[Build command center](lurker-build/README.md#first-use). Setup and QA use the
+[shared Python environment](pyproject.toml) and the inventory below.
 
 ```sh
 uv pip install -r tools/pyproject.toml
 cp -n tools/conf/site.toml.example tools/conf/site.toml
-cp -n tools/lurker-build/conf/site.toml.example tools/lurker-build/conf/site.toml
 ```
 
 For a new environment, [prepare the coordinator](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
@@ -71,12 +71,21 @@ For packages alone, [run Ansible directly](ansible/README.md#run-directly).
 
 ## Build
 
+Use the [Build command center](lurker-build/README.md) to add SSH hosts and
+follow live jobs. Run `uv sync --locked --project tools/lurker-build` once.
+With the Build environment active, launch `./tools/lurker-build/lurker_build.py tui`
+or [build and open the web app](lurker-build/README.md#web-app).
+For existing hosts, copy the configured inventory with
+`cp -n tools/conf/site.toml tools/lurker-build/conf/site.toml`.
+Set any relative paths for the new location.
+
 Build and package the current Git commit once per target. Uncommitted edits are excluded.
 For [Build acceptance](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md#acceptance), run
 from outside the checkout using absolute paths for the script, configuration
 and repository. Close stdin and leave execution and recovery to the scripts.
 
-Use a persistent console session such as tmux. Allow 45 minutes per batch of concurrent targets plus time for collection
+For a detached run, use `start` with one or more `--host` options or omit them for all configured targets.
+For a foreground run, allow 45 minutes per batch of concurrent targets plus time for collection
 and cleanup. The operation saves detailed logs and a plain-text final summary.
 From the repository root, run
 
