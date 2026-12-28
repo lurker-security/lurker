@@ -203,6 +203,11 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
+    return parse_site(path, data, package_qa=package_qa)
+
+
+def parse_site(path, data, *, package_qa=False, managed=False):
+    """Validate a candidate edit before publication. Legacy full-site checks stay strict."""
     known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot",
                         "keep_builds", "keep_test_rounds", "setup_owner", "setup_openbsd_memory_maps", "gnupg"}, "site")
     maps = data.get("setup_openbsd_memory_maps", False)
@@ -223,13 +228,17 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     known_fields(defaults, {"output_root", "build_jobs", "tools"}, "defaults")
     default_tools = tools_table(defaults.get("tools", {}), "defaults.tools")
     raw_hosts = table(data.get("hosts"), "hosts")
-    if set(raw_hosts) != set(HOST_IDS):
+    if not managed and set(raw_hosts) != set(HOST_IDS):
         raise ValueError(f"hosts must contain exactly {', '.join(HOST_IDS)}")
     hosts = {}
     aliases = set()
-    for host_id in HOST_IDS:
-        raw = raw_hosts[host_id]
-        known_fields(raw, HOST_FIELDS, f"hosts.{host_id}")
+    for name in (raw_hosts if managed else HOST_IDS):
+        raw = raw_hosts[name]
+        known_fields(raw, HOST_FIELDS | ({"target"} if managed else set()), f"hosts.{name}")
+        host_id = raw.get("target", name)
+        if (not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", name) or name == "all"
+                or host_id not in HOST_IDS or (name in HOST_IDS and name != host_id)):
+            raise ValueError(f"invalid host ID or native target for {name}")
         alias = raw.get("ssh")
         if not isinstance(alias, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@+-]*", alias):
             raise ValueError(f"invalid hosts.{host_id}.ssh")
@@ -256,7 +265,7 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         if type(physical) is not bool:
             raise ValueError(f"invalid hosts.{host_id}.allow_physical_device_tests")
         devices = device_list(raw.get("devices", []), f"hosts.{host_id}.devices")
-        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical, package_qa and in_home)
+        hosts[name] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical, package_qa and in_home)
     fixture = output / paths["fixture_cache"]
     baseline = None
     if "baseline_snapshot" in data:
