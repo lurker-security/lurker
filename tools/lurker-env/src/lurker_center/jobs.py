@@ -268,31 +268,55 @@ class Center(Workspace):
         gate.send(action, gate.intent()["sequence"] + 1)
         job["status"] = status
 
-    def logs(self, identifier, *, before=None):
-        """Return a bounded, backwards-pageable slice of this job's own log."""
+    def logs(self, identifier, *, before=None, after=None):
+        """Return a bounded, pageable slice of this job's own log."""
         site = self.site()
         jobs = self.jobs(site)
         if identifier not in jobs:
             raise ValueError("Unknown job")
-        if before is not None and (type(before) is not int or before < 0):
+        if before is not None and after is not None:
+            raise ValueError("Specify only one log offset")
+        if any(value is not None and (type(value) is not int or value < 0) for value in (before, after)):
             raise ValueError("Invalid log offset")
         job = jobs[identifier]
         path = operation_root(site, job) / "process.log"
         if not path.exists():
             path = self.state(site) / identifier / "runner.log"
         if not path.exists():
-            return {"text": "", "start": 0, "end": 0}
+            return {"text": "", "start": 0, "end": 0, "more": False}
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as stream:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
                 raise ValueError("Invalid job log")
-            end = info.st_size if before is None else min(before, info.st_size)
-            start = max(0, end - CHUNK)
+            if after is None:
+                end = info.st_size if before is None else min(before, info.st_size)
+                start = max(0, end - CHUNK)
+            else:
+                start = after if after <= info.st_size else 0
+                end = min(start + CHUNK, info.st_size)
             stream.seek(start)
             data = stream.read(end - start)
+            end = start + len(data)
+            # Avoid splitting a UTF-8 character between pages in either direction.
+            # Limit the scan even if a subprocess writes malformed bytes.
+            if end < info.st_size:
+                for _ in range(min(3, len(data))):
+                    following = stream.read(1)
+                    if not following or following[0] & 0xC0 != 0x80:
+                        break
+                    data = data[:-1]
+                    end -= 1
+                    stream.seek(end)
             if start:
-                while data and data[0] & 0xC0 == 0x80:
+                for byte in data[:3]:
+                    if byte & 0xC0 != 0x80:
+                        break
                     start += 1
                     data = data[1:]
-            return {"text": clean(data.decode(errors="replace")), "start": start, "end": end}
+            return {
+                "text": clean(data.decode(errors="replace")),
+                "start": start,
+                "end": end,
+                "more": end < info.st_size,
+            }

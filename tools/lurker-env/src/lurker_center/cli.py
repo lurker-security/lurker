@@ -1,13 +1,45 @@
 """Command center operations available without a web or terminal UI."""
 
 import json
+import time
+from pathlib import Path
 
 from lurker_env.common.inventory import HOST_IDS, add_site_argument
 
-from .workspace import EDITABLE, Workspace
+from .jobs import DEFAULT_REPO, KINDS, Center
+from .workspace import EDITABLE, TERMINAL, Workspace
+
+
+def add_source_arguments(parser):
+    parser.add_argument("--repo", type=Path, default=DEFAULT_REPO, help="product checkout for setup")
+    parser.add_argument("--commit", default="HEAD", help="product revision pinned when setup is submitted")
 
 
 def register(commands):
+    run = commands.add_parser("run", help="queue jobs that continue after disconnect")
+    run.add_argument("kind", choices=KINDS)
+    selection = run.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--host", action="append", help="repeat for several hosts")
+    selection.add_argument("--all", action="store_true", help="all configured hosts")
+    run.add_argument("--upgrade", action="store_true", help="upgrade native packages during Ansible or setup")
+    add_source_arguments(run)
+    status = commands.add_parser("status", help="show all host jobs or one attempt")
+    status.add_argument("job", nargs="?")
+    logs = commands.add_parser("logs", help="show the last 64 KiB of one job's log")
+    logs.add_argument("job")
+    logs.add_argument("--follow", "-f", action="store_true", help="stream until the job ends")
+    for command in (run, status, logs):
+        add_site_argument(command)
+        command.set_defaults(handler=jobs)
+        if command is not logs:
+            command.add_argument("--json", action="store_true")
+    for action in ("pause", "resume", "abort", "retry"):
+        command = commands.add_parser(action, help=f"{action} one job by ID")
+        command.set_defaults(handler=jobs)
+        command.add_argument("job")
+        command.add_argument("--json", action="store_true")
+        add_site_argument(command)
+
     hosts = commands.add_parser("hosts", help="list, add, edit or remove SSH hosts")
     add_site_argument(hosts)
     hosts.set_defaults(handler=manage_hosts)
@@ -33,4 +65,49 @@ def manage_hosts(args):
         changes = {key: value for key, value in vars(args).items() if key in EDITABLE and value is not None}
         hosts = workspace.update_host(args.operation, args.id, changes)
     print(json.dumps(hosts, indent=2))
+    return 0
+
+
+def find_job(center, identifier):
+    rows = center.snapshot()["jobs"]
+    if identifier is None:
+        return rows
+    for job in rows:
+        if job["id"] == identifier:
+            return [job]
+    raise ValueError("Unknown job")
+
+
+def jobs(args):
+    center = Center(args.config)
+    if args.action == "run":
+        center = Center(args.config, repo=args.repo, commit=args.commit)
+        rows = center.submit(args.kind, "all" if args.all else args.host, upgrade=args.upgrade)
+    elif args.action == "status":
+        rows = find_job(center, args.job)
+    elif args.action == "logs":
+        offset = None
+        while True:
+            (row,) = find_job(center, args.job)
+            page = center.logs(args.job, after=offset)
+            print(page["text"], end="", flush=True)
+            offset = page["end"]
+            if not args.follow or (row["status"] in TERMINAL and not page["more"]):
+                return 0
+            if not page["more"]:
+                time.sleep(0.5)
+    else:
+        rows = [center.control(args.job, args.action)]
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    elif not rows:
+        print("No jobs yet.")
+    else:
+        print(f"{'JOB':<26} {'HOST':<16} {'ACTION':<10} {'STATUS':<14} PROGRESS")
+        for job in rows:
+            detail = job["detail"].splitlines()
+            print(
+                f"{job['id']:<26} {job['host']:<16} {job['kind']:<10} {job['status']:<14} "
+                f"{detail[0] if detail else ''}"
+            )
     return 0
