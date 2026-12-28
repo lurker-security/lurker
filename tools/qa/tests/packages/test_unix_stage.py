@@ -28,7 +28,7 @@ def payload(commit=COMMIT, *, loader_relative=False):
     files["share/lurker/provenance/rust-binaries.json"] = json_bytes(rust)
     if loader_relative:
         files["lib/libfixture.so"] = b"inert native dependency fixture"
-    manifest = {"schema": 1, "source_commit": commit, "os": "Linux", "architecture": "x86_64", "selected_backends": [],
+    manifest = {"schema": 1, "source_commit": commit, "os": "Linux", "architecture": "x86_64", "selected_backends": [], "bundled_artifacts": [],
                 "desktop_runtime": {"renderer": "Slint/winit software renderer"},
                 "native_dependencies": [{"file": "bin/" + name, "bundled": True, "dependencies": []} for name in PRODUCTS],
                 "files": {name: {"sha256": hashlib.sha256(data).hexdigest(), "executable": name.startswith("bin/")} for name, data in files.items()}}
