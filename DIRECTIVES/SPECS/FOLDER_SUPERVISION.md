@@ -12,6 +12,14 @@ redacts the credential, bounds diagnostics, and atomically publishes a private
 folder fsync complete before the result is considered published. Passwords never
 travel through argv, environment variables or a persisted request.
 
+The OpenBSD CryFS port preserves setup failures that the bundled CLI can
+otherwise report as success. An exception during setup returns a failure code.
+A refused mount before FUSE initialization returns 26, following CryFS #570.
+The port permanently restores the caller before reporting the refusal. A
+failed privilege drop still stops the engine immediately. This adaptation
+leaves post-initialization FUSE shutdown and CryFS integrity checks unchanged.
+Verify early refusal and normal close on OpenBSD after each engine upgrade.
+
 Unmount first verifies the recorded source, mount and process identities. A busy
 mount or live backend preserves its active session. A normal close requires an
 actual successful engine exit. The Cryptomator helper additionally emits a

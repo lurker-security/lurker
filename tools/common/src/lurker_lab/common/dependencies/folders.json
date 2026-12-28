@@ -72,7 +72,7 @@
     "native/folder/cryfs/linux-localstate.patch": "f35e3eac428a59d13eb2c226f3adc0c325f5745a5a06cfae9376446da755d3af",
     "native/folder/cryfs/macos-exclusive-publication.patch": "510d4d943b7dc30ef8b025da7b0e14ade901a9bf80d4e1a79d1e7ab6d19dc178",
     "native/folder/cryfs/netbsd-platform.patch": "cc14de4a04d7c811e5e55253461adafab3f316fdb19cc9db3d0978a62dd0ae5e",
-    "native/folder/cryfs/openbsd-platform.patch": "18b6c821e121b5bcb52d433b6041587d1a414d42e94032d8405bb0fc94d35087",
+    "native/folder/cryfs/openbsd-platform.patch": "c2f1c9a6df62ca01120b211055daee63600e5500ae88a86b448113314b302daa",
     "native/folder/gocryptfs/dragonfly/go-fuse.patch": "bf5b67e013612b1efaab16ed0608982851c89fbe549c3a0e7a3e7c2996e4e525",
     "native/folder/gocryptfs/dragonfly/gocryptfs.patch": "77bb0d2b22913e3adcd54d5f2d373964a540c488eacf704ffb77e2181dbed535",
     "native/folder/gocryptfs/freebsd-futimes.patch": "2af4172bbd5d123402c19b4e116b5754fb663b7ba95db381c4e269ddce299855",
