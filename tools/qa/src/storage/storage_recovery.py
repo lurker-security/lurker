@@ -84,7 +84,8 @@ def directory_observation(target, case, work, evidence, name, host):
             or backing != evidence(name, 'preferences-prepare-backing-observation')
             or evidence(name, 'retained-resources')['resources'] != [retained]):
         raise ValueError('The directory mount or its backing changed')
-    if host == 'freebsd' and name == 'R03' and '/cryptomator/' in case['key'] and phase == 'write':
+    if (host == 'freebsd' and name == 'R03' and '/cryptomator/' in case['key'] and phase == 'write'
+            and observed.get('mount') is not None and 'fault-worker' in labels):
         observed['crash'] = interrupted_worker(target, case, work, evidence, observed['mount'], terminal, backing)
     return dict(transaction=transaction, directory=backing, phase=phase, terminal=terminal, **observed)
 

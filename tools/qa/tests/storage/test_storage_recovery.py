@@ -155,6 +155,21 @@ class StorageRecoveryTests(unittest.TestCase):
         case['evidence'] = case['evidence'][:4]
         self.assertEqual(read()['mount'], records['first-native-mount'])
 
+    def test_r03_before_the_fault_uses_the_existing_directory_recovery(self):
+        target = MagicMock(owner={'token': 'token'})
+        key = 'freebsd/R03/cryptomator/ufs2/backing/file-backed-dir/mixed/cli/passphrase/none/default'
+        transaction = hashlib.sha256(('token' + key).encode()).hexdigest()[:32]
+        backing = dict(transaction=transaction)
+        retained = dict(kind='freebsd-preferences-backing', transaction=transaction, reason='protocol')
+        mount = {'mountpoint': str(self.work / 'payload/mount')}
+        records = {'preferences-prepare-backing-observation': backing, 'write-backing-observation': backing,
+                   'write-terminal': {'exit': 0}, 'write-native-mount': mount, 'retained-resources': {'resources': [retained]}}
+        case = dict(key=key, steps=[{'id': 'write-mount-identified', 'status': 'PASS'}],
+                    evidence=['evidence/abc-' + label + '.json' for label in records])
+        result = directory_observation(target, case, self.work, lambda _, label: records[label], 'R03', 'freebsd')
+        self.assertEqual(result['mount'], mount)
+        self.assertNotIn('crash', result)
+
     def test_first_mount_without_an_observation_requires_the_original_session(self):
         target = MagicMock(owner={'token': 'token'})
         key = 'freebsd/directory'
