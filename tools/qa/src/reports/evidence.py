@@ -7,7 +7,7 @@ import re
 from lurker_lab.common.records import json_bytes
 from ..file_crypto.file_catalog import GPG_PACKET_TYPES
 from ..planning.groups import case_group
-from ..schema import case_key
+from ..schema import CURRENT_PRODUCT_PRESENTATION, case_key
 from .report_data import blocked_observation
 
 
@@ -114,7 +114,7 @@ def access_diagnosis(case, bundle, stem):
     return None
 
 
-def storage_diagnosis(case, bundle, stem):
+def storage_diagnosis(case, bundle, stem, *, presentation_version=CURRENT_PRODUCT_PRESENTATION):
     receipt = case.observation
     step = case.first_step or ""
     if step.endswith("-mount-identified"):
@@ -143,7 +143,7 @@ def storage_diagnosis(case, bundle, stem):
                 for s in receipt.get("steps", ()))
                 and b"Managed folder control could not be verified; preserve its session." in bundle.read(log)):
             return "The CLI could not verify control of the folder and asked to keep the session."
-    return rename_diagnosis(case, bundle, stem)
+    return rename_diagnosis(case, bundle, stem, presentation_version=presentation_version)
 
 
 def directory_diagnosis(case, bundle, stem):
@@ -185,14 +185,28 @@ def directory_diagnosis(case, bundle, stem):
     return message + f" The shared memory file had {sizes[0]} bytes at commit and {sizes[1]} bytes after reopen."
 
 
-def rename_diagnosis(case, bundle, stem):
+DESTINATION_CHECKS = {
+    "lookup": "Looking up the new name",
+    "open": "Opening the destination",
+    "fstat-opened": "fstat on the newly opened destination",
+    "pread": "pread on the destination",
+    "stat-after-read": "Checking the new name after reading",
+    "fstat-after-read": "fstat on the destination descriptor after reading",
+    "close": "Closing the destination descriptor",
+}
+
+
+def rename_diagnosis(case, bundle, stem, *, presentation_version=CURRENT_PRODUCT_PRESENTATION):
     step = case.first_step or ""
     if not step.startswith("namespace-"):
         return None
     operation = step.removeprefix("namespace-").removeprefix("payload-")
     if operation not in ("rename-file", "move-file-between-parents"):
         return None
-    for label in ("guardian-namespace", "mounted-namespace-observation", "namespace-payload-observation"):
+    labels = ("guardian-namespace", "mounted-namespace-observation", "namespace-payload-observation")
+    if presentation_version >= 4:
+        labels += ("veracrypt-namespace",)
+    for label in labels:
         name = f"evidence/{stem}-{label}.json"
         if name not in case.observation["evidence"]:
             continue
@@ -209,9 +223,16 @@ def rename_diagnosis(case, bundle, stem):
                                   "old_name_absent": True, "native_errno": number}}:
                 if type(number) is int and 0 < number <= 4095:
                     if check == "read-renamed-file":
-                        return f"Rename succeeded. Reading the new name returned errno {number}."
+                        if presentation_version < 4:
+                            return f"Rename succeeded. Reading the new name returned errno {number}."
+                        stage = last["observation"].get("read_stage")
+                        detail = DESTINATION_CHECKS.get(stage) if isinstance(stage, str) else None
+                        return f"Rename succeeded. {detail or 'The destination check'} returned errno {number}."
                     if check == "stat-held-file":
-                        return f"Rename succeeded. fstat on the open file returned errno {number}."
+                        if presentation_version < 4:
+                            return f"Rename succeeded. fstat on the open file returned errno {number}."
+                        return ("The rename and destination read succeeded. "
+                                f"fstat on the original file descriptor returned errno {number}.")
             case {"observation": {"bytes_match": True, "before_rename": {"mtime_ns": before},
                                   "after_rename": {"mtime_ns": after}}}:
                 if type(before) is int and type(after) is int and before != after:
@@ -245,7 +266,7 @@ def diagnosis(case, bundle, stem):
     return None
 
 
-def case_files(case, bundle, files, *, presentation_version=3):
+def case_files(case, bundle, files, *, presentation_version=CURRENT_PRODUCT_PRESENTATION):
     """Build a log only when a case receipt exists. Never fabricate missing evidence."""
     key = case.key
     stem = hashlib.sha256(key.encode()).hexdigest()
@@ -259,7 +280,7 @@ def case_files(case, bundle, files, *, presentation_version=3):
     row.update(log=f"logs/{stem}.txt", data=f"evidence/{stem}.json", duration_ms=receipt["duration_ms"],
                cleanup=receipt["cleanup"], diagnosis=diagnosis(case, bundle, stem))
     if presentation_version >= 3 and case.status == "FAIL" and not row["diagnosis"]:
-        row["diagnosis"] = storage_diagnosis(case, bundle, stem)
+        row["diagnosis"] = storage_diagnosis(case, bundle, stem, presentation_version=presentation_version)
     steps = []
     lines = [key, f"{case.status}   {case.reason}", (receipt["started"] or "No start") + " to " + receipt["ended"],
              f"Duration   {receipt['duration_ms']} ms", "Cleanup   " + receipt["cleanup"]]

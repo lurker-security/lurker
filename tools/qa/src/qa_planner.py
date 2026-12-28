@@ -24,6 +24,7 @@ from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from .openbsd.relink import release_inputs
 from .planning.exclusions import load_exclusions
 from .planning.selection_csv import read_selection
+from .schema import CURRENT_PRODUCT_PRESENTATION
 from lurker_lab.suites.storage.reader_seeds import BUNDLE_NAME
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
 from .worker_dependencies import include_renderer
@@ -83,7 +84,8 @@ def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=
             add_reader_bundle(fixtures, inputs, site.fixture_cache)
         labels = load_json(asset_path("_assets/report-labels.json").read_bytes())["procedures"]
         products = {a.get("product_commit") for a in assignments.values()}
-        presentation = {"schema": 3, "kind": kind, "platforms": {name: PLATFORMS[name] for name in hosts},
+        presentation = {"schema": CURRENT_PRODUCT_PRESENTATION, "kind": kind,
+                        "platforms": {name: PLATFORMS[name] for name in hosts},
                         "labels": {row["id"]: labels[row["id"]] for row in rows},
                         "product_commit": next(iter(products)) if len(products) == 1 else None,
                         "matrix": {host: report_matrix(host) for host in hosts},
