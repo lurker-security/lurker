@@ -20,10 +20,9 @@ class PackageLayoutTests(unittest.TestCase):
             build = tools / "lurker-build/src/lurker_build/engine/cli.py"
             build.parent.mkdir(parents=True)
             build.write_text("build")
-            self.assertEqual(set(package_roots(package)), {"", "environment", "suites"})
+            self.assertEqual(set(package_roots(package)), {"", "suites"})
             identity = {"files": {}}
-            for owner, name in (("common", "common/source.py"), ("environment", "environment/cli.py"),
-                                ("qa", "suites/cli.py")):
+            for owner, name in (("common", "common/source.py"), ("qa", "suites/cli.py")):
                 path = package / name if owner == "common" else tools / owner / "src" / "cli.py"
                 path.parent.mkdir(parents=True)
                 path.write_text(owner)

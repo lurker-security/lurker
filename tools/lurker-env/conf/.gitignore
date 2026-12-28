@@ -1,0 +1,9 @@
+# Private inventories, operator settings and SSH credentials.
+*
+!/.gitignore
+!/*.example
+!/*.example.yml
+!/test-modules.toml
+!/group_vars/
+!/group_vars/*.yml
+!/themes.json

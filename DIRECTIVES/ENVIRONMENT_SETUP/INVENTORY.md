@@ -1,25 +1,27 @@
 # Host inventory and setup
 
-Keep Setup and QA operator settings in [tools/conf/](../../tools/conf/). Copy the tracked
-[site](../../tools/conf/site.toml.example), [inventory](../../tools/conf/inventory.example.yml)
-and [Ansible configuration](../../tools/conf/ansible.cfg.example) examples to
-`site.toml`, `inventory.yml` and `ansible.cfg`. Git ignores these copies and
-private keys in `keys/`.
+Keep Env settings in [tools/lurker-env/conf/](../../tools/lurker-env/conf/).
+Add hosts in the [command center](COMMAND_CENTER.md) or copy the
+[site example](../../tools/lurker-env/conf/site.toml.example) to `site.toml`.
+For standalone Ansible, copy the [inventory](../../tools/lurker-env/conf/inventory.example.yml)
+and [Ansible configuration](../../tools/lurker-env/conf/ansible.cfg.example) examples to
+`inventory.yml` and `ansible.cfg`. Git ignores these copies and private keys in `keys/`.
 
-Each Ansible platform group matches one site host ID. Use the same machine and
-login in both files. The SSH alias can change without changing the host ID.
+The standalone Ansible inventory groups hosts by platform. Env generates a
+private inventory with one target from the selected site's connection settings.
+Env accepts a subset of the platforms and multiple machines per platform.
+Use a stable lowercase name beginning with a letter or digit. Hyphens and
+underscores are allowed. The SSH alias can change without changing the ID.
 
 ## Site file
 
-Use one private copy of the [site template](../../tools/conf/site.toml.example)
-at `tools/conf/site.toml` for Setup and QA. Build reads its
-[own copy](../../tools/lurker-build/conf/site.toml.example) at
-`tools/lurker-build/conf/site.toml`. Keep the package roots and SSH assignments aligned.
-Each tool resolves its default from the checkout. Use `--config PATH` to override
-it for one command. A missing or invalid site file stops dispatch before SSH.
-The [Build command center](../BUILD_AND_PACKAGING/COMMAND_CENTER.md#inventory)
-can create a missing inventory when the operator adds the first host.
-The examples use `/srv/build/lurker/workspace` and its canonical macOS equivalent. Each machine owns its local directory. The
+Lurker Env uses its own [site template](../../tools/lurker-env/conf/site.toml.example)
+and reads `tools/lurker-env/conf/site.toml`. Build uses [tools/lurker-build/conf/site.toml](../../tools/lurker-build/conf/site.toml.example).
+QA uses [tools/conf/site.toml](../../tools/conf/site.toml.example). Keep SSH aliases and package roots aligned. The scripts resolve these paths from
+the Lurker worktree. Use `--config PATH` to override the default for one command.
+A missing site file opens an empty command center. Dispatch requires a valid site with hosts.
+The template sets the mother host and each of the eleven SSH
+hosts to `/srv/build/lurker/workspace`. Each machine owns its local directory. The
 mother collects verified packages, reports and evidence over SSH.
 Keep the root outside the product checkout. The coordinator login must
 be able to create or use its own private directory (mode `0700`).
@@ -116,13 +118,15 @@ inspection can use a private system temporary directory.
 | --- | --- |
 | `setup_owner` | Optional login name for the build hosts. It must match the SSH account. The default uses each SSH login. |
 | `setup_openbsd_memory_maps` | Optional Boolean. Default false. Permit Apply to set `kern.allowkmem=1` at boot on the [OpenBSD QA guest](HOSTS.md). This does not permit a reboot. |
-| `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
+| `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Env accepts 1 to 64 concurrent hosts. Build and QA accept 1 to 11. |
 | `keep_builds` | Positive integer. Default 5. Apply to completed release sets on the coordinator and workers. |
 | `keep_test_rounds` | Positive integer. Default 5. Apply separately to completed full rounds on the coordinator and workers. |
 | `hosts.ID.output_root` | Use an absolute remote path or a path beginning with `~/` for the SSH account. |
 | `hosts.ID.test_in_home` | Optional boolean. The default is false. Use `~/.lurker-test/` only for Linux FUSE mount points when host policy requires the login home. Keep the other paths under the output root. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
-| `hosts.ID.ssh` | Setup and QA require one SSH alias per ID. Build accepts a subset and optional `hosts.ID.port` values. Reject options, whitespace and duplicate assignments. |
+| `hosts.ID.ssh` | Use an SSH alias, DNS name or IP address. Reject options, whitespace and duplicate endpoints. |
+| `hosts.ID.platform` | Env selects one of the eleven profile IDs. Omit when the ID is a profile name. |
+| `hosts.ID.user`, `hosts.ID.port` | Optional login and port (1–65535). Otherwise use OpenSSH defaults. |
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, `gpg` and `openssl`. Verify each configured path. |
 | `paths` | Use the names above or override individual names. Reject traversal, nested names and case-insensitive collisions. |
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |
@@ -174,12 +178,12 @@ Verify the native machine identity after login. Two aliases for one machine inva
 
 ## Setup recipes
 
-Each [platform YAML file](../../tools/conf/group_vars/) lists the packages for
+Each [platform YAML file](../../tools/lurker-env/conf/group_vars/) lists the packages for
 that host by installer. `argo` lists packages also supplied by Argo and
-`additional` lists the rest. The [playbook](../../tools/ansible/README.md)
+`additional` lists the rest. The [playbook](../../tools/lurker-env/src/ansible/README.md)
 uses both lists. Optional ZFS packages require `-e with_optional=true`.
 
-[Target profiles](../../tools/environment/src/profiles/) specify OS releases,
+[Target profiles](../../tools/lurker-env/src/lurker_env/environment/profiles/) specify OS releases,
 minimum versions and tool paths. Build freezes its own [profiles](../../tools/lurker-build/conf/profiles/) from the product commit. Doctor and the Setup worker use the same native
 package lists as Ansible. Check installed versions and probe capabilities as
 the account that uses them. Explicit tool paths take precedence.

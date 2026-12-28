@@ -5,6 +5,9 @@ counts and elapsed time. A terminal updates one row per host in place and
 uses colour for status. Redirected output uses plain progress lines.
 `NO_COLOR` disables colour. JSON commands keep standard output as JSON.
 
+For managed jobs, the [command center](COMMAND_CENTER.md#state-and-logs)
+shows the log and progress for each attempt across all three clients.
+
 ## Progress and final results
 
 The console shows progress, errors, warnings and useful notes. Successful

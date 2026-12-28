@@ -14,7 +14,7 @@ class NativePythonObservationTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        for directory in ("lurker-build/tests/scripts", "environment/tests/scripts", "qa/tests/scripts"):
+        for directory in ("lurker-build/tests/scripts", "lurker-env/tests/scripts", "qa/tests/scripts"):
             (self.root / "product/tools" / directory).mkdir(parents=True)
 
     def run_fixture(self, body, allowed=()):
@@ -29,7 +29,7 @@ class NativePythonObservationTests(unittest.TestCase):
         return result, read_json(self.root / "result.json")
 
     def test_all_script_owners_keep_their_original_test_ids(self):
-        for index, directory in enumerate(("lurker-build/tests/scripts", "environment/tests/scripts", "qa/tests/scripts")):
+        for index, directory in enumerate(("lurker-build/tests/scripts", "lurker-env/tests/scripts", "qa/tests/scripts")):
             test = self.root / "product/tools" / directory / f"test_part{index}.py"
             test.write_text("import unittest\nclass Case(unittest.TestCase):\n    def test_part(self): pass\n")
         process, result = self.run_fixture("")

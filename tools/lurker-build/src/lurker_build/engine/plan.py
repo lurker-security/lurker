@@ -85,7 +85,9 @@ def release_inputs(repo, commit, content):
 
     directory, profiles = DIRECTORY, PROFILES
     if not inventory("tools/lurker-build"):
-        directory, profiles = LEGACY_DIRECTORY, "tools/environment/src/profiles"
+        directory, profiles = LEGACY_DIRECTORY, "tools/lurker-env/src/lurker_env/environment/profiles"
+        if not inventory(profiles):
+            profiles = "tools/environment/src/profiles"
     names = inventory(directory, profiles, *LOCKS)
     records = {name: content(name) for name in names}
     digests = {name: hashlib.sha256(data).hexdigest() for name, data in records.items()}

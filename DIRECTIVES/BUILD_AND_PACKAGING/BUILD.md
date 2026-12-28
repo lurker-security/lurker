@@ -95,6 +95,12 @@ Embed age and stage private engines where needed.
 Include the source, patches and binaries for [extensions Lurker supplies](../SPECS/DEVELOPMENT.md#delivery-of-patches-and-extensions),
 including experimental drivers and helpers built during Setup.
 
+Build verifies installed Linux and FreeBSD filesystem helpers against its own
+[builder hashes and guardian headers](../../tools/lurker-build/src/lurker_build/common/dependencies/host-builders.json).
+When a host builder changes, review and pin its exact recipe before using its output.
+Keep the Linux builder and source helper digests together. The release includes
+the verified sources and notices.
+
 ## Build procedure
 
 Keep the normal path short. Check the target, prepare one checkout,

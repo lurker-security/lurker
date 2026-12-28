@@ -25,5 +25,6 @@ def script_test_directories(source):
     tools = Path(source) / "tools"
     for build in ("lurker-build", "build"):
         if (tools / build / "tests/scripts").is_dir():
-            return [tools / owner / "tests/scripts" for owner in (build, "environment", "qa")]
+            env = "lurker-env" if (tools / "lurker-env/tests/scripts").is_dir() else "environment"
+            return [tools / owner / "tests/scripts" for owner in (build, env, "qa")]
     return [legacy_scripts(source) / "tests"]

@@ -1,0 +1,28 @@
+Dialog {
+    align: center middle;
+    background: $background 60%;
+}
+Dialog .dialog {
+    background: $surface;
+    width: 66;
+    max-width: 96%;
+    height: auto;
+    max-height: 95%;
+    padding: 0 2;
+    border: round $primary;
+}
+Dialog .title { text-style: bold; color: $primary; margin-bottom: 1; }
+Dialog .body { height: auto; max-height: 65vh; }
+Dialog .actions { height: 1; margin-top: 1; align-horizontal: right; }
+Dialog Button { min-width: 10; width: auto; height: 1; margin-left: 2; border: none !important; }
+Dialog .form-row { height: 2; }
+Dialog .form-row Label { width: 19; color: $subtle; }
+Dialog Input, Dialog Select { width: 1fr; }
+Dialog Input { background: $panel; color: $foreground; }
+Dialog Input:focus { background: $primary 15%; }
+Dialog #form-error { display: none; color: $error; height: auto; max-height: 3; }
+Dialog #themes { height: 8; border: none; padding: 0; }
+Dialog #description { color: $subtle; margin: 1 0; }
+Dialog .section-label { margin-top: 1; text-style: bold; color: $primary; }
+Dialog #kind { width: 100%; }
+Dialog #targets { height: auto; }

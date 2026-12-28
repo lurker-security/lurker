@@ -68,14 +68,18 @@ def stage_freebsd(prefix, source):
     root = Path(installed["manifest"]).parent
     record = read_json(root / "host-tool.json")
     release = source.dependency(role)
-    builder = "tools/environment/src/builders/build-freebsd-lkl.py"
+    recipe = source.dependency("host-builders")["freebsd"]
+    builder = "sources/build-freebsd-lkl.py"
+    if record["sources"].get(builder) not in recipe["builder_sha256"]:
+        raise ValueError("FreeBSD guardian builder differs from the selected release")
     if (any(record.get(key) != value for key, value in release.items())
             or record["guardian_protocol"] != "freebsd-lkl-guardian-5" or installed["sha256"] != record["binary_sha256"]):
         raise ValueError("installed FreeBSD guardian differs from the selected release")
     sources = {"sources/linux.tar.gz": release["source_sha256"]}
     sources.update(("sources/" + name, value) for name, value in release["port_patches"])
-    headers = source.constant(builder, "GUARDIAN_FILES")
-    for path in (builder, f"{DIRECTORY}/{role}.json", "lurker/native/freebsd/lkl/host-io.patch",
+    sources[builder] = record["sources"][builder]
+    headers = recipe["headers"]
+    for path in (f"{DIRECTORY}/{role}.json", "lurker/native/freebsd/lkl/host-io.patch",
                  "lurker/native/freebsd/lkl/guardian-io.patch", *("lurker/" + name for name in headers)):
         name = path.removeprefix("lurker/") if path.startswith("lurker/") else Path(path).name
         sources["sources/" + name] = hashlib.sha256(source.read(path)).hexdigest()

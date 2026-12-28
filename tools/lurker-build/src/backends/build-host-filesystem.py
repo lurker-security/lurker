@@ -70,9 +70,12 @@ def prepare_host_source(builder, cache, offline, kernel_provenance):
         return source, proof
 
 
-def source_identity(builder, *, original=False):
-    # The preinstalled binary is bound to the Setup builder at the product commit.
-    script = ROOT.parent / "tools/environment/src/builders/build-host-filesystem.py" if original else Path(__file__)
+def host_builders(builder):
+    # Env's migration changed both hashes. Keep each approved pair intact.
+    return json.loads((builder.DEPENDENCIES / 'host-builders.json').read_bytes())['linux']
+
+
+def source_identity(builder):
     for name in builder.FILESYSTEM['patches']:
         builder.verify_patch(ROOT / name)
     patches = builder.FILESYSTEM['patches']
@@ -83,19 +86,24 @@ def source_identity(builder, *, original=False):
         'stable_patch': builder.LKL_STABLE_PATCH, 'sticky_io_errors': True,
         'integration_patch_sha256': patches['native/linux/userspace/patches/lkl.patch'],
         'host_io_error_patch_sha256': patches['native/linux/userspace/patches/host-io-error.patch'],
-        'builder_sha256': hashlib.sha256(script.read_bytes()).hexdigest(),
+        'builder_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         'source_helper_sha256': hashlib.sha256(Path(builder.__file__).read_bytes()).hexdigest(),
     }
 
 
 def verify_output(output):
     """Check retained output/input records without rebuilding or executing it."""
-    identity = source_identity(source_builder(), original=True)
+    builder = source_builder()
+    identity = source_identity(builder)
     record_path = output / 'host-filesystem-source.json'
     licenses = output / 'licenses'
     if record_path.is_symlink() or licenses.is_symlink():
         raise RuntimeError('Unsafe retained host filesystem inventory')
     manifest = json.loads(record_path.read_text())
+    recorded = {key: manifest.get(key) for key in ('builder_sha256', 'source_helper_sha256')}
+    if recorded not in host_builders(builder):
+        raise RuntimeError('Retained host filesystem builder identity differs')
+    identity.update(recorded)
     if any(manifest.get(key) != value for key, value in identity.items()):
         raise RuntimeError('Retained host filesystem source/protocol identity differs')
     files = manifest['files']

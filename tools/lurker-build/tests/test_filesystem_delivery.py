@@ -67,13 +67,13 @@ class Delivery(unittest.TestCase):
 
     def test_freebsd(self):
         root = self.installed
-        self.source.constant.return_value = ["guardian.h"]
         sources = {"sources/" + name: put(root / "sources" / name) for name in
                    ("linux.tar.gz", "files/patch", "build-freebsd-lkl.py", "freebsd-guardian.json", "guardian.h",
                     "native/freebsd/lkl/host-io.patch", "native/freebsd/lkl/guardian-io.patch")}
         release = {"source_sha256": sources["sources/linux.tar.gz"], "source_revision": "abc", "port_revision": "def",
                    "port_patches": [["files/patch", sources["sources/files/patch"]]]}
-        self.source.dependency.return_value = release
+        recipe = {"headers": ["guardian.h"], "builder_sha256": [sources["sources/build-freebsd-lkl.py"]]}
+        self.source.dependency.side_effect = {"freebsd-guardian": release, "host-builders": {"freebsd": recipe}}.__getitem__
         exe = root / "lklfuse"
         installed = {"path": str(exe), "sha256": put(exe), "manifest": str(root / ".installation.json")}
         record = release | {"guardian_protocol": "freebsd-lkl-guardian-5", "binary_sha256": installed["sha256"],
@@ -81,6 +81,10 @@ class Delivery(unittest.TestCase):
         put(root / "host-tool.json", json.dumps(record).encode())
         with patch.object(delivery, "observe_installation", return_value=installed):
             delivery.stage_freebsd(self.prefix, self.source)
+            recipe["builder_sha256"] = ["0" * 64]
+            with self.assertRaisesRegex(ValueError, "builder differs"):
+                delivery.stage_freebsd(root.parent / "other", self.source)
+            recipe["builder_sha256"] = [sources["sources/build-freebsd-lkl.py"]]
             self.source.read.return_value = b"changed"
             with self.assertRaisesRegex(ValueError, "inventory differs"):
                 delivery.stage_freebsd(root.parent / "other", self.source)

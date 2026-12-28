@@ -1,0 +1,27 @@
+{
+  "linux": [
+    {
+      "builder_sha256": "b209eb55c87e5203fd10188747461cc0197d0495afee6e604153729c0cf52261",
+      "source_helper_sha256": "8183969c7d495e6b91778e0b59a874992dc70e808c626ababcaf1942760b110b"
+    },
+    {
+      "builder_sha256": "5f895fbae94d27306ffd0b4448d7c4fa18f450dc04afd140e3c5c885ac45d44b",
+      "source_helper_sha256": "c851cb52cb6c39c19cf4f75f70431ddadad097e511202f5e2f88d95e442e1a3f"
+    }
+  ],
+  "freebsd": {
+    "builder_sha256": [
+      "257aa4ac059b52a4f707dee0e225f95e39a5b89f331f93a0ccc763aaa99528a2",
+      "29fe40babd1281cfe05695b81f08ab09ff634a430713786e7d92726366e65dd8"
+    ],
+    "headers": [
+      "native/shared/lkl/guardian-protocol.h",
+      "native/shared/lkl/guardian-runtime.h",
+      "native/freebsd/lkl/guardian-platform.h",
+      "native/freebsd/lkl/guardian-service.h",
+      "native/freebsd/lkl/guardian-native.h",
+      "native/freebsd/lkl/guardian-worker.h",
+      "native/freebsd/lkl/guardian-launch.h"
+    ]
+  }
+}

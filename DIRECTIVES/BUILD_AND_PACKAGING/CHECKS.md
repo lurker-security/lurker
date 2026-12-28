@@ -12,7 +12,7 @@ with `./tools/lurker-build/lurker_build.py validate`. A release uses `./tools/lu
 | --- | --- | --- |
 | B01 | Run `cargo check --manifest-path lurker/Cargo.toml --locked --workspace`. | All four workspace members compile on this host. Record the compiler, target triple and lockfile digest. |
 | B02 | Run `cargo test --manifest-path lurker/Cargo.toml --locked --workspace`. | Record each test binary and its passed, failed and ignored counts. An ignored test has no native execution credit. |
-| B03 | Run script unit tests from `tools/{lurker-build,environment,qa}/tests/scripts/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
+| B03 | Run script unit tests from `tools/{lurker-build,lurker-env,qa}/tests/scripts/` with the recipe Python. | Record each test name and outcome. Compare skips with the frozen OS-specific skip list. Fail an unexpected skip or an empty selection. |
 
 Build gives source checks a short, private `TMPDIR` in `workspace/tmp/`.
 Root checks use `protected/tmp/` and reject unsafe path components.
@@ -61,7 +61,7 @@ The inactive DragonFly Y03 recipe uses `freeze.py` and `build.py` in
 `tools/lurker-build/src/backends/dragonfly/`. The native adapter, patches,
 ABI probe and Go tests stay in `lurker/native/folder/gocryptfs/dragonfly/`.
 
-The separate OpenBSD checks in `tools/environment/standalone/openbsd/`
+The separate OpenBSD checks in `tools/lurker-env/src/standalone/openbsd/`
 use an unprivileged login. Give `run-controls.py` and `build-flush-host.py`
 the adapted LKL source directory with `--baseline`, the expected SHA-256 of
 `tools/lkl/liblkl.a` with `--library-sha256`, and a new `--output` directory.

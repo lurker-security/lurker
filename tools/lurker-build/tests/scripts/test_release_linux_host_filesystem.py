@@ -30,7 +30,7 @@ class RetainedHostDriver(unittest.TestCase):
                   'archive_sha256': builder.SOURCE_ARCHIVE_SHA256['lkl'], 'stable_patch': builder.LKL_STABLE_PATCH,
                   'patch_sha256': builder.FILESYSTEM['patches']['native/linux/userspace/patches/host-io-error.patch']}
         (self.output / 'verified-source-inputs.json').write_text(json.dumps(inputs))
-        self.manifest = host.source_identity(builder, original=True) | {
+        self.manifest = host.source_identity(builder) | host.host_builders(builder)[0] | {
             'config_sha256': hashlib.sha256((self.output / 'build-config').read_bytes()).hexdigest(),
             'source_inputs': inputs, 'files': {str(path.relative_to(self.output)): {'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
                                               for path in self.output.rglob('*') if path.is_file()}}
@@ -63,7 +63,14 @@ class RetainedHostDriver(unittest.TestCase):
         self.write_manifest()
         with self.assertRaisesRegex(RuntimeError, 'identity differs'):
             host.verify_output(self.output)
-        self.manifest.update(host.source_identity(host.source_builder(), original=True))
+        recipes = host.host_builders(host.source_builder())
+        self.manifest.update(recipes[0], source_helper_sha256=recipes[1]['source_helper_sha256'])
+        self.write_manifest()
+        with self.assertRaisesRegex(RuntimeError, 'identity differs'):
+            host.verify_output(self.output)
+        self.manifest.update(recipes[1])
+        self.write_manifest()
+        self.assertEqual(host.verify_output(self.output), self.manifest)
         del self.manifest['files']['licenses/Linux/GPL']
         self.write_manifest()
         with self.assertRaisesRegex(RuntimeError, 'incomplete'):

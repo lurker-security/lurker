@@ -580,10 +580,10 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 | [lurker/crates/](../lurker/crates/) | Shared Rust core, CLI, desktop helper and desktop application. `lurker/crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
 | [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
 | [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
-| [tools/](../tools/) | Setup and QA share a [site configuration](../tools/conf/site.toml.example). Build has its own [site configuration](../tools/lurker-build/conf/site.toml.example). |
-| [tools/common/](../tools/common/) | Shared SSH transport, site configuration, package formats and worker archive support |
-| [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
-| [tools/lurker-build/](../tools/lurker-build/) | Source checks, private backends and packaging |
+| [tools/](../tools/) | [Development tools](../tools/README.md) for setup, builds and package tests |
+| [tools/common/](../tools/common/) | SSH transport, site configuration, package formats and worker archives for QA |
+| [tools/lurker-env/](../tools/lurker-env/README.md) | Env command center, setup workers, independent Ansible playbook and [site settings](../tools/lurker-env/conf/site.toml.example) |
+| [tools/lurker-build/](../tools/lurker-build/README.md) | Build command center, source checks, private backends, packaging and [site settings](../tools/lurker-build/conf/site.toml.example) |
 | [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/src/planning/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
 | `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
 | [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |
@@ -593,13 +593,20 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 
 [Environment setup](../DIRECTIVES/ENVIRONMENT_SETUP/README.md) · [Build and packaging](../DIRECTIVES/BUILD_AND_PACKAGING/README.md) · [Test suites](../DIRECTIVES/TEST_SUITES/README.md)
 
-Use Python 3.11 or later with the dependencies in [tools/pyproject.toml](../tools/pyproject.toml).
-Copy `tools/conf/site.toml.example` to `tools/conf/site.toml` and set the eleven SSH aliases.
-All three tools use this private file by default. Use `--config PATH` to override it.
-Run each launcher from the repository root. These commands show the available options without contacting any hosts.
+Use Python 3.11 or later. The [Lurker Env quick start](../tools/lurker-env/README.md#start-here)
+covers its dependencies, terminal dashboard and web app. The first host
+addition creates `tools/lurker-env/conf/site.toml`. The CLI and both
+dashboards share the inventory, job history and per-host controls.
+
+For Build, follow the [quick start](../tools/lurker-build/README.md#first-use) and configure
+`tools/lurker-build/conf/site.toml`. For QA, install the [QA dependencies](../tools/pyproject.toml).
+Copy `tools/conf/site.toml.example` to `tools/conf/site.toml` and set the
+eleven SSH aliases. Use `--config PATH` to override a tool's default.
+Run each launcher from the repository root. These commands show the
+available options without contacting any hosts.
 
 ```sh
-./tools/environment/lurker_env.py --help
+./tools/lurker-env/lurker_env.py --help
 ./tools/lurker-build/lurker_build.py --help
 ./tools/qa/lurker_test.py --help
 ```
@@ -608,9 +615,9 @@ Setup prepares the hosts.
 Build produces the packages. QA accepts existing packages and can test them repeatedly.
 Use `./tools/lurker-build/lurker_build.py validate` for [source checks](../DIRECTIVES/BUILD_AND_PACKAGING/CHECKS.md#source-validation) on the configured hosts.
 
-For Python imports from the checkout, set `PYTHONPATH=tools/common/src`.
-Each tool has its own `src/` and `tests/`. The shared package loads the other
-source directories from the checkout and combines them in one installed wheel.
+For Python imports from the checkout, use `PYTHONPATH=tools/lurker-env/src`
+for Env, `PYTHONPATH=tools/lurker-build/src` for Build and `PYTHONPATH=tools/common/src` for QA.
+Each tool has its own `src/` and `tests/`.
 
 ## License
 

@@ -6,9 +6,9 @@ Each command must finish unattended and publish its own report without an LLM or
 
 Start with a [current stable system](../SPECS/DEVELOPMENT.md#release-targets).
 The administrator maintains the OS, kernel and package sources.
-[Ansible](../../tools/ansible/README.md) installs and upgrades development
+[Ansible](../../tools/lurker-env/src/ansible/README.md) installs and upgrades development
 packages, creates directories and sets permissions. Run it directly or through
-`./tools/environment/lurker_env.py apply`. Setup handles host-specific configuration, development
+`./tools/lurker-env/lurker_env.py apply`. Setup handles host-specific configuration, development
 checkouts and readiness checks. The development packages include reference
 tools that end users do not need. See [what ships with Lurker](../SPECS/CATALOGS/PLATFORMS.md#stable-installation).
 
@@ -17,6 +17,8 @@ tools that end users do not need. See [what ships with Lurker](../SPECS/CATALOGS
 3. Configure the [inventory and disposable resources](INVENTORY.md).
 4. Run Setup only when you want to prepare or verify a host. A readiness report ends that operation.
 
+Use the [command center](COMMAND_CENTER.md) to manage SSH hosts and monitor
+individual Doctor, Ansible and setup jobs in the CLI, TUI or web app.
 See [Setup acceptance](TOOL.md#setup-acceptance) for the checks on each host profile.
 Use the [setup tool procedure](TOOL.md) to prepare the private site file, run setup, and recover an interrupted operation.
 See [console output and logs](OUTPUT.md) for progress, final results and host logs.
