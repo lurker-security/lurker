@@ -1,0 +1,25 @@
+# A campaign selects one or more installed-product groups. The planner still
+# owns prerequisites, eligibility, package admission and restoration.
+[default]
+label = "Default"
+groups = ["cli"]
+
+[filesystems]
+label = "Filesystems"
+groups = ["cli-filesystem"]
+
+[storage]
+label = "Vaults & directories"
+groups = ["cli-vault", "cli-directory"]
+
+[files]
+label = "File encryption"
+groups = ["cli-file"]
+
+[commands]
+label = "CLI options"
+groups = ["cli-options"]
+
+[platform]
+label = "Platform & recovery"
+groups = ["cli-platform", "cli-recovery"]

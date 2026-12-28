@@ -37,8 +37,10 @@ def qa_tools(version):
 
 
 def prepare_qa(site, build, *, version=None, pilot=None, suites=("all",), cases=(), selection=None):
-    hosts = sorted(HOST_IDS)
-    if sorted(site.hosts) != hosts:
+    hosts = sorted(site.hosts)
+    if not hosts or not set(hosts).issubset(HOST_IDS):
+        raise ValueError("package QA requires configured native targets")
+    if pilot is None and hosts != sorted(HOST_IDS):
         raise ValueError("package QA requires all eleven configured targets")
     if selection is not None:
         if pilot is not None or cases or tuple(suites) != ("all",):
