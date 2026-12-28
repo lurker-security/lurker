@@ -104,13 +104,12 @@ Keep the complete tree while a lock, mount or recovery is active.
 Automatic retention can remove individual jobs. It cannot remove the lab,
 the workspace root or the protected tree.
 
-Before manual cleanup, stop new jobs on all machines. Run the read-only
-`tools/check-cleanup.py` on the coordinator and each target as root. Use
-an administrator-controlled Python interpreter in isolated mode. The check
-reads the local mount table, locks, package claims, transaction records
-and recovery records. It also checks the login account's FUSE test mounts.
-A nonzero exit blocks cleanup. Keep jobs stopped until cleanup is complete.
-The check covers the standard paths only. Check custom output roots separately.
+Before manual cleanup, stop new jobs and wait for running jobs to finish.
+On the coordinator and each target, check the lab tree, custom output roots
+and the login account's FUSE test paths for active mounts. Investigate any
+remaining locks and package claims. Confirm that all test resources have
+been released and that no package restoration or recovery is pending.
+Keep jobs stopped until cleanup is complete.
 
 Packages and their databases, device changes, system logs and product
 files keep their native locations. Before the workspace exists, first

@@ -193,11 +193,9 @@ cleanup. Each defaults to five. A repeated full run uses one test slot.
 Pilots and incomplete collections have separate retention rules.
 Copy reports that you want to keep before the next cleanup.
 
-Before manual cleanup of a full lab tree, stop new jobs. Check every machine
-with [the cleanup guard](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
-Use the trusted system Python path for that machine. For example, run
-`sudo -n /usr/bin/python3 -ISB - < tools/check-cleanup.py` from a trusted
-checkout on Linux. The check deletes nothing. A nonzero exit blocks cleanup.
+Before deleting a full lab tree, stop new jobs and wait for running jobs
+to finish. Follow the [manual cleanup checks](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md)
+on the coordinator and each target.
 
 Use `./tools/lurker-test-suites/lurker_test.py inventory` to update the case catalog.
 Add `--csv` to update the example selection matrix. Add `--check` to
