@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 import pytest
+from lurker_lab.common.packages import publish_manifest
 from lurker_lab.common.records import atomic_json, read_json
 from lurker_test_suites.center import Center
 from lurker_test_suites.history import Run
@@ -25,6 +26,10 @@ def center(lab, version, monkeypatch):
 
 def test_overview_includes_only_release_publications_and_preserves_host_edits(center, lab):
     parent = lab.roots["package_root"]
+    # An aborted Build can publish a valid manifest with no usable packages.
+    empty = parent / BUILD.replace("20261201", "20261202")
+    empty.mkdir()
+    publish_manifest(empty, {}, plan={"operation": empty.name})
     (parent / "build-not-final").mkdir()
     (parent / BUILD.replace("bb", "cc")).symlink_to(parent / BUILD)
     before = center.overview()

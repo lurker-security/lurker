@@ -44,7 +44,8 @@ def builds(site):
         try:
             read_release(release_path(parent, path.name), ())
             packages = read_json(path / "manifest.json")["packages"]
-            result.append({"id": path.name, "targets": sorted(packages)})
+            if packages:
+                result.append({"id": path.name, "targets": sorted(packages)})
         except (OSError, ValueError, KeyError, TypeError):
             # The builder can publish or retire a release during discovery.
             continue
