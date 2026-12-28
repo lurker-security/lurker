@@ -20,7 +20,7 @@ class DispatchTests(unittest.TestCase):
         self.host = Host("debian", "example", {"work_root": "/work", "build_root": "/build"}, {}, 2, [], False)
         self.identity = Identity("debian", "Linux", "x86_64", "6", "debian", "12", 1001,
                                  "/home/user", "machine", "boot", "/usr/bin/sudo")
-        self.plan = dict(schema=1, operation="build-example", hosts={"debian": asdict(self.host)},
+        self.plan = dict(schema=1, worker_module=dispatch.MODULE, operation="build-example", hosts={"debian": asdict(self.host)},
                          tools=dict(sha256="tools", commit="abc", bytes=2), product=dict(sha256="bundle", bytes=3),
                          version="1.2.3", dependencies={}, targets={"debian": {"id": "debian", "release_pattern": "12"}}, lockfile_sha256="abc", deadline="2099-01-01T00:00:00Z", controls=[], assets={})
         self.result = dict(status="FAIL", operation="build-example", host="debian", lock_retained=False)
@@ -98,6 +98,17 @@ class DispatchTests(unittest.TestCase):
         self.plan["collect_until"] = "2099-01-01T00:05:00Z"
         self.assertEqual(self.invoke(), self.result)
         self.assertEqual([call.args[4] for call in self.remote.call_args_list], ["launch", "observe-claim"])
+
+    def test_collect_pre_move_assignment_never_sends_controls(self):
+        self.remote.side_effect = [KeyboardInterrupt(), self.terminal]
+        with self.assertRaises(KeyboardInterrupt):
+            self.invoke()
+        self.plan.pop("worker_module")
+        self.plan["collect_until"] = "2099-01-01T00:05:00Z"
+        control.deliver(self.root / "hosts/debian", {"sequence": 1, "action": "pause"})
+        self.assertEqual(self.invoke(), self.result)
+        self.assertEqual(self.remote.call_args.args[4], "observe-claim")
+        self.assertEqual(self.remote.call_args.args[-1], "lurker_lab.build.worker")
 
     def test_verified_publication_retires_only_private_scratch(self):
         self.result.update(status="PASS", package={"bytes": 10})

@@ -14,6 +14,10 @@ from lurker_build.common.records import atomic_bytes, atomic_json, bounded_regul
 from lurker_build.common.source import private_directory
 
 
+MODULE = "lurker_build.engine.worker"
+LEGACY_MODULE = "lurker_lab.build.worker"
+
+
 def process_identity(pid, signature_tz=None):
     if signature_tz not in (None, "UTC"):
         raise ValueError("unsupported process identity timezone")
@@ -45,7 +49,7 @@ def live_identity(record):
 def launch_job(root, request_path, request_digest, tools_path, tools_digest, module):
     """The immutable claim precedes Popen. An uncertain launch is retained."""
     root = Path(root)
-    if module != "lurker_build.engine.worker":
+    if module != MODULE:
         raise ValueError("unknown native worker module")
     request_bytes = Path(request_path).read_bytes()
     if hashlib.sha256(request_bytes).hexdigest() != request_digest or sha256_file(tools_path) != tools_digest:
@@ -141,8 +145,14 @@ import hashlib,json,pathlib,sys
 tools=pathlib.Path(sys.argv[1])
 if hashlib.sha256(tools.read_bytes()).hexdigest()!=sys.argv[2]: raise ValueError('tool digest mismatch')
 sys.path.insert(0,str(tools))
-from lurker_build.common.transport.jobs import launch_job,observe_job,observe_claim
 action,root=sys.argv[3:5]
+if action=='observe-claim' and sys.argv[6]=='lurker_lab.build.worker':
+    # Pre-move jobs can only be observed through their original verified archive.
+    import zipfile
+    with zipfile.ZipFile(tools) as archive: archive.getinfo('lurker_lab/common/transport/jobs.py')
+    from lurker_lab.common.transport.jobs import observe_claim
+else:
+    from lurker_build.common.transport.jobs import launch_job,observe_job,observe_claim
 if action=='launch':
     result=launch_job(root,sys.argv[5],sys.argv[6],tools,sys.argv[2],sys.argv[7])
 elif action=='control': result=observe_claim(root,sys.argv[6],sys.argv[2],sys.argv[7],json.loads(sys.argv[5]))

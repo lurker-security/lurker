@@ -15,7 +15,7 @@ from lurker_build.common.layout import build_directory
 from lurker_build.common.retention import attempt as try_cleanup, discard_scratch
 from lurker_build.common.commands import utc_now, utc_text
 from lurker_build.common.interpreter import resolve
-from lurker_build.common.transport.jobs import remote_job
+from lurker_build.common.transport.jobs import LEGACY_MODULE, MODULE, remote_job
 from lurker_build.common.lock import HostLock, availability
 from lurker_build.common.checks.physical_mac import hardware_problem
 from lurker_build.common.transport.polling import poll
@@ -28,7 +28,6 @@ from .retire import retire
 from .stage import BuildStopped, redact
 
 
-MODULE = "lurker_build.engine.worker"
 FREE = """
 from pathlib import Path
 import shutil, sys
@@ -140,12 +139,14 @@ def dispatch(root, plan, host, identity):
         if console.active() and logs is None:
             logs = HostLogs(console.active(), host.id, transport, python, job)
 
+        module = plan.get("worker_module", LEGACY_MODULE) if "collect_until" in plan else MODULE
+
         def remote(action, *args):
             return remote_job(transport, python, request["tools_path"], request["tools_sha256"], action,
-                              str(job), *args, state["digest"], MODULE, timeout=min(60, timeout()))
+                              str(job), *args, state["digest"], module, timeout=min(60, timeout()))
 
         if state["intent"]:
-            if requested and requested != control.read(folder, control.ACK):
+            if module == MODULE and requested and requested != control.read(folder, control.ACK):
                 observed = remote("control", json.dumps(requested))
             else:
                 observed = remote("observe-claim")

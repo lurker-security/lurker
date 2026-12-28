@@ -10,6 +10,7 @@ from ..common.inventory import HOST_IDS, ordered_hosts
 from ..common.records import bounded_regular_file, load_json
 from ..common.retention import archives
 from ..common.transport.collection_lock import collecting
+from ..common.transport.jobs import MODULE
 from ..engine.plan import build_base, read_metadata
 
 OPERATION = re.compile(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}")
@@ -105,7 +106,7 @@ def describe_job(root, plan, name, owner, published, configured):
     active = owner and status not in FINISHED
     actions = []
     if active:
-        if status != "ABORTING":
+        if plan.get("worker_module") == MODULE and status != "ABORTING":
             actions = ["resume" if status in {"PAUSED", "PAUSING"} else "pause", "abort"]
     elif (uncertain or status == "INTERRUPTED") and not owner and configured:
         actions.append("collect")
@@ -116,6 +117,9 @@ def describe_job(root, plan, name, owner, published, configured):
     current, total = progress(state, result, plan["controls"], name)
     problem = "\n".join(filter(None, [result.get("problem"), result.get("collection_error")]))
     detail = state.get("detail") or ("Waiting for a worker" if active else status.title())
+    if active and "worker_module" not in plan:
+        status = "RUNNING"
+        detail = "Observing an older worker. Live controls are unavailable."
     if result.get("lock_retained"):
         problem += "\nHost lock retained. Check the original worker before retrying."
     if status == "INTERRUPTED":

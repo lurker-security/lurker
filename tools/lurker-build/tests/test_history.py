@@ -23,6 +23,7 @@ class HistoryTests(unittest.TestCase):
         self.folder = private_directory(self.root / "hosts/debian")
         self.plan = {
             "schema": 1,
+            "worker_module": "lurker_build.engine.worker",
             "operation": self.root.name,
             "created": "2026-06-01T11:00:00Z",
             "version": "1.0.0",
@@ -67,6 +68,15 @@ class HistoryTests(unittest.TestCase):
             self.assertEqual(self.item()["status"], "ABORTING")
             self.assertEqual(self.item()["actions"], [])
             atomic_json(self.folder / "state.json", {"status": "PASS"})
+        self.assertEqual(self.item()["actions"], ["collect"])
+
+    def test_older_workers_only_offer_observation_and_collection(self):
+        del self.plan["worker_module"]
+        self.save_plan()
+        with collection_lock(self.root):
+            self.assertEqual(self.item()["actions"], [])
+            self.assertEqual(self.item()["status"], "RUNNING")
+            self.assertIn("older worker", self.item()["detail"])
         self.assertEqual(self.item()["actions"], ["collect"])
 
     def test_authoritative_results_and_uncertain_dispatch(self):

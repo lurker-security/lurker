@@ -104,6 +104,29 @@ class WorkerSessionTests(unittest.TestCase):
                 control.deliver(self.job, {"sequence": 5, "action": "abort"})
             self.wait_for((self.job / "terminal.json").exists)
 
+    def test_old_worker_claim_uses_its_original_archive_only_for_observation(self):
+        legacy = self.temp / "old.zip"
+        with zipfile.ZipFile(legacy, "w") as archive:
+            for name in ("lurker_lab", "lurker_lab/common", "lurker_lab/common/transport"):
+                archive.writestr(name + "/__init__.py", "")
+            archive.writestr(
+                "lurker_lab/common/transport/jobs.py",
+                "def observe_claim(root, request_digest, tools_digest, module):\n"
+                "    return {'module': module, 'request': request_digest}\n",
+            )
+        result = remote_job(
+            Local(),
+            sys.executable,
+            legacy,
+            sha256_file(legacy),
+            "observe-claim",
+            self.job,
+            self.digest,
+            "lurker_lab.build.worker",
+        )
+        self.assertEqual(result, {"module": "lurker_lab.build.worker", "request": self.digest})
+        self.assertFalse(self.job.exists())
+
     def test_same_claim_after_lost_reply_with_live_logs_and_controls(self):
         self.remote("launch", self.request)
         self.addCleanup(self.cancel)

@@ -20,6 +20,7 @@ from lurker_build.common.inventory import HOST_IDS, ordered_hosts
 from lurker_build.common.recipes.macos_inputs import ASSETS as MAC_ASSETS
 from lurker_build.common.records import atomic_json, bounded_regular_file, json_bytes, load_json, read_json, sha256_file
 from lurker_build.common.source import bundle_source, package_tools, private_directory, worker_tools
+from lurker_build.common.transport.jobs import MODULE
 from lurker_build.common.version import tools_identity
 from .netbsd_build import hammer2_path
 from .verify import verify
@@ -158,7 +159,7 @@ def prepare(site, repo, revision, output=DEFAULT_OUTPUT, *, version=None, previo
         limit = timedelta(seconds=RELEASE_SECONDS) if output is not None else timedelta(hours=4)
         value = {"schema": 1, "operation": identifier, "created": utc_text(now),
                  "deadline": utc_text(now + limit), "product": product, "version": release,
-                 "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,
+                 "worker_module": MODULE, "tools": tools | {"commit": version["commit"]}, "hosts": hosts, "assets": assets,
                  "lockfile_sha256": hashlib.sha256(content("lurker/Cargo.lock")).hexdigest(),
                  "dependencies": dependencies, "targets": targets,
                  "controls": list(CONTROLS) if output is None else [],
@@ -198,6 +199,8 @@ def read_metadata(root):
         raise ValueError("Build request changed after dispatch")
     plan = load_json(data)
     names = ordered_hosts(plan["hosts"])
+    if plan.get("worker_module", MODULE) != MODULE:
+        raise ValueError("Unknown Build worker")
     if (plan["operation"] != root.name or plan["schema"] != 1 or not isinstance(plan["hosts"], dict)
             or any(plan["hosts"][name]["id"] != name for name in names)
             or not set(plan.get("reused", {})).issubset(names)):
