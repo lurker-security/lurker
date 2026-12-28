@@ -38,3 +38,13 @@ Use `--suite bsd-file-storage` for the two VeraCrypt file cases. The suite ident
 ## V02 on plain NTFS
 
 Use `--suite bsd-directory-storage` for CryFS on FFSv1, FFSv2, and NTFS. The NTFS case formats a new scratch image before it attaches a vnode. It checks the volume serial, the writable FUSE mount, and the process that holds the original device. The test login owns the ciphertext directory. The plaintext mount uses a separate directory.
+
+## CryFS startup diagnostics
+
+Compare V02 on FFSv1 and FFSv2 with R02 on FFSv2 in both orders. Keep
+the same login account, confinement and integrity history. Verify normal
+mount and close, then check an intentional refusal with a disposable
+fixture. A failed mount remains a failure. The private terminal observer
+retains only the recognized OpenBSD stage, engine exit or signal and
+numeric errno when available. Verify that the public report omits paths,
+credentials and raw engine output.

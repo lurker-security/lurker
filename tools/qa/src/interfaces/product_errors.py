@@ -1,4 +1,6 @@
-"""Keep only fixed error terms from a failed private command."""
+"""Keep only allowlisted error terms and bounded codes from a failed private command."""
+
+import re
 
 TERMS = (
     'Permission denied', 'Operation not permitted', 'Authorization failed', 'Read-only file system',
@@ -20,12 +22,30 @@ TERMS = (
 )
 
 
+# This is the complete public suffix from the confined CryFS supervisor.
+# A receipt is untrusted too. Validate the same grammar again before display.
+_BYTE = rb'(?:[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])'
+_CRYFS_DETAILS = re.compile(
+    rb'OpenBSD CryFS stage (?:prepare|spawn|confinement|config|basedirs|device|fuse|authorization|fuse-main|unknown)'
+    rb', backend (?:exit (?:0|' + _BYTE + rb')|signal (?:[1-9][0-9]?|1[01][0-9]|12[0-7])|unavailable)'
+    rb', errno (?:unavailable|' + _BYTE + rb')')
+_CRYFS_FAILURE = re.compile(
+    rb'cryfs mount failed \(supervisor [^\r\n]{1,80}\)\. (' + _CRYFS_DETAILS.pattern + rb')\.\r?$', re.MULTILINE)
+
+
 def error_terms(data):
+    match = _CRYFS_FAILURE.search(data)
+    if match:
+        return ['cryfs mount failed', match[1].decode('ascii')]
     lower = data.lower()
     return [term for term in TERMS if term.lower().encode('ascii') in lower][:4]
 
 
 def valid_terms(items):
+    if (isinstance(items, list) and len(items) == 2 and items[0] == 'cryfs mount failed'
+            and isinstance(items[1], str) and len(items[1]) <= 100 and items[1].isascii()
+            and _CRYFS_DETAILS.fullmatch(items[1].encode('ascii'))):
+        return True
     return (isinstance(items, list) and len(items) <= 4
             and items == [term for term in TERMS if term in items])
 

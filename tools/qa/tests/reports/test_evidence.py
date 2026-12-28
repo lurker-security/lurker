@@ -93,6 +93,25 @@ class PublicEvidenceTests(unittest.TestCase):
             self.assertNotIn("private-name", report)
         self.assertEqual(error_terms(b"cryfs unmount failed"), [])
 
+    def test_openbsd_cryfs_reports_only_allowlisted_diagnostics_after_monitor_exit(self):
+        from lurker_lab.suites.interfaces.product_errors import error_terms, valid_terms
+        from lurker_lab.suites.reports.evidence import command_diagnosis
+        case = SimpleNamespace(first_step="write-exit", observation={"evidence": ["evidence/test-write-terminal.json"]})
+        prefix = "cryfs mount failed (supervisor exit status: 0). OpenBSD CryFS stage "
+        for detail in ("basedirs, backend exit 1, errno 13", "fuse-main, backend exit 26, errno unavailable",
+                       "unknown, backend signal 9, errno unavailable", "unknown, backend exit 0, errno unavailable",
+                       "spawn, backend unavailable, errno 2"):
+            data = f"private-name\r\nerror: {prefix}{detail}.\r\nsecret\r\n".encode()
+            record = dict(protocol_valid=True, error_terms=error_terms(data))
+            self.assertTrue(valid_terms(record["error_terms"]))
+            report = command_diagnosis(case, SimpleNamespace(json=lambda _: record), "test")
+            self.assertEqual(report, f"The command reported cryfs mount failed, OpenBSD CryFS stage {detail}.")
+        for bad in ("private-name, backend exit 1, errno 13", "config, backend exit 256, errno 13",
+                    "device, backend signal 128, errno 2", "basedirs, backend exit 1, errno 01",
+                    "fuse, backend exit 0, errno 256", "fuse-main, backend exit 26, errno 13. secret"):
+            self.assertEqual(error_terms(f"{prefix}{bad}.\r\n".encode()), ["cryfs mount failed"])
+            self.assertFalse(valid_terms(["cryfs mount failed", f"OpenBSD CryFS stage {bad}"]))
+
     def test_auto_reopen_failure_reports_only_the_recognized_format_error(self):
         from lurker_lab.suites.interfaces.product_errors import error_terms
         from lurker_lab.suites.reports.evidence import command_diagnosis
