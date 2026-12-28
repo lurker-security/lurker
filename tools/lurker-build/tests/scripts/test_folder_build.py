@@ -96,6 +96,18 @@ class NoticeTests(unittest.TestCase):
             self.assertIn("src/vendor/example.org/crypto/PATENTS", inventory)
             self.assertTrue(all(not Path(path).is_absolute() for path in inventory))
 
+    def test_debian_runtime_notices_follow_the_selected_go_prefix(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            goroot = root / "lib/go-1.27"
+            goroot.mkdir(parents=True)
+            notice = root / "share/doc/golang-go/copyright"
+            notice.parent.mkdir(parents=True)
+            notice.write_text("selected Debian Go copyright")
+            with patch.object(BUILD, "capture", return_value=str(goroot)), patch.dict(BUILD.os.environ, {}, clear=True):
+                inventory = BUILD.go_runtime_notices(root, root / "notices")
+            self.assertEqual(inventory, {"LICENSE": BUILD.sha256(notice)})
+
     def test_fedora_runtime_notices_match_the_selected_compiler_rpm(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -104,6 +116,9 @@ class NoticeTests(unittest.TestCase):
             compiler.parent.mkdir(parents=True)
             compiler.touch()
             notices.mkdir(parents=True)
+            unrelated = root / "share/doc/golang-go/copyright"
+            unrelated.parent.mkdir(parents=True)
+            unrelated.write_text("unrelated Debian compiler")
             files = [notices / "LICENSE", notices / "PATENTS"]
             for file in files:
                 file.write_text(file.name)
