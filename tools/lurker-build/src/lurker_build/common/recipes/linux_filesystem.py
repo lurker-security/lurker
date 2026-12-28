@@ -10,7 +10,7 @@ from lurker_build.common.records import sha256_file
 
 
 ROLE = "linux-filesystem"
-BUILDER = "tools/environment/src/builders/build-host-filesystem.py"
+BUILDER = "tools/lurker-build/src/backends/build-host-filesystem.py"
 RECIPE = (BUILDER, "tools/lurker-build/src/lurker_build/common/linux_sources.py", f"{DIRECTORY}/{ROLE}.json",
           "lurker/native/linux/userspace/patches/lkl.patch", "lurker/native/linux/userspace/patches/host-io-error.patch")
 

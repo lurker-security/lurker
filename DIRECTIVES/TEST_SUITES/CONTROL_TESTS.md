@@ -71,7 +71,7 @@ the historical test fixtures. From the repository root, run the following
 command with a private output directory.
 
 ```sh
-PYTHONPATH=tools/common/src python -B tools/qa/tests/run_controls.py --output-root ./control-results </dev/null
+PYTHONPATH=tools/common/src:tools/lurker-build/src python -B tools/qa/tests/run_controls.py --output-root ./control-results </dev/null
 ```
 
 The [selection](../../tools/qa/src/control_evidence.py)

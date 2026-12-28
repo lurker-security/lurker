@@ -1,0 +1,124 @@
+"""Independent native release publication and offline Build report replay."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+
+from lurker_build.common.transport.collection_lock import collection_lock
+from lurker_build.common import console
+from lurker_build.common.inventory import add_site_argument, load_site
+from lurker_build.common.records import atomic_bytes, read_json
+from .coordinator import coordinate
+from .dispatch import notice
+from .retention import prune_builds
+from lurker_build.common.retention import attempt
+from .plan import DEFAULT_OUTPUT, build_base, prepare, read_plan
+from .report import exit_code, publish, render
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(64, f"{self.prog}: {message}\n")
+
+
+def main(argv=None):
+    parser = Parser(prog=sys.argv[0], description=__doc__,
+                    epilog="Each release has 45 minutes from dispatch. Exit codes are 0 for success, "
+                           "1 for a failed build or check, 2 for incomplete work and 64 for invalid input.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    build = commands.add_parser("all", help="build one native release per target")
+    retry = commands.add_parser("retry", help="reuse verified packages and build only unfinished targets",
+                                description="Collect the previous release first. Keep its packages and records "
+                                            "in place. Use the same package version.")
+    retry.add_argument("--operation", required=True, help="previous release operation ID")
+    validate = commands.add_parser("validate", help="run source controls only, without a release build")
+    validate.set_defaults(output=None)
+    resume = commands.add_parser("collect", help="recover results without launching a new release",
+                                 description="Use the original destination. Allow up to five minutes per "
+                                             "target to retrieve completed releases.")
+    resume.add_argument("--operation", required=True, help="operation ID printed before dispatch")
+    for command in (build, retry, validate, resume):
+        add_site_argument(command)
+    for command in (build, retry, validate):
+        command.add_argument("--repo", type=Path, required=True, help="local Lurker Git repository")
+        command.add_argument("--commit", required=True, help="Git revision to freeze without local edits")
+    for command in (build, retry):
+        command.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
+                             help="new or empty package directory (default package_root/<build-id>)")
+    audit = commands.add_parser("verify", help="check receipts, replay HTML and verify relocated package bytes offline")
+    audit.add_argument("--operation-dir", type=Path, required=True)
+    audit.add_argument("--packages", type=Path, required=True)
+    replay = commands.add_parser("report", help="render an existing operation offline")
+    replay.add_argument("--results", type=Path, required=True)
+    args = parser.parse_args(argv)
+    code = 64
+    previous = None
+    output = None
+    try:
+        if args.command == "verify":
+            from lurker_build.common.records import json_bytes
+            from .verify import verify
+            audit = verify(args.operation_dir, args.packages)
+            sys.stdout.write(json_bytes(audit).decode())
+            return audit["exit"]
+        if args.command == "report":
+            results = read_json(args.results)
+            destination = args.results.with_name("report.html")
+            if args.results.name != "results.json":
+                raise ValueError("use the operation results.json file")
+            atomic_bytes(destination, render(results))
+            print(destination)
+            return exit_code(results)
+        site = load_site(args.config)
+        if args.command in {"all", "validate"}:
+            root = prepare(site, args.repo, args.commit, args.output)
+        else:
+            if not re.fullmatch(r"build-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}", args.operation):
+                raise ValueError("invalid operation ID")
+            root = build_base(site) / args.operation
+            if root.is_symlink() or not root.is_dir():
+                raise ValueError("unknown Build operation")
+            if args.command == "retry":
+                with collection_lock(root):
+                    root = prepare(site, args.repo, args.commit, args.output, previous=root)
+
+        def terminated(signum, frame):
+            # Keep the signal exit status even if the console has gone away.
+            signal.signal(signum, signal.SIG_DFL)
+            try:
+                os.write(2, f"SIGTERM received. Use collect --operation {root.name} with the same config.\n".encode())
+            finally:
+                signal.raise_signal(signum)
+
+        print(root.name, flush=True)
+        previous = signal.signal(signal.SIGTERM, terminated)
+        with console.operation(root, "Build", list(site.hosts)) as output, collection_lock(root):
+            output.note("INFO", f"{args.command} · process {os.getpid()} · {root.name}")
+            plan = read_plan(root)
+            code = 2
+            records = coordinate(root, plan, site, collecting=args.command == "collect")
+            code = publish(root, plan, records)
+            published = read_json(root / "results.json")
+            for name, record in published["hosts"].items():
+                output.record(name, record)
+            if not plan.get("controls"):
+                attempt(prune_builds, site, root)
+            output.note("INFO", "Results " + str(root / "results.json") + "\nReport  " + str(root / "report.html") +
+                        ("\nPackages " + plan["output"] if plan["output"] else ""))
+            output.finish()
+            return code
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        if output is None:
+            print(f"{parser.prog}: {error}", file=sys.stderr)
+        return code
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

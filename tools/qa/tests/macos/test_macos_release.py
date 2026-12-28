@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import atomic_json, read_json, sha256_file
-from lurker_lab.common.source import package_tools
-from lurker_lab.build.macos_release import build_macos
+from lurker_build.common.source import package_tools
+from lurker_build.engine.macos_release import build_macos
 import test_workspace as fixtures
 
 

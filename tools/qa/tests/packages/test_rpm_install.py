@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes
-from lurker_lab.common.source import package_tools
+from lurker_build.common.source import package_tools
 from lurker_lab.common.formats.linux_payload import PUBLIC
 from lurker_lab.suites.packages.rpm_install import cycle_rpm, install_rpm
 import test_workspace as fixtures
@@ -97,7 +97,7 @@ class RpmLifecycleProtocolControls(unittest.TestCase):
         with patch.object(case, '_operation', side_effect=lambda *args, **kwargs: self.operation(case, original, *args, **kwargs)), \
              patch('lurker_lab.suites.linux.linux_install.administrator_python', return_value='/usr/bin/python3.15'), \
              patch('lurker_lab.suites.linux.linux_install.os.path.lexists', side_effect=lexists), \
-             patch('lurker_lab.build.linux_build.build_linux', side_effect=self.builder):
+             patch('lurker_build.engine.linux_build.build_linux', side_effect=self.builder):
             value = case.run(lambda current: self.installer(current, self.inputs, self.identity, self.state, {}, self.transaction, {'token': 'inert-control'})
                              if identifier == 'B05' else self.cycler(current, self.inputs, self.identity, self.state))
         return case, value

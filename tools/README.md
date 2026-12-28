@@ -5,7 +5,7 @@ Run **three independent tools** from the coordinator. Start with the command tha
 | Command | Use it to | Main output |
 | --- | --- | --- |
 | [`./tools/environment/lurker_env.py`](#environment-setup) | Check or prepare the build hosts | Readiness checklist and development checkouts |
-| [`./tools/build/lurker_build.py`](#build) | Build a committed revision on each target | Native packages, manifest and build report |
+| [`./tools/lurker-build/lurker_build.py`](#build) | Build a committed revision on each target | Native packages, manifest and build report |
 | [`./tools/qa/lurker_test.py`](#package-tests) | Test existing packages on their target systems | Per-case results, logs and an all-host HTML report |
 
 Each command runs on its own. If the hosts are ready, you can go straight to Build.
@@ -20,6 +20,7 @@ already has the [dependencies](pyproject.toml), skip the dependency step.
 ```sh
 uv pip install -r tools/pyproject.toml
 cp -n tools/conf/site.toml.example tools/conf/site.toml
+cp -n tools/lurker-build/conf/site.toml.example tools/lurker-build/conf/site.toml
 ```
 
 For a new environment, [prepare the coordinator](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
@@ -33,7 +34,8 @@ Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template
 - The target directory belongs to the SSH login. To require the same login on all targets, set `setup_owner = "developer"` at the top of the site file. Setup leaves the group unchanged. Parent directories may be symbolic links.
 
 Keep the coordinator and target clocks within 60 seconds of each other.
-The three commands read `tools/conf/site.toml` in their checkout from any directory.
+Setup and QA read `tools/conf/site.toml`. Build reads its own [site](lurker-build/conf/site.toml.example)
+at `tools/lurker-build/conf/site.toml`. Keep aliases and package paths consistent across the copies.
 To use another file, pass `--config /path/to/checkout/tools/conf/site.toml` after the subcommand.
 See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and
 [site settings](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
@@ -79,7 +81,7 @@ and cleanup. The operation saves detailed logs and a plain-text final summary.
 From the repository root, run
 
 ```sh
-./tools/build/lurker_build.py all --repo . --commit HEAD
+./tools/lurker-build/lurker_build.py all --repo . --commit HEAD
 ```
 
 Build prints the operation ID, report path and package directory. With the example settings,
@@ -90,11 +92,11 @@ To resume collection after an interruption, replace `OPERATION_ID` with the prin
 After correcting a build failure, use `retry` to reuse verified packages and rebuild only unfinished targets.
 
 ```sh
-./tools/build/lurker_build.py collect --operation OPERATION_ID
-./tools/build/lurker_build.py retry --operation OPERATION_ID --repo . --commit HEAD
+./tools/lurker-build/lurker_build.py collect --operation OPERATION_ID
+./tools/lurker-build/lurker_build.py retry --operation OPERATION_ID --repo . --commit HEAD
 ```
 
-For source checks alone, run `./tools/build/lurker_build.py validate --repo . --commit HEAD`.
+For source checks alone, run `./tools/lurker-build/lurker_build.py validate --repo . --commit HEAD`.
 
 [Build guide](../DIRECTIVES/BUILD_AND_PACKAGING/BUILD.md) · [Package directory layout](../DIRECTIVES/BUILD_AND_PACKAGING/packaging/package-interface.md)
 
@@ -164,14 +166,14 @@ compare the selected file without writing it.
 ## Tool layout
 
 Each command has one launcher. Its implementation is in `src/` and its
-unit tests are in `tests/`. [Common](common/) supplies shared code.
+unit tests are in `tests/`. [Common](common/) supplies Setup and QA. Build has its own [worker library](lurker-build/src/lurker_build/common/).
 
-- [Build](build/src/) includes backend builders and packaging scripts.
+- [Build](lurker-build/src/) includes backend builders and packaging scripts.
 - [Environment](environment/src/) includes host prerequisite builders.
 - [QA](qa/src/) includes the planner, Test Executor and native helpers.
   [Fixtures](qa/fixtures/) hold test inputs. [Templates](qa/templates/)
   define the reports and case catalog.
 
-Independent checks are in [Build](build/standalone/) and
+Independent checks are in [Build](lurker-build/src/standalone/) and
 [Environment](environment/standalone/). Keep operator settings in
-[conf/](conf/).
+[conf/](conf/) for Setup and QA and [lurker-build/conf/](lurker-build/conf/) for Build.

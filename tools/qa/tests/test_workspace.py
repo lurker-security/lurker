@@ -11,13 +11,13 @@ from dataclasses import replace
 from unittest.mock import patch
 
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.common.source import package_tools
-from lurker_lab.build.cargo_observations import MANIFESTS
+from lurker_build.common.source import package_tools
+from lurker_build.engine.cargo_observations import MANIFESTS
 from lurker_lab.suites.cases import Case
 from lurker_lab.common.recipes.source_recipes import bounded_close_recipe
 from lurker_lab.suites.planning.catalog import CLI_ACTIONS, pilot_recipes
 from lurker_lab.common.commands import utc_now, utc_text
-from lurker_lab.build.source_controls import script_tests, workspace_check, workspace_tests
+from lurker_build.engine.source_controls import script_tests, workspace_check, workspace_tests
 from archive_inputs import ArchiveInputs
 from test_schema import plan
 
@@ -149,7 +149,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
                          "assert (Path(os.environ['LURKER_BACKEND_DIR']) / 'lurker-dragonfly-native').is_file()\n"
                          "raise SystemExit(41)")
         case = self.case("B02", host="dragonflybsd")
-        with patch("lurker_lab.build.dragonfly_workspace.platform.system", return_value="DragonFly"):
+        with patch("lurker_build.engine.dragonfly_workspace.platform.system", return_value="DragonFly"):
             result = case.run(lambda item: workspace_tests(item, inputs))
         self.assertEqual([(step["id"], step["status"]) for step in result["steps"]],
                          [("source-clean", "PASS"), ("native-observer-ready", "PASS"), ("cargo-test-exit", "FAIL")])
@@ -163,7 +163,7 @@ class WorkspaceAdapterTests(unittest.TestCase):
         self.assertEqual([step["id"] for step in result["steps"]], ["source-clean"])
 
     def script_fixture(self, body):
-        tests = self.source / "tools/build/tests/scripts"
+        tests = self.source / "tools/lurker-build/tests/scripts"
         tests.mkdir(parents=True)
         for directory in ("environment/tests/scripts", "qa/tests/scripts"):
             (self.source / "tools" / directory).mkdir(parents=True)

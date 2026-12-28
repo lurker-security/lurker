@@ -20,15 +20,6 @@ def legacy_scripts(source):
     return scripts
 
 
-def prerequisite_scripts(source):
-    """Read host builders from the selected checkout, including earlier releases."""
-    builders = Path(source) / "tools/environment/src/builders"
-    if builders.is_dir():
-        return builders
-    scripts = Path(source) / "tools/environment/scripts"
-    return scripts if scripts.is_dir() else legacy_scripts(source) / "prerequisites"
-
-
 def script_test_directories(source):
     """Discover only checkout script tests, with their original unqualified IDs."""
     tools = Path(source) / "tools"

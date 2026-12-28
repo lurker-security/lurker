@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import unittest
 
 from lurker_lab.common.records import json_bytes, sha256_file
-from lurker_lab.common.source import package_tools
-from lurker_lab.build.deb_build import ASSETS, build_deb, glibc_floor, payload_expectations
+from lurker_build.common.source import package_tools
+from lurker_build.engine.deb_build import ASSETS, build_deb, glibc_floor, payload_expectations
 from lurker_lab.common.formats.deb_package import DEPENDENCIES
 import test_workspace as fixtures
 from packages.test_unix_stage import payload
@@ -56,7 +56,7 @@ class NativeDebBuilderTests(unittest.TestCase):
         (controls / "control").write_text("Package: lurker\nVersion: 0.1.0\nArchitecture: amd64\nMaintainer: Native fixture\nDepends: " + dependencies + "\nDescription: Native builder fixture\n")
         (controls / "control").chmod(0o644)
         self.seed = self.root / "seed.deb"
-        script = self.source / "tools/build/src/packaging/build-linux-package.py"
+        script = self.source / "tools/lurker-build/src/packaging/build-linux-package.py"
         script.parent.mkdir(parents=True)
         script.write_text("import pathlib,shutil,sys\nshutil.copyfile(" + repr(str(self.seed)) + ",pathlib.Path(sys.argv[sys.argv.index('--output')+1]))\n")
         archive = self.root / "tools.zip"

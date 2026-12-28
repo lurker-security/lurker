@@ -48,7 +48,7 @@ class AssetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             package = root / "tools/common/src/lurker_lab"
-            for owner in ("environment", "build", "qa"):
+            for owner in ("environment", "qa"):
                 responses = [str(root), "", "a" * 40, "b" * 40, b""]
                 with self.subTest(owner=owner), patch("lurker_lab.common.version.files", return_value=package), \
                      patch("lurker_lab.common.version.__file__", str(package / "common/version.py")), \

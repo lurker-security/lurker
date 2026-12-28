@@ -1,8 +1,8 @@
 # Source, release and package checks
 
 Use [Build](BUILD.md) for the checks below. Run source validation only
-with `./tools/build/lurker_build.py validate`. A release uses `./tools/build/lurker_build.py all` or
-`./tools/build/lurker_build.py retry` and ends with a verified
+with `./tools/lurker-build/lurker_build.py validate`. A release uses `./tools/lurker-build/lurker_build.py all` or
+`./tools/lurker-build/lurker_build.py retry` and ends with a verified
 [package](packaging/package-interface.md). Test Suites owns
 [installation and restoration](../TEST_SUITES/PACKAGE_INSTALLATION.md#what-needs-a-build).
 
@@ -58,7 +58,7 @@ dependent work if the proof is missing or mismatched. Leave the driver unchanged
 ### Native development scripts
 
 The inactive DragonFly Y03 recipe uses `freeze.py` and `build.py` in
-`tools/build/src/backends/dragonfly/`. The native adapter, patches,
+`tools/lurker-build/src/backends/dragonfly/`. The native adapter, patches,
 ABI probe and Go tests stay in `lurker/native/folder/gocryptfs/dragonfly/`.
 
 The separate OpenBSD checks in `tools/environment/standalone/openbsd/`
@@ -87,7 +87,7 @@ Check the required native tools and record their paths and digests. Use native `
 Block B04 for a missing prerequisite. Report a timed-out release probe as ERROR.
 Stop its process group. Retain the host lock if you cannot confirm exit.
 Do not install packages during this check. These observations give no product acceptance credit.
-Run `tests/build/test_prerequisites.py` and `tests/build/test_build_worker.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
+Run `tools/lurker-build/tests/test_prerequisites.py` and `tools/lurker-build/tests/test_build_worker.py` for missing tools, missing libraries, successful probes, unrelated selections, and timeout handling.
 
 For B05 on Unix, create and audit the native package from the verified stage.
 On macOS, B04 creates and audits the DMG. Publish the verified artifact and
@@ -95,7 +95,7 @@ record its identity and digest before installation. The QA B05 result is separat
 
 ## Build stages and capacity
 
-Use the paths for each stage in [the build worker](../../tools/build/src/workspace.py).
+Use the paths for each stage in [the build worker](../../tools/lurker-build/src/lurker_build/engine/workspace.py).
 Add the allocations on each filesystem and reserve another 256 MiB per filesystem.
 These estimates control admission and do not establish measured peaks.
 
@@ -132,7 +132,7 @@ be verified. This procedure does not apply to the macOS release adapter.
 
 ## Unix staging controls
 
-Run `python -m unittest discover -s tools/build/tests/scripts -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Omit startup and shutdown services from the package.
+Run `python -m unittest discover -s tools/lurker-build/tests/scripts -p test_stage_unix.py` on the target. Cover external symlinks, traversal, special files, internal runtime links, source/binary identity, missing runtimes, dependency failure and competing publication. Omit startup and shutdown services from the package.
 
 For FreeBSD, admit `/libexec/ld-elf.so.1` as an external native dependency.
 Require that exact original and resolved path. Check administrator ownership, parent permissions, and the recorded digest.
@@ -157,7 +157,7 @@ Embed the same reader in the administrator verifier. Run `test_elf_libraries.py`
 
 ## Mac release controls
 
-Use `tools/build/src/macos_release.py` for B04.
+Use `tools/lurker-build/src/lurker_build/engine/macos_release.py` for B04.
 Freeze the license, icon source, DMG background, and native launcher source before SSH dispatch.
 Check the installed `ds-store` and `mac-alias` versions and imports with the selected Python. Verify their file digests again before packaging. Missing DMG tools block the build only.
 Keep Cargo output and backend caches outside the detached product checkout.

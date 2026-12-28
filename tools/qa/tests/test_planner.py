@@ -13,7 +13,7 @@ from lurker_lab.suites.planning.catalog import pilot_catalog
 from lurker_lab.suites.frozen import verify_archive
 from archive_plans import prepare_pilot, prepare_qualification
 from lurker_lab.common.recipes.macos_inputs import ASSETS as MACOS_ASSETS
-from lurker_lab.build.deb_build import ASSETS as LINUX_ASSETS
+from lurker_build.engine.deb_build import ASSETS as LINUX_ASSETS
 from lurker_lab.suites.storage import reader_seeds
 from lurker_lab.suites.planning.development_catalog import development_catalog
 from lurker_lab.suites.inputs_transfer import pack_inputs, unpack_inputs

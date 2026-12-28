@@ -7,7 +7,7 @@ def checkout_scripts(source):
     """Use the selected product revision's recipes, including pre-move checkouts."""
     source = Path(source)
     build = source / "tools/build"
-    for root in (build / "src", build):
+    for root in (source / "tools/lurker-build/src", build / "src", build):
         if (root / "packaging").is_dir() or (root / "backends").is_dir():
             return root
     return legacy_scripts(source)
@@ -32,6 +32,7 @@ def prerequisite_scripts(source):
 def script_test_directories(source):
     """Discover only checkout script tests, with their original unqualified IDs."""
     tools = Path(source) / "tools"
-    if (tools / "build/tests/scripts").is_dir():
-        return [tools / owner / "tests/scripts" for owner in ("build", "environment", "qa")]
+    for build in ("lurker-build", "build"):
+        if (tools / build / "tests/scripts").is_dir():
+            return [tools / owner / "tests/scripts" for owner in (build, "environment", "qa")]
     return [legacy_scripts(source) / "tests"]

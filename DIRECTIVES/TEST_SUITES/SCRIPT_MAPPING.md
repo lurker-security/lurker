@@ -5,7 +5,7 @@ cases. The [planner](../../tools/qa/src/planning/) defines the case keys
 and expected results. The executor starts the [native helpers](../../tools/qa/src/native/)
 from the worker archive. Use [the QA launcher](README.md) to run the cases.
 
-Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/build/standalone/`.
+Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/lurker-build/src/standalone/`.
 Environment owns the macOS and NetBSD driver controls in `tools/environment/tests/`.
 Run these separately from installed package QA.
 

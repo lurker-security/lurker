@@ -6,7 +6,7 @@ new output directory. The command checks each host, builds once and
 publishes each [verified package](packaging/package-interface.md) as it
 arrives. It does not install Lurker, start Setup or invoke QA.
 
-Use `./tools/build/lurker_build.py collect` to recover an interrupted transfer. After you
+Use `./tools/lurker-build/lurker_build.py collect` to recover an interrupted transfer. After you
 correct a failure, [retry unfinished targets](BUILD.md#continue-an-incomplete-qualification).
 
 [QA](../TEST_SUITES/ROUND.md) selects packages by Build ID. Publish
@@ -44,7 +44,7 @@ uses `lurker-fish-shield.svg` separately. The adjacent full-size PNGs are
 previews. Builds use the master and its checked-in exports in
 `assets/branding/generated/`.
 
-Run `python tools/build/src/packaging/desktop_icons.py --generate` from the
+Run `python tools/lurker-build/src/packaging/desktop_icons.py --generate` from the
 repository root after changing the master. Commit the SVG, the eleven PNGs
 and their SHA-256 manifest together. Run the same command with `--check`
 to compare all rendered bytes. Both operations use `rsvg-convert`.

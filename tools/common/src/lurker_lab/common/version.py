@@ -12,7 +12,7 @@ from .assets import ASSETS, source_path
 
 def tools_identity(owner=None):
     """Verify an installed archive or the checkout sources used by one tool."""
-    if owner not in (None, "environment", "build", "qa"):
+    if owner not in (None, "environment", "qa"):
         raise ValueError("unknown development tool")
     embedded = files("lurker_lab").joinpath("_build.json")
     if embedded.is_file():

@@ -73,6 +73,7 @@ def command_audit(cases):
                     or tool == "dpkg-deb" and {"-b", "--build"}.intersection(argv[1:])
                     or tool == "pkg" and argv[1:2] == ["create"]
                     or tool.startswith("python") and argv[1:3] in (["-m", "lurker_lab.build.cli"],
+                                                                   ["-m", "lurker_build.engine.cli"],
                                                                    ["-m", "lurker_lab.environment.cli"])):
                 findings.append({"case": case.key, "step": step["id"], "tool": tool})
     return {"assertion_commands": checked, "absent_receipts": missing, "out_of_scope": findings}
