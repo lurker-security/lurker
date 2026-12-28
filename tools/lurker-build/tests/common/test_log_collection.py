@@ -45,6 +45,16 @@ class LogCollectionTests(unittest.TestCase):
         self.assertEqual(text.count("second unique line"), 1)
         self.assertNotIn("do not read this", text)
 
+    def test_mac_build_journal_is_visible_while_other_deep_directories_stay_private(self):
+        work = self.remote / "work/b04"
+        for folder in ("native-build-pipeline", "other", "source"):
+            child = work / folder / "products"
+            child.mkdir(parents=True)
+            (child / "native.log").write_text("compiler output")
+        response = Transport().python(sys.executable, READ_LOGS, [str(self.remote), "{}"], timeout=5)
+        chunks = json.loads(response.stdout)["chunks"]
+        self.assertEqual([chunk["path"] for chunk in chunks], ["work/b04/native-build-pipeline/products/native.log"])
+
     def test_final_collection_drains_large_logs_in_bounded_requests(self):
         data = "native compiler output\n" * 150000
         (self.remote / "worker.log").write_text(data)

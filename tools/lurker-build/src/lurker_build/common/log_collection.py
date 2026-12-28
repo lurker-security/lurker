@@ -22,7 +22,9 @@ def logs(directory, depth):
   if entry.is_file() and (entry.name.endswith('.log') or entry.parent.name=='logs' and entry.suffix=='.txt'):
    yield entry
   elif entry.is_dir() and entry.name not in {'source','sources','checkout','evidence','downloads','cache'}:
-   yield from logs(entry, depth-1)
+   # The Mac build journal holds each step's native.log one level deeper.
+   extra = entry == root/'work/b04/native-build-pipeline'
+   yield from logs(entry, depth-1+int(extra))
 for path in logs(root, 3):
  name=str(path.relative_to(root))
  try:
