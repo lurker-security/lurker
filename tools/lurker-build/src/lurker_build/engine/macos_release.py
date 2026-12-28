@@ -58,10 +58,26 @@ def retain_uncertain(case, journal):
     case.retained.append({'kind': 'macos-artifact-ownership', 'operation': str(journal), 'reason': 'protocol'})
 
 
+def stopped_before_dmg(journal):
+    """An aborted compiler has no image to detach. The formatter can own a separate session."""
+    try:
+        steps = {path.name for path in journal.iterdir()}
+        if 'dmg' in steps or 'inputs.json' in steps:
+            return False
+        if 'filesystems' in steps:
+            return output_record(journal / 'filesystems/result.json')['exit'] == 0
+        return True
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+
+
 def checked_worker(case, identifier, argv, inputs, observe, journal):
     try:
         result = case.operation(identifier, argv, inputs.source, inputs.environment, timeout_seconds=RELEASE_SECONDS)
-    except BuildStopped:
+    except BuildStopped as error:
+        if (error.status == 'ABORTED' and identifier == 'native-build-exit'
+                and not case.retained and stopped_before_dmg(journal)):
+            raise
         if journal.exists():
             retain_uncertain(case, journal)
         raise

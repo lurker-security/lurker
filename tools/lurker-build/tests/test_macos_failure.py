@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from lurker_build.engine import macos_dmg
-from lurker_build.engine.macos_release import build_macos
+from lurker_build.engine.macos_release import build_macos, checked_worker
 from lurker_build.engine.pipeline import recipes
 from lurker_build.engine.stage import BuildStopped, Stage
 from lurker_build.common.records import atomic_json, sha256_file
@@ -25,6 +25,27 @@ class MacBuildFailureTests(unittest.TestCase):
                                         '--journal', str(root), '--output', str(root / 'result.json')])
             self.assertEqual(status, 1)
             self.assertEqual(log.getvalue().splitlines(), ['input mismatch', 'detach failed'])
+
+    def test_abort_releases_only_a_stopped_compiler_before_dmg_creation(self):
+        for step, keep in [('veracrypt', False), ('filesystems', True), ('products', False),
+                           ('dmg', True), ('attach', True), ('unreaped', True)]:
+            with self.subTest(step=step), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                stage = Stage(root, 'B04', recipes('macos', '1.0.0')['B04'], None)
+                journal = stage.work / 'journal'
+                (journal / step).mkdir(parents=True)
+                if step == 'products':
+                    (journal / 'filesystems').mkdir()
+                    atomic_json(journal / 'filesystems/result.json', {'exit': 0})
+                if step == 'unreaped':
+                    stage.retained.append({'kind': 'process'})
+                inputs = SimpleNamespace(source=root, environment={})
+                label = 'staged-manifest-valid' if step == 'attach' else 'native-build-exit'
+                with (patch.object(stage, 'operation', side_effect=BuildStopped('ABORTED', 'operator')),
+                      self.assertRaises(BuildStopped) as stopped):
+                    checked_worker(stage, label, [], inputs, None, journal)
+                self.assertEqual(stopped.exception.status, 'ABORTED')
+                self.assertEqual(bool(stage.retained), keep)
 
     def test_only_a_confirmed_failure_before_packaging_releases_the_workspace(self):
         for failed, expected in [('veracrypt', 'FAIL'), ('dmg', 'ERROR'), (None, 'ERROR')]:
