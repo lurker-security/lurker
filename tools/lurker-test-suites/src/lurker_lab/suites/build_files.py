@@ -8,7 +8,7 @@ from pathlib import Path
 
 from lurker_lab.common.packages import SUFFIX, target
 from lurker_lab.common.records import sync_directory
-from lurker_lab.common.source import private_directory
+from lurker_lab.common.source import RECEIVE, private_directory
 
 
 def check_name(host, name):
@@ -81,3 +81,24 @@ def snapshot(host, path, directory):
         "version": None,
         "product_commit": None,
     }
+
+
+def transfer_package(transport, interpreter, root, remote_root, record):
+    """Stream just this host's snapshot through the normal digest-checking SSH receiver."""
+    host = transport.host.id
+    name = Path(record["path"]).name
+    check_name(host, name)
+    if record["path"] != f"{host}/{name}":
+        raise ValueError("Build file belongs to another target.")
+    source = private_directory(root / "manual")
+    path = private_directory(source / host) / name
+    destination = remote_root / host
+    with open_package(host, path) as (stream, size):
+        if size != record["bytes"] or hashlib.file_digest(stream, "sha256").hexdigest() != record["sha256"]:
+            raise ValueError(f"Saved build file for {host} changed.")
+        stream.seek(0)
+        response = transport.python(
+            interpreter, RECEIVE, [str(destination), name, record["sha256"]], stdin=stream, timeout=300
+        )
+    if response.stdout.decode().rstrip("\n") != str(destination / name):
+        raise ValueError("Native build file transfer returned an unexpected path.")

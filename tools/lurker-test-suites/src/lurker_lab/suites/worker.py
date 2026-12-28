@@ -29,6 +29,7 @@ from .resources import resource_conflict
 from lurker_lab.common.packages import release_path, verify_package
 from lurker_lab.suites.planning.qa_catalog import assigned_catalog
 from lurker_lab.suites.planning.product_scope import require_product_scope
+from lurker_lab.suites.packages.portable import verify_file
 from lurker_lab.suites.packages.qa_install import install_assignment, restore_assignment
 from lurker_lab.common.build_cleanup import retire_build_target
 from lurker_lab.common.build_temporary import prepare_temporary, retire_temporary
@@ -413,8 +414,13 @@ def execute(request, job, *, archive_inputs=None):
         package_dir = None
         if "problem" not in assignment:
             try:
-                package_dir = release_path(roots["package_root"], inventory["origins"][host.id])
-                verify_package(package_dir, host.id, assignment)
+                if host.id in inventory.get("build_files", []):
+                    package_dir = private_directory(Path(roots["work_root"]) / plan["round"])
+                    private_directory(package_dir / host.id)
+                    verify_file(package_dir / assignment["path"], assignment)
+                else:
+                    package_dir = release_path(roots["package_root"], inventory["origins"][host.id])
+                    verify_package(package_dir, host.id, assignment)
             except (OSError, ValueError) as error:
                 assignment = {"problem": str(error)}
         source = {"commit": assignment.get("product_commit")}

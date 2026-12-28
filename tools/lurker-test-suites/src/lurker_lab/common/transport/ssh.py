@@ -44,7 +44,7 @@ class SSH:
         self.host = host
         self.deadline = None
 
-    def run(self, argv, *, data=None, timeout=60, check=True):
+    def run(self, argv, *, data=None, stdin=None, timeout=60, check=True):
         if self.deadline is not None:
             timeout = min(timeout, self.deadline - time.monotonic())
             if timeout <= 0:
@@ -54,7 +54,7 @@ class SSH:
             self.host.ssh, shlex.join(list(map(str, argv))),
         ]
         try:
-            result = subprocess.run(command, input=data, capture_output=True, timeout=timeout)
+            result = subprocess.run(command, input=data, stdin=stdin, capture_output=True, timeout=timeout)
         except subprocess.TimeoutExpired as error:
             raise RemoteTimeout(f"{self.host.id}: SSH request timed out") from error
         except OSError as error:

@@ -67,7 +67,10 @@ class NativeWorkerControlTests(unittest.TestCase):
         self.identity = replace(self.identity, host_id="gentoo", distribution="gentoo")
         self.check_stopped_package_round()
 
-    def check_stopped_package_round(self):
+    def test_manual_package_uses_only_the_host_transfer_and_keeps_restoration(self):
+        self.check_stopped_package_round(manual=True)
+
+    def check_stopped_package_round(self, manual=False):
         from lurker_lab.common.commands import TEST_ENVIRONMENT
         from lurker_lab.common.layout import prepare_layout
         from lurker_lab.suites.abort import stop_worker, stop_requested
@@ -75,12 +78,22 @@ class NativeWorkerControlTests(unittest.TestCase):
         from lurker_lab.suites.reports.verify_package import verify_package
 
         host = self.identity.host_id
-        package = release(self.fixture.site.roots["package_root"], [host])
         roots = self.fixture.site.hosts[host].resolved_roots(self.identity.home)
-        prepare_layout(roots, "package_root")
-        shutil.copytree(package, Path(roots["package_root"]) / BUILD)
-        archive = prepare_qa(self.fixture.site, BUILD, version=fixtures.tool_identity(),
-                             pilot=host, suites=("cli",), cases=("A01",))
+        if manual:
+            from lurker_lab.common.source import private_directory
+            chosen = self.root / "candidate.deb"
+            chosen.write_bytes(b"host-specific package")
+            archive = prepare_qa(self.fixture.site, None, version=fixtures.tool_identity(),
+                                 pilot=host, suites=("cli",), cases=("A01",), build_files={host: chosen})
+            destination = private_directory(Path(roots["work_root"]) / archive.name / host)
+            shutil.copyfile(archive / "manual" / host / chosen.name, destination / chosen.name)
+            chosen.unlink()
+        else:
+            package = release(self.fixture.site.roots["package_root"], [host])
+            prepare_layout(roots, "package_root")
+            shutil.copytree(package, Path(roots["package_root"]) / BUILD)
+            archive = prepare_qa(self.fixture.site, BUILD, version=fixtures.tool_identity(),
+                                 pilot=host, suites=("cli",), cases=("A01",))
         self.job = self.job / archive.name
         self.job.mkdir(mode=0o700)
         request = self.packet(archive)
@@ -98,6 +111,10 @@ class NativeWorkerControlTests(unittest.TestCase):
             self.assertLessEqual(set(context["inputs"].environment), TEST_ENVIRONMENT)
             calls.append(case.planned["id"])
             if case.planned["id"] == "B05":
+                if manual:
+                    self.assertEqual(context["packages"], destination.parent)
+                    self.assertEqual(context["assignment"]["sha256"], sha256_file(destination / chosen.name))
+                    self.assertIsNone(context["assignment"]["product_commit"])
                 context["state"]["candidate"] = context["assignment"]
                 artifacts = context["state"]["artifacts"]
                 artifacts.append(artifacts[0] | {"name": "control", "kind": "installed"})

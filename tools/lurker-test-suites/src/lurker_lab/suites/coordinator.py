@@ -37,6 +37,7 @@ from lurker_lab.common.commands import utc_now, utc_text
 from .evidence_transfer import unpack_bundle
 from .frozen import verify_archive
 from lurker_lab.suites.reports.full_report import publish_full_report
+from .build_files import transfer_package
 from .inputs_transfer import pack_inputs
 from lurker_lab.common.checks.physical_mac import hardware_problem
 from .qa_planner import prepare_qa
@@ -303,6 +304,9 @@ def observe_host(root, frozen, host, identity, *, wait, observe_only=False, site
             for path, expected in ((root / "tools.zip", request["tools_path"]), (root / "launch/inputs.tar.gz", request["archive"])):
                 if prepare(transfer_file, transport, bootstrap, path, str(transfer_root)) != expected:
                     raise ValueError("native input transfer has an unexpected identity")
+            if plan["schema"] == 3 and host.id in load_json(frozen["files"]["inventory.json"]).get("build_files", []):
+                assignment = load_json(frozen["files"]["packages.json"])[host.id]
+                prepare(transfer_package, transport, bootstrap, root, transfer_root, assignment)
             remote_request = prepare(transfer_file, transport, bootstrap, request_path, str(transfer_root))
             envelope = {"schema": 1, "bootstrap": bootstrap, "remote_request": remote_request,
                         "request_sha256": sha256_file(request_path), "job_root": str(qa_directory(roots, plan["round"]))}
