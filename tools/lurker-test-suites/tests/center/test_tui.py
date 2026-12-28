@@ -275,3 +275,52 @@ def test_terminal_marks_a_verified_host_and_preserves_focus_on_live_updates(lab,
                 assert not inspector.query_one("#retry").display
 
     asyncio.run(check())
+
+
+def test_first_run_creates_a_private_inventory_and_opens_hosts(tmp_path):
+    from lurker_test_suites.tui.dialogs import Inventory, Setup
+    from textual.widgets import Input
+
+    async def check():
+        center = Center(tmp_path / "conf/site.toml")
+        app = Console(center)
+        async with app.run_test(size=(80, 24)) as pilot:
+            assert isinstance(app.screen, Setup)
+            root = app.screen.query_one("#workspace-root", Input)
+            assert root.has_focus
+            root.value = "relative"
+            await pilot.press("enter")
+            assert not center.config.exists()
+            root.value = str(tmp_path / "work")
+            app.screen.query_one("#parallel", Input).value = "3"
+            await pilot.click("#create")
+            await pilot.pause()
+            assert center.config.stat().st_mode & 0o777 == 0o600
+            assert center.overview()["parallel_hosts"] == 3
+            assert isinstance(app.screen, Inventory)
+            assert not center.site().hosts
+            await pilot.press("escape")
+            assert app.screen is app.home_screen
+            assert app.data["hosts"] == []
+
+    asyncio.run(check())
+
+
+def test_first_run_can_exit_or_load_an_existing_inventory(tmp_path, lab):
+    async def check():
+        center = Center(tmp_path / "empty-site.toml")
+        app = Console(center)
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press("escape")
+        assert not center.config.exists()
+
+        app = Console(center)
+        async with app.run_test(size=(80, 24)) as pilot:
+            center.config.write_bytes(lab.path.read_bytes())
+            await pilot.press("f5")
+            await pilot.pause()
+            assert app.screen is app.home_screen
+            assert app.data["hosts"]
+            assert center.config.read_bytes() == lab.path.read_bytes()
+
+    asyncio.run(check())

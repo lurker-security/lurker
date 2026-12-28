@@ -10,7 +10,7 @@ from textual.containers import Horizontal
 from textual.widgets import Footer, Select, Static
 
 from ..history import FINISHED, optional, registry
-from .dialogs import Inventory
+from .dialogs import Inventory, Setup
 from .inspector import Inspector
 from .launch import LaunchPanel
 from .matrix import Matrix
@@ -42,8 +42,9 @@ class Console(App):
     def __init__(self, center, initial_theme=None):
         super().__init__()
         self.center = center
-        self.preferences = registry(center.site()) / "terminal.json"
-        self.palette = initial_theme or (optional(self.preferences) or {}).get("theme")
+        self.preferences = None if center.needs_setup() else registry(center.site()) / "terminal.json"
+        preferences = optional(self.preferences) if self.preferences else None
+        self.palette = initial_theme or (preferences or {}).get("theme")
         if self.palette not in THEMES:
             self.palette = "material-dark"
         for key in THEMES:
@@ -72,6 +73,21 @@ class Console(App):
 
     async def on_mount(self):
         self.home_screen = self.screen
+        if self.preferences is None:
+            self.push_screen(Setup(), self.configured)
+            return
+        await self.start_dashboard()
+
+    async def configured(self, ready):
+        if not ready:
+            self.exit()
+            return
+        self.preferences = registry(self.center.site()) / "terminal.json"
+        await self.start_dashboard()
+        if self.data and not self.data["hosts"]:
+            self.action_inventory()
+
+    async def start_dashboard(self):
         await self.sync()
         self.set_interval(2.5, self.poll)
         self.query_one("#jobs").focus()
@@ -171,7 +187,8 @@ class Console(App):
         self.palette = event.value
         self.theme = "lts-" + self.palette
         try:
-            atomic_json(self.preferences, {"theme": self.palette})
+            if self.preferences:
+                atomic_json(self.preferences, {"theme": self.palette})
         except OSError as error:
             self.notify(str(error), severity="error")
         if self.data:

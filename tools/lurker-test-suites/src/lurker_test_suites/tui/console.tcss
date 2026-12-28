@@ -52,6 +52,12 @@ Popup {
   align: center middle;
   background: $background 70%;
 }
+Setup {
+  background: $background;
+}
+Setup .dialog {
+  width: 74;
+}
 .dialog, .workspace {
   width: 64;
   height: auto;

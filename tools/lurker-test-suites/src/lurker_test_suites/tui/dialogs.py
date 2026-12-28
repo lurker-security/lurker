@@ -23,6 +23,56 @@ class Popup(ModalScreen):
         self.query_one("#problem", Static).update(text(message))
 
 
+class Setup(Popup):
+    BINDINGS: ClassVar = [("f5", "reload", "Check for inventory")]
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(classes="dialog"):
+            yield Static("Set up the coordinator", classes="heading")
+            yield Static(
+                "Use the private directory that contains your published packages. A missing directory will be created.\n"
+            )
+            yield Static("Coordinator workspace")
+            yield Input(
+                placeholder="/srv/build/lurker/workspace", id="workspace-root", max_length=4096, compact=True
+            )
+            yield Static("Parallel hosts (1–11)")
+            yield Input("11", type="integer", id="parallel", compact=True)
+            yield Static("Private site file")
+            yield Static(text(self.app.center.config))
+            yield Static("Already have a site file? Copy it here and press F5.")
+            yield Static("", id="problem")
+            with Horizontal(classes="buttons"):
+                yield Button("Esc Exit", id="cancel", compact=True)
+                yield Button("Create inventory", id="create", variant="primary", compact=True)
+
+    def on_mount(self):
+        self.query_one("#workspace-root").focus()
+
+    async def action_reload(self):
+        try:
+            await asyncio.to_thread(self.app.center.site)
+        except ERRORS as error:
+            self.problem(error)
+            return
+        self.dismiss(True)
+
+    @on(Input.Submitted)
+    @on(Button.Pressed, "#create")
+    async def create_inventory(self):
+        root = self.query_one("#workspace-root", Input).value.strip()
+        parallel = self.query_one("#parallel", Input).value
+        if not parallel.isdecimal():
+            self.problem("Enter a number of parallel hosts between 1 and 11.")
+            return
+        try:
+            await asyncio.to_thread(self.app.center.setup, root, int(parallel))
+        except ERRORS as error:
+            self.problem(error)
+            return
+        self.dismiss(True)
+
+
 class HostForm(Popup):
     def __init__(self, action, data, host=None):
         super().__init__()
