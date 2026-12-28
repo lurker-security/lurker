@@ -118,6 +118,19 @@ def prefix_links(row, prefix):
                   "report": prefix + "index.html#" + row["anchor"]}
 
 
+def checked_host_package(frozen, item, bundle):
+    """Validate the worker's complete host report against regenerated case evidence."""
+    host = item.host
+    result, local = host_package(frozen, item, bundle)
+    if bundle is not None:
+        expected = {"report/" + name for name in local}
+        provided = {name for name in bundle.files if name.startswith("report/")}
+        if expected != provided or any(bundle.read("report/" + name) != data for name, data in local.items()):
+            item = replace(unavailable(frozen["plan"], host, invalid=True), manifest_sha256=item.manifest_sha256)
+            result, local = host_package(frozen, item, None)
+    return item, result, local
+
+
 def consolidate(frozen, evidence, bundles, *, interrupted=False):
     """Preserve each verified host package. Report missing or changed evidence explicitly."""
     files, hosts, cases, operations, accepted, results = {}, [], [], [], [], {}
@@ -127,13 +140,7 @@ def consolidate(frozen, evidence, bundles, *, interrupted=False):
         host = item.host
         prefix = f"hosts/{host}/"
         bundle = bundles.get(host)
-        result, local = host_package(frozen, item, bundle)
-        if bundle is not None:
-            expected = {"report/" + name for name in local}
-            provided = {name for name in bundle.files if name.startswith("report/")}
-            if expected != provided or any(bundle.read("report/" + name) != data for name, data in local.items()):
-                item = replace(unavailable(frozen["plan"], host, invalid=True), manifest_sha256=item.manifest_sha256)
-                result, local = host_package(frozen, item, None)
+        item, result, local = checked_host_package(frozen, item, bundle)
         files.update({prefix + name: data for name, data in local.items()})
         accepted.append(item)
         results[host] = result
