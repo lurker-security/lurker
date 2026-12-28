@@ -6,8 +6,9 @@ from typing import ClassVar
 from lurker_lab.common.records import atomic_json
 from textual import on, work
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal
-from textual.widgets import Footer, Select, Static
+from textual.widgets import Footer, Input, Select, Static
 
 from ..history import FINISHED, optional, registry
 from .dialogs import Inventory, Setup
@@ -36,6 +37,8 @@ class Console(App):
         ("f3", "inventory", "SSH hosts"),
         ("f4", "appearance", "Theme"),
         ("f5", "reload", "Refresh"),
+        Binding("slash", "filter", "Find", key_display="/"),
+        Binding("escape", "clear_filter", "Clear filter", show=False),
         ("q", "quit", "Quit"),
     ]
 
@@ -67,6 +70,7 @@ class Console(App):
             )
         yield LaunchPanel()
         yield Static("Job overview", id="summary")
+        yield Input(placeholder="/  Find by host, campaign, status or build", id="job-search", compact=True)
         yield Table("jobs")
         yield Static("", id="message")
         yield Footer()
@@ -126,11 +130,35 @@ class Console(App):
 
     def render_data(self):
         self.query_one(LaunchPanel).load(self.data)
-        jobs = self.data["jobs"]
+        self.render_jobs()
+
+    def action_filter(self):
+        self.query_one("#job-search").focus()
+
+    def action_clear_filter(self):
+        self.query_one("#job-search", Input).value = ""
+        self.focus_jobs()
+
+    @on(Input.Submitted, "#job-search")
+    def focus_jobs(self):
+        self.query_one("#jobs").focus()
+
+    @on(Input.Changed, "#job-search")
+    def render_jobs(self):
+        if self.data is None:
+            return
+        query = self.query_one("#job-search", Input).value.strip().casefold()
+        fields = ("id", "ssh", "platform", "status", "host_status", "campaign", "label", "build")
+        jobs = [
+            job
+            for job in self.data["jobs"]
+            if not query or any(query in job.get(field, "").casefold() for field in fields)
+        ]
         active = sum(j["status"] not in FINISHED and j["status"] != "interrupted" for j in jobs)
         passed = sum(j["status"] == "passed" for j in jobs)
+        count = f"{len(jobs)} of {len(self.data['jobs'])}" if query else f"{len(jobs)} total"
         self.query_one("#summary", Static).update(
-            f"Job overview    {len(jobs)} total    {active} active    {passed} passed    {len(jobs) - active - passed} need attention"
+            f"Job overview    {count}    {active} active    {passed} passed    {len(jobs) - active - passed} need attention"
         )
         self.query_one("#jobs", Table).populate(
             ("Host", "Status", "Progress", "Campaign", "Submitted", "Build"),
@@ -156,7 +184,10 @@ class Console(App):
         )
         if self.data["hosts"] and not self.data["builds"]:
             message = "Publish a build to " + self.data["package_root"]
-        self.query_one("#message", Static).update(text(message))
+        if query:
+            message = ("Enter opens a job." if jobs else "No matching jobs.") + " Esc clears the filter."
+        if not self.offline:
+            self.query_one("#message", Static).update(text(message))
 
     @on(Table.RowSelected, "#jobs")
     def inspect_job(self, event):

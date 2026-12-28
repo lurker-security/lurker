@@ -21,8 +21,12 @@ Screen {
 #theme {
   width: 22;
 }
+#job-search {
+  margin: 0 2 1 2;
+  background: $surface;
+}
 #summary {
-  height: 2;
+  height: 1;
   padding: 0 2;
   margin-top: 1;
   text-style: bold;

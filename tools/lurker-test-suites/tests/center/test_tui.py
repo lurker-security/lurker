@@ -342,3 +342,27 @@ def test_reserved_host_opens_the_reserving_job_from_inventory(lab, run):
             assert isinstance(app.screen, Inventory)
 
     asyncio.run(check())
+
+
+def test_terminal_searches_hosts_and_keeps_a_filter_across_refreshes(lab, run):
+    from textual.widgets import Input
+
+    async def check():
+        app = Console(Center(lab.path))
+        async with app.run_test(size=(80, 24)) as pilot:
+            jobs = app.query_one("#jobs", Table)
+            await pilot.press("slash", "q", "a", "minus", "u", "enter", "f5")
+            await pilot.pause()
+            assert jobs.has_focus and jobs.row_count == 1
+            assert jobs.current() == run.id + ".ubuntu"
+            field = app.query_one("#job-search", Input)
+            field.value = "Not a match"
+            await pilot.pause()
+            assert not jobs.row_count
+            field.value = "INTERRUPTED"
+            await pilot.pause()
+            assert jobs.row_count == 2
+            await pilot.press("escape")
+            assert not field.value and jobs.has_focus
+
+    asyncio.run(check())
