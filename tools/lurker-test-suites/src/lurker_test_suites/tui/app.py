@@ -12,6 +12,7 @@ from textual.widgets import Footer, Select, Static
 from ..history import FINISHED, optional, registry
 from .dialogs import Inventory
 from .launch import LaunchPanel
+from .matrix import Matrix
 from .widgets import (
     ERRORS,
     THEMES,
@@ -30,6 +31,7 @@ class Console(App):
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar = [
         ("ctrl+r", "run_jobs", "Run"),
+        ("f2", "matrix", "Case matrix"),
         ("f3", "inventory", "SSH hosts"),
         ("f4", "appearance", "Theme"),
         ("f5", "reload", "Refresh"),
@@ -136,6 +138,16 @@ class Console(App):
         if self.data["hosts"] and not self.data["builds"]:
             message = "Publish a build to " + self.data["package_root"]
         self.query_one("#message", Static).update(text(message))
+
+    def action_matrix(self):
+        launcher = self.query_one(LaunchPanel)
+        try:
+            selection = launcher.selection(browse=True)
+        except ValueError as error:
+            self.notify(str(error), severity="warning")
+            return
+        label = self.data["campaigns"][selection["campaign"]]["label"]
+        self.push_screen(Matrix(selection, label), launcher.completed)
 
     def action_inventory(self):
         self.push_screen(Inventory(), lambda _: self.action_reload())

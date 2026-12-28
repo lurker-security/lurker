@@ -184,15 +184,15 @@ class LaunchPanel(Horizontal):
             self.picked = names
             self.adjust()
 
-    def selection(self):
+    def selection(self, *, browse=False):
         if not self.data or self.app.offline or not self.names:
             raise ValueError("Choose at least one available host.")
         build = self.query_one("#build", Select).value
         campaign = self.query_one("#campaign", Select).value
-        if build == Select.NULL:
+        if build == Select.NULL and not browse:
             raise ValueError("Choose a published build from " + self.data["package_root"])
         return {
-            "build": build,
+            "build": None if build == Select.NULL else build,
             "campaign": campaign,
             "hosts": self.names.copy(),
             "matrix": None,

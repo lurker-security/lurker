@@ -108,3 +108,68 @@ def test_launch_requires_review_and_submits_one_selected_host(lab):
                 assert app.screen is app.home_screen
 
     asyncio.run(check())
+
+
+def test_keyboard_matrix_preserves_exact_host_cells_through_filter_and_review(lab):
+    from lurker_test_suites.tui.launch import Review
+    from lurker_test_suites.tui.matrix import Matrix
+    from textual.widgets import Input
+
+    async def check():
+        center = Center(lab.path)
+        app = Console(center)
+        with patch.object(center, "submit", return_value=[{"id": "first"}, {"id": "second"}]) as submit:
+            async with app.run_test(size=(95, 28)) as pilot:
+                await pilot.press("f2")
+                await app.workers.wait_for_complete()
+                matrix = app.screen
+                assert isinstance(matrix, Matrix)
+                table = matrix.query_one("#matrix", Table)
+                assert table.row_count > 100
+                first = table.current()
+                await pilot.press("space", "down", "right", "enter")
+                second = table.current()
+                expected = {("debian", first), ("ubuntu", second)}
+                assert first != second and matrix.marks == expected
+                await pilot.press("slash")
+                field = matrix.query_one("#filter", Input)
+                field.value = "E01"
+                await pilot.press("enter")
+                assert table.current().startswith("E01/")
+                await pilot.press("r")
+                assert matrix.marks == expected | {(host, table.current()) for host in lab.hosts}
+                await pilot.press("r", "c")
+                assert len(matrix.marks) == 2 + table.row_count
+                await pilot.press("c")
+                assert matrix.marks == expected
+                await pilot.press("ctrl+r")
+                assert isinstance(app.screen, Review)
+                await pilot.click("#start")
+                await app.workers.wait_for_complete()
+                await pilot.pause()
+                assert submit.call_args.kwargs["matrix"] == {"debian": [first], "ubuntu": [second]}
+                assert app.screen is app.home_screen
+
+    asyncio.run(check())
+
+
+def test_matrix_excludes_unavailable_and_site_excluded_cells(lab):
+    async def check():
+        center = Center(lab.path)
+        app = Console(center)
+        rows = [
+            {"variant": "E01/example", "cells": {"debian": {"excluded": "Unsupported"}}, "label": "Example"},
+            {"variant": "E02/example", "cells": {"ubuntu": {"excluded": ""}}, "label": "Supported"},
+        ]
+        with patch.object(center, "matrix", return_value=rows):
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press("f2")
+                await app.workers.wait_for_complete()
+                await pilot.press("space", "right", "space")
+                assert not app.screen.marks
+                await pilot.press("a")
+                assert app.screen.marks == {("ubuntu", "E02/example")}
+                await pilot.click("#reset")
+                assert not app.screen.marks
+
+    asyncio.run(check())
