@@ -182,7 +182,7 @@ Verify the native machine identity after login. Two aliases for one machine inva
 
 ## Setup recipes
 
-Each [platform YAML file](../../tools/lurker-env/ansible/inventory/group_vars/) lists the packages for
+Each [platform YAML file](../../tools/lurker-env/ansible/playbooks/group_vars/) lists the packages for
 that host by installer. `argo` lists packages also supplied by Argo and
 `additional` lists the rest. The [playbook](../../tools/lurker-env/ansible/README.md)
 uses both lists. Optional ZFS packages require `-e with_optional=true`.

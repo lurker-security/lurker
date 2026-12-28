@@ -20,7 +20,6 @@ def test_playbook_waits_for_ack_before_running_a_task(tmp_path, action, status):
     config.write_text("[defaults]\nhost_key_checking = True\n")
     inventory = tmp_path / "hosts.yml"
     inventory.write_text("lurker: {children: {debian: {hosts: {debian-01: {}}}}}\n")
-    shutil.copytree(root / "ansible/inventory/group_vars", tmp_path / "group_vars")
     gate = Gate(tmp_path)
     gate.send("pause", 1)
     env = os.environ | {

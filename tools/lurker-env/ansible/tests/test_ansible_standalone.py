@@ -22,9 +22,8 @@ def test_standalone_lists_every_platform_without_env_or_a_site_file(tmp_path):
     config.write_text("[defaults]\ninventory = ./inventory/hosts.yml\n")
     inventory = tmp_path / "inventory/hosts.yml"
     inventory.parent.mkdir()
-    targets = {p.stem: {"hosts": {p.stem + "-01": {}}} for p in (root / "inventory/group_vars").glob("*.yml")}
+    targets = {p.stem: {"hosts": {p.stem + "-01": {}}} for p in (root / "playbooks/group_vars").glob("*.yml")}
     inventory.write_text(yaml.safe_dump({"lurker": {"children": targets}}))
-    shutil.copytree(root / "inventory/group_vars", inventory.parent / "group_vars")
     env = os.environ | {
         "ANSIBLE_CONFIG": str(config),
         "ANSIBLE_HOME": str(tmp_path),

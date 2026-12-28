@@ -34,7 +34,7 @@ Add a host in the command center or copy `tools/lurker-env/conf/examples/site.to
 to `tools/lurker-env/conf/site.toml`. Git ignores the private copy.
 The scripts use the site file in their checkout from any directory.
 To select a different file, pass `--config /path/to/checkout/tools/lurker-env/conf/site.toml`.
-Env uses the [platform package lists](../../tools/lurker-env/ansible/inventory/group_vars/) unless a site supplies its own `group_vars/`.
+Env uses the [platform package lists](../../tools/lurker-env/ansible/playbooks/group_vars/) unless a site supplies its own `group_vars/`.
 For Ansible and Apply, Env creates a one-host inventory for each selected target.
 Follow the [inventory contract](INVENTORY.md).
 Include the hosts you manage. Give each named host a supported platform.

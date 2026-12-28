@@ -64,6 +64,12 @@ def install(site, host, roots, manifest, local):
                ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
                ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true",
                PYTHONUNBUFFERED="1", ANSIBLE_SSH_USETTY="false", ANSIBLE_NOCOWS="1", ANSIBLE_FORCE_COLOR="0")
+    if packages != group_vars(host.profile_id):
+        # A site list replaces the platform file. Skip groups_plugins_play so
+        # Ansible cannot restore package groups the site deliberately omitted.
+        env["ANSIBLE_PRECEDENCE"] = (
+            "all_inventory,groups_inventory,all_plugins_inventory,all_plugins_play,groups_plugins_inventory"
+        )
     control = console.gate()
     if control:
         env.update(ANSIBLE_CALLBACKS_ENABLED="lurker_control", LURKER_ENV_CONTROL=str(control.root))

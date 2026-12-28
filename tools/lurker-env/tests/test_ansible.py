@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -49,7 +50,7 @@ class AnsibleTests(unittest.TestCase):
         inventory.write_text("unrelated: {hosts: {another: {}}}")
         config = root / "ansible.cfg"
         config.write_text("[defaults]\ninventory = ./inventory/hosts.yml\n")
-        for name in ("inventory/group_vars/debian.yml", "playbooks/packages.yml"):
+        for name in ("playbooks/group_vars/debian.yml", "playbooks/packages.yml"):
             path = root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes((ansible.ansible_root() / name).read_bytes())
@@ -57,7 +58,7 @@ class AnsibleTests(unittest.TestCase):
               patch.object(ansible.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run):
             ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
         self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(config))
-        self.assertIn("@" + str(root / "inventory/group_vars/debian.yml"), run.call_args.args[0])
+        self.assertIn("@" + str(root / "playbooks/group_vars/debian.yml"), run.call_args.args[0])
         self.assertEqual(json.loads((self.root / "target.yml").read_text()), ansible.inventory_for(self.host))
         self.assertEqual((self.root / "target.yml").stat().st_mode & 0o777, 0o600)
         self.assertNotIn(str(inventory), run.call_args.args[0])
@@ -67,6 +68,24 @@ class AnsibleTests(unittest.TestCase):
             ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
         run.assert_not_called()
         self.assertFalse((self.root / "target.yml").exists())
+
+    @unittest.skipUnless(shutil.which("ansible-playbook"), "Ansible extra is unavailable")
+    def test_site_package_list_replaces_all_playbook_package_groups(self):
+        self.site.path.with_name("ansible.cfg").touch()
+        custom = self.site.path.parent / "group_vars/debian.yml"
+        custom.parent.mkdir()
+        custom.write_text("package_manager: apt\nos_packages: {argo: [], additional: [fixture-package]}\n")
+        run = subprocess.run
+
+        def list_packages(command, **kwargs):
+            return run([*command, "--tags", "list"], timeout=45, **kwargs)
+
+        with patch.object(ansible.subprocess, "run", side_effect=list_packages):
+            ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
+        log = (self.root / "ansible.log").read_text()
+        self.assertIn("fixture-package", log)
+        self.assertNotIn('"upstream_downloads"', log)
+        self.assertNotIn('"optional_packages"', log)
 
     def test_selected_host_private_inventory_and_upgrade(self):
         self.site.path.with_name("ansible.cfg").touch()

@@ -105,7 +105,7 @@ Build and Test Suites each use their own
 [Lurker Ansible](ansible/README.md) runs independently with its own
 `ansible/ansible.cfg` and `ansible/inventory/hosts.yml`. Env generates a private one-host
 inventory from `site.toml` for each job. Both entry points use the same
-`ansible/playbooks/packages.yml` and [platform package lists](ansible/inventory/group_vars/).
+`ansible/playbooks/packages.yml` and [platform package lists](ansible/playbooks/group_vars/).
 
 ## Development
 

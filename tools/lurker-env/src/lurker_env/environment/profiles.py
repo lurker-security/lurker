@@ -26,7 +26,7 @@ def group_vars(host_id, conf=None):
     relative = "group_vars/" + host_id + ".yml"
     if conf and (conf / "group_vars").is_dir():
         return conf / relative
-    return ansible_root() / "inventory" / relative
+    return ansible_root() / "playbooks" / relative
 
 
 def load_profile(host_id, conf=None):

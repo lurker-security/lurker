@@ -63,8 +63,10 @@ Use the target release's stable repositories. The upgrade covers Homebrew
 formulae on macOS. Casks, direct downloads and language tools installed
 outside the native package manager follow the default installation in both modes.
 
-Each [platform file](inventory/group_vars/) groups packages by installer. Ansible
-installs both `argo` and `additional` without requiring Argo. It uses the login
+Each [platform file](playbooks/group_vars/) groups packages by installer.
+Ansible loads these files beside `packages.yml` even with a separate inventory.
+Env sites can supply replacement lists in `group_vars/` beside `site.toml`.
+Ansible installs both `argo` and `additional` without requiring Argo. It uses the login
 account for language tools and Homebrew. Approve [macOS extensions](../../../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md#macos-tools-and-fuse-runtimes)
 at the console.
 
