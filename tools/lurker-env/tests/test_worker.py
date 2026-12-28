@@ -39,6 +39,21 @@ class WorkerTests(unittest.TestCase):
                    "bootstrap_changes": [], "python": "/usr/bin/python3", "git": "/usr/bin/git"}
         return host, identity, request
 
+    def test_managed_abort_releases_owned_lock_before_configuration(self):
+        from lurker_env.common.control import Gate
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            host, identity, request = self.inputs(root)
+            Gate(root).send("abort", 1)
+            with (patch("lurker_env.environment.worker.parse_identity", return_value=identity),
+                  patch("lurker_env.environment.worker.HostLock") as lock,
+                  patch("lurker_env.environment.worker.observe_packages") as packages):
+                result = execute(request | {"managed": True}, root)
+                self.assertEqual(result["status"], "aborted")
+                lock.return_value.release.assert_called_once()
+                packages.assert_not_called()
+                self.assertFalse((root / "receipt.json").exists())
+
     def test_verify_reports_compatible_updates_across_boots(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

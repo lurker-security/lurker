@@ -8,6 +8,7 @@ import subprocess
 import sys
 import traceback
 
+from lurker_env.common.control import Aborted, Gate
 from lurker_env.common.dependencies import check_release
 from lurker_env.common.layout import prepare_layout, tool_environment_paths
 from lurker_env.common.inventory import Host
@@ -40,12 +41,15 @@ def timestamp():
 
 class CheckProgress(list):
     """Publish observed check counts without changing their acceptance rules."""
-    def __init__(self, values, job):
+    def __init__(self, values, job, gate=None):
+        self.gate = gate
         super().__init__(values)
         self.path = job / "progress.json"
         self.publish()
 
     def publish(self):
+        if self.gate:
+            self.gate.checkpoint()
         ready = sum(item.get("status") == "ready" for item in self)
         atomic_json(self.path, {"detail": f"Checks · {len(self)} checked, {ready} ready", "current": len(self)})
 
@@ -72,6 +76,17 @@ def execute(request, job):
                    {"python": request["python"], "git": request["git"]})
     lock = HostLock(LocalTransport(), identity, request["token"], request["operation"])
     lock_owner = lock.acquire()
+    gate = Gate(job) if request.get("managed") else None
+    try:
+        if gate:
+            gate.checkpoint()
+        return run_locked(request, job, host, identity, profile, lock, lock_owner, gate)
+    except Aborted as error:
+        lock.release()
+        return {"status": "aborted", "reason": str(error), "lock_retained": False}
+
+
+def run_locked(request, job, host, identity, profile, lock, lock_owner, gate):
     roots = host.resolved_roots(identity.home)
     prepare_layout(roots, "temp_root", "cache_root")
     previous_path = Path(roots["result_root"]) / "latest-setup.json"
@@ -97,7 +112,7 @@ def execute(request, job):
     lockfile, missing = observe_packages(profile)
     atomic_json(job / "dependency-lock.json", lockfile)
     changes = []
-    capabilities = CheckProgress(resource_capabilities, job)
+    capabilities = CheckProgress(resource_capabilities, job, gate)
     details = evaluate(host, identity, profile, request, job, lockfile, previous, changes, capabilities,
                        lock=lock, lock_owner=lock_owner)
     if request["action"] == "verify":
@@ -114,6 +129,8 @@ def execute(request, job):
             ):
                 details[name] = {key: {"before": before.get(key), "after": after.get(key)}
                                  for key in sorted(before.keys() | after.keys()) if before.get(key) != after.get(key)}
+    if gate:
+        gate.checkpoint()
     blocked = [record["id"] for record in capabilities if record["status"] == "blocked"]
     receipt = receipt_identity | {
         "dependency_lock_sha256": sha256_file(job / "dependency-lock.json"),
@@ -203,6 +220,8 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
     destination = Path(roots["source_root"]) / "development"
     checkout = None
     if request["action"] == "apply":
+        if request.get("managed"):
+            Gate(job).checkpoint()
         private_directory(destination.parent)
         existed = destination.exists()
         checkout = checkout_source(request["bundle_path"], destination, request["source"],

@@ -7,6 +7,7 @@ from pathlib import Path
 import platform
 import subprocess
 
+from lurker_env.common.control import Gate
 from lurker_env.common.layout import prepare_layout, tool_environment_paths
 from lurker_env.common.linux_process_birth import linux_process_boot, linux_process_stat
 from lurker_env.common.records import atomic_bytes, atomic_json, bounded_regular_file, load_json, read_json, reject_constant, sha256_file, unique_object
@@ -130,15 +131,26 @@ def observe_job(root):
     return {"status": "uncertain", "root": str(root), "reason": "launch claim has no observable worker identity"}
 
 
+def manage_job(root, request_digest, tools_digest, action, sequence):
+    """Control only the running worker bound to these exact request and archive bytes."""
+    state = observe_claim(root, request_digest, tools_digest, "lurker_env.environment.worker")
+    if state["status"] == "running":
+        control = Gate(root)
+        control.send(action, sequence)
+        state["ack"] = control.acknowledged()
+    return state
+
+
 REMOTE = r'''
 import hashlib,json,pathlib,sys
 tools=pathlib.Path(sys.argv[1])
 if hashlib.sha256(tools.read_bytes()).hexdigest()!=sys.argv[2]: raise ValueError('tool digest mismatch')
 sys.path.insert(0,str(tools))
-from lurker_env.common.transport.jobs import launch_job,observe_job,observe_claim
+from lurker_env.common.transport.jobs import launch_job,observe_job,observe_claim,manage_job
 action,root=sys.argv[3:5]
 if action=='launch':
     result=launch_job(root,sys.argv[5],sys.argv[6],tools,sys.argv[2],sys.argv[7])
+elif action=='manage': result=manage_job(root,sys.argv[5],sys.argv[2],sys.argv[6],int(sys.argv[7]))
 elif action=='observe-claim': result=observe_claim(root,sys.argv[5],sys.argv[2],sys.argv[6])
 elif action=='observe': result=observe_job(root)
 else: raise ValueError('invalid job operation')
