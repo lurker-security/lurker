@@ -7,8 +7,8 @@ from unittest.mock import patch
 from urllib.error import URLError
 
 from lurker_env.common.records import atomic_json, read_json, sha256_file
-from lurker_env.environment.build_inputs import fingerprint, script_input
-from lurker_env.environment.freebsd_guardian import BUILDER, RECIPES, ROLE, prepare, release_inputs, stage_archive, verify_output
+from lurker_env.environment.build_inputs import fingerprint
+from lurker_env.environment.freebsd_guardian import ROLE, checkout_recipe, prepare, release_inputs, stage_archive, verify_output
 
 
 CHECKOUT = Path(__file__).resolve().parents[3]
@@ -122,7 +122,7 @@ class FreeBSDGuardianTests(unittest.TestCase):
             root = Path(directory)
             (root / "lklfuse").write_bytes(b"native ELF fixture")
             (root / "COPYING").write_bytes(b"license")
-            recipe = script_input(CHECKOUT, BUILDER)
+            recipe = checkout_recipe(CHECKOUT)
             release = release_inputs(CHECKOUT)
             downloads = root / "downloads"
             (downloads / "files").mkdir(parents=True)
@@ -132,9 +132,9 @@ class FreeBSDGuardianTests(unittest.TestCase):
                 path = downloads / patch_input[0]
                 path.write_text(path.name)
                 patch_input[1] = sha256_file(path)
-            _, inputs = fingerprint(CHECKOUT, [recipe, *RECIPES], {ROLE: release})
-            self.assertEqual(set(inputs["files"]), {recipe, *RECIPES})
-            builder = runpy.run_path(str(CHECKOUT / recipe))
+            _, inputs = fingerprint(CHECKOUT, recipe, {ROLE: release})
+            self.assertEqual(set(inputs["files"]), set(recipe))
+            builder = runpy.run_path(str(CHECKOUT / recipe[0]))
             source = builder["guardian_inputs"]()
             manifest = builder["source_identity"](True) | release | {
                 "binary_sha256": sha256_file(root / "lklfuse"), "copying_sha256": sha256_file(root / "COPYING")}

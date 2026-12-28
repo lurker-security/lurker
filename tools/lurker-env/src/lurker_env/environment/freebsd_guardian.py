@@ -6,7 +6,7 @@ import re
 import shutil
 from urllib.error import URLError
 
-from lurker_env.common.dependencies import DIRECTORY, inputs as dependency_inputs
+from lurker_env.common.dependencies import checkout_dependencies, inputs as dependency_inputs
 from lurker_env.common.downloads import fetch_pinned
 from lurker_env.common.layout import setup_directory
 from lurker_env.common.checks.filesystem_probes import GUARDIAN_PROTOCOL, guardian_marker as marker
@@ -26,8 +26,12 @@ GUARDIAN_INPUTS = ("native/shared/lkl/guardian-protocol.h", "native/shared/lkl/g
                    "native/freebsd/lkl/guardian-native.h", "native/freebsd/lkl/guardian-worker.h",
                    "native/freebsd/lkl/guardian-launch.h")
 BUILDER = "prerequisites/build-freebsd-lkl.py"
-RECIPES = [f"{DIRECTORY}/{ROLE}.json", "lurker/native/freebsd/lkl/host-io.patch",
-           "lurker/native/freebsd/lkl/guardian-io.patch", *("lurker/" + name for name in GUARDIAN_INPUTS)]
+
+
+def checkout_recipe(source):
+    return [script_input(source, BUILDER), f"{checkout_dependencies(source)}/{ROLE}.json",
+            "lurker/native/freebsd/lkl/host-io.patch", "lurker/native/freebsd/lkl/guardian-io.patch",
+            *("lurker/" + name for name in GUARDIAN_INPUTS)]
 
 
 def release_inputs(source=None):
@@ -145,9 +149,10 @@ def prepare(host, identity, roots, source, source_record, context, environment, 
     if identity.system != "FreeBSD":
         raise ValueError("the FreeBSD guardian recipe requires a native FreeBSD host")
     if apply:
-        builder = script_input(source, BUILDER)
+        recipe = checkout_recipe(source)
+        builder = recipe[0]
         release = release_inputs(source)
-        key, inputs = fingerprint(source, [builder, *RECIPES], context | {ROLE: release})
+        key, inputs = fingerprint(source, recipe, context | {ROLE: release})
     else:
         key, inputs = (expected.get("fingerprint"), expected.get("inputs")) if expected else (None, None)
     installed = observe_installation(ROLE, "lklfuse")

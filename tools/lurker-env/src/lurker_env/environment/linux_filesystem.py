@@ -4,10 +4,11 @@ from pathlib import Path
 import shutil
 
 from lurker_env.common.checks.filesystem_probes import linux_marker as marker
-from lurker_env.common.recipes.linux_filesystem import BUILDER, RECIPE, ROLE, share_lkl_archives
+from lurker_env.common.dependencies import DIRECTORY, checkout_dependencies
+from lurker_env.common.recipes.linux_filesystem import RECIPE, ROLE, share_lkl_archives
 from lurker_env.common.records import atomic_json, read_json
 from lurker_env.common.source import private_directory
-from .build_inputs import compatible_retained_inputs, fingerprint
+from .build_inputs import compatible_retained_inputs, fingerprint, script_input
 from .probes import capability
 from .protected_install import install, observe_installation
 from .sdk_steps import command
@@ -16,13 +17,20 @@ from .sdk_steps import command
 RESERVE = 10 * 1024**3
 
 
+def checkout_recipe(source):
+    dependencies = checkout_dependencies(source)
+    if dependencies == DIRECTORY:
+        return RECIPE
+    builder = script_input(source, "prerequisites/build-host-filesystem.py")
+    common = "tools/common/scripts" if Path(builder).parent.name == "scripts" else Path(dependencies).parent
+    return (builder, f"{common}/linux_sources.py", f"{dependencies}/{ROLE}.json", *RECIPE[3:])
+
+
 def prepare(host, identity, roots, source, source_record, context, environment, lock, journal, *, apply, expected=None):
     if identity.system != "Linux":
         raise ValueError("the Linux host filesystem recipe requires a native Linux host")
     if apply:
-        recipe = RECIPE
-        if not (Path(source) / BUILDER).is_file():
-            recipe = ("tools/environment/scripts/build-host-filesystem.py", "tools/common/scripts/linux_sources.py", *RECIPE[2:])
+        recipe = checkout_recipe(source)
         key, inputs = fingerprint(source, recipe, context)
     else:
         key = expected.get("fingerprint") if expected else None

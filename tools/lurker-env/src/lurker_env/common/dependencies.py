@@ -8,11 +8,20 @@ from .records import load_json
 
 
 DIRECTORY = "tools/lurker-env/src/lurker_env/common/dependencies"
+PREVIOUS_DIRECTORY = "tools/common/src/lurker_lab/common/dependencies"
+
+
+def checkout_dependencies(source):
+    """Older product revisions store their release inputs beside the lab tools."""
+    tools = Path(source) / "tools"
+    if not (tools / "lurker-env").exists() and (tools / "environment").is_dir():
+        return PREVIOUS_DIRECTORY
+    return DIRECTORY
 
 
 def inputs(name, source_root=None):
     """Read a component manifest without executing code from a checkout."""
-    root = (Path(source_root) / DIRECTORY if source_root is not None
+    root = (Path(source_root) / checkout_dependencies(source_root) if source_root is not None
             else files("lurker_env.common").joinpath("dependencies"))
     return load_json(root.joinpath(name + ".json").read_bytes())
 
