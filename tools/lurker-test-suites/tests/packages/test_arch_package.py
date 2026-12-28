@@ -136,8 +136,11 @@ class NativeArchPackageControls(unittest.TestCase):
             text += "install='inert.install'\n"
         text += 'package() {\n cp -a ' + shlex.quote(str(image)) + '/usr "$pkgdir/"\n}\n'
         (self.root/'PKGBUILD').write_text(text)
+        # Site makepkg.conf may redirect outputs. Keep this inert package in the fixture.
+        work = shlex.quote(str(self.root))
+        (self.root / '.makepkg.conf').write_text(f'PKGDEST={work}\nBUILDDIR={work}\n')
         native_command(self.root, 'native-build', ['/usr/bin/makepkg', '--nodeps', '--noconfirm'], self.root,
-                       {'HOME': str(Path.home()), 'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'TZ': 'UTC', 'PKGDEST': str(self.root), 'BUILDDIR': str(self.root)})
+                       {'HOME': str(self.root), 'PATH': '/usr/bin:/bin'})
         packages = list(self.root.glob('lurker-*.pkg.tar.zst'))
         self.assertEqual(len(packages), 1)
         return packages[0]
