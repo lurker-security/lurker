@@ -41,7 +41,15 @@ def register(commands):
     web.add_argument("--port", type=int, default=8765, help="local port, 0 to select a free port")
     web.set_defaults(handler=web_client)
 
-    run = commands.add_parser("run", help="queue jobs that continue after disconnect")
+    run = commands.add_parser(
+        "run",
+        help="queue jobs that continue after disconnect",
+        description=(
+            "Queue one job per host and return immediately. Doctor checks the selected hosts. "
+            "Ansible installs packages. Setup also prepares the product checkout. "
+            "Ansible and setup run identity checks on the full inventory before changing selected hosts."
+        ),
+    )
     run.add_argument("kind", choices=KINDS)
     selection = run.add_mutually_exclusive_group(required=True)
     selection.add_argument("--host", action="append", help="repeat for several hosts")
@@ -58,8 +66,15 @@ def register(commands):
         command.set_defaults(handler=jobs)
         if command is not logs:
             command.add_argument("--json", action="store_true")
-    for action in ("pause", "resume", "abort", "retry", "reconnect"):
-        command = commands.add_parser(action, help=f"{action} one job by ID")
+    controls = {
+        "pause": "pause one job at its next checkpoint",
+        "resume": "continue a paused job",
+        "abort": "stop one job at a checkpoint and keep completed changes",
+        "retry": "start another attempt for one failed or blocked job",
+        "reconnect": "rejoin the original setup worker after contact was lost",
+    }
+    for action, description in controls.items():
+        command = commands.add_parser(action, help=description, description=description)
         command.set_defaults(handler=jobs)
         command.add_argument("job")
         command.add_argument("--json", action="store_true")

@@ -8,6 +8,22 @@ from lurker_center.jobs import CHUNK, Center, operation_root
 from lurker_env.environment.cli import main
 
 
+def test_help_distinguishes_dashboard_jobs_from_foreground_commands(capsys):
+    def help_for(*args):
+        with pytest.raises(SystemExit) as result:
+            main([*args, "--help"])
+        assert result.value.code == 0
+        return " ".join(capsys.readouterr().out.split())
+
+    overview = help_for()
+    assert "Lurker Env" in overview and "COMMAND" in overview
+    assert "run" in overview and "foreground" in overview
+    assert "install" in help_for("ansible")
+    assert "all configured hosts" in help_for("apply")
+    queued = help_for("run")
+    assert "identity" in queued and "--host" in queued and "--all" in queued
+
+
 def test_cli_runs_detached_and_can_control_one_host(workspace, tmp_path, capsys):
     (tmp_path / "hold").touch()
     (tmp_path / "offline").touch()

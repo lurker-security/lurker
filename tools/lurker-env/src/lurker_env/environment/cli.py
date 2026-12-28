@@ -460,15 +460,31 @@ def execute(args, site, selected, *, shared=None):
 
 
 def main(argv=None):
-    parser = UsageParser(prog=sys.argv[0])
-    commands = parser.add_subparsers(dest="action", required=True)
-    for name in ("doctor", "inspect", "ansible", "apply", "verify", "recover", "reboot"):
-        command = commands.add_parser(name)
+    from lurker_center.cli import register
+
+    parser = UsageParser(
+        prog=sys.argv[0],
+        description="Lurker Env manages development hosts over SSH. Use run, tui or web for persistent jobs.",
+    )
+    commands = parser.add_subparsers(dest="action", title="commands", metavar="COMMAND", required=True)
+    register(commands)
+    foreground = {
+        "doctor": "check host readiness without installing packages",
+        "inspect": "print the full Doctor report as JSON",
+        "ansible": "install packages and prepare host directories",
+        "apply": "run Ansible and prepare the environment and checkout",
+        "verify": "compare the host with an earlier Apply receipt",
+        "recover": "release a verified terminal setup lock",
+        "reboot": "reboot an authorized disposable guest",
+    }
+    for name, description in foreground.items():
+        command = commands.add_parser(name, help=description + " (foreground)", description=description)
         add_site_argument(command)
         if name in ("recover", "reboot"):
             command.add_argument("--host", required=True)
         else:
-            command.add_argument("--host", action="append", help="host ID, repeat to select several (default all)")
+            command.add_argument("--host", action="append",
+                                 help="repeat for multiple targets (default all configured hosts)")
         if name == "doctor":
             command.add_argument("--json", action="store_true", help="print the full checklist as JSON")
         if name in ("apply", "verify", "reboot"):
@@ -483,8 +499,6 @@ def main(argv=None):
         if name == "apply":
             command.add_argument("--repo", type=Path, required=True)
             command.add_argument("--commit", default="HEAD")
-    from lurker_center.cli import register
-    register(commands)
     args = parser.parse_args(argv)
     output = None
     try:
