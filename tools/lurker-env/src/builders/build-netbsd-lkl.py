@@ -15,11 +15,11 @@ import tarfile
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "tools/lurker-env/src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lurker_env.common.dependencies import inputs
 from lurker_env.common.downloads import fetch_pinned
 
+ROOT = Path(__file__).resolve().parents[4]
 LKL = inputs("linux-filesystem", ROOT)["lkl"]
 REVISION = LKL["revision"]
 LKL["url"] = f"https://codeload.github.com/{LKL['repository']}/tar.gz/{REVISION}"
