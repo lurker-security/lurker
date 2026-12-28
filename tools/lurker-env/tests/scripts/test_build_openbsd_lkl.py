@@ -3,14 +3,12 @@
 import hashlib
 import importlib.util
 import io
-import json
 import os
 import platform
 import subprocess
 import sys
 import tarfile
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch

@@ -88,7 +88,7 @@ class LinuxFilesystemTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             key = "a" * 64
-            output = private_directory(root / "cache/prerequisites/linux-filesystem" / key / "output")
+            private_directory(root / "cache/prerequisites/linux-filesystem" / key / "output")
             with patch("lurker_env.environment.linux_filesystem.fingerprint", return_value=(key, {})), \
                  patch("lurker_env.environment.linux_filesystem.observe_installation", return_value=None), \
                  patch("shutil.disk_usage", return_value=SimpleNamespace(free=20 * 1024**3)), \

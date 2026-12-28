@@ -8,11 +8,12 @@ SCRIPT = Path(__file__).parents[1] / "src/builders/build-linux-apfs.py"
 SPEC = importlib.util.spec_from_file_location("build_linux_apfs", SCRIPT)
 APFS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(APFS)
-from lurker_env.common.recipes.linux_experimental import check_module
 
 
 class ApfsBuildTests(unittest.TestCase):
     def test_module_must_match_name_and_exact_release(self):
+        from lurker_env.common.recipes.linux_experimental import check_module
+
         for name, release in (("apfs", "7.3.0"), ("other", "7.3.0-15-generic")):
             with self.subTest(name=name, release=release), \
                  patch.object(APFS.subprocess, "check_output", side_effect=[name, release + " SMP"]), \

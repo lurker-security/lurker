@@ -78,7 +78,6 @@ class FormatterSelectionTests(unittest.TestCase):
                 binary = path / BINARY
                 binary.touch()
                 binary.chmod(0o755)
-            module = "lurker_env.environment.linux_ufs_formatter."
             with patch("lurker_env.common.checks.filesystem_probes.SYSTEM_PATHS", paths), \
                  patch("lurker_env.common.checks.filesystem_probes.trusted_path") as trusted:
                 self.assertEqual(find_formatter(),paths[0]/BINARY)
