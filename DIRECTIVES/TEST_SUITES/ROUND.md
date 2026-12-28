@@ -201,6 +201,14 @@ For a retired CLI vault, verify the original grant, the closed state,
 the retirement record and the current inventory before restoration.
 Do not repeat a completed close or remove an unrelated mount.
 
+For retained V02 CryFS backings on openSUSE NTFS and OpenBSD UFS2,
+match the completed cleanup command, grant, protected fixture receipt
+and original empty mount directory. Require the session and mounts gone.
+Resume only the reference checks and retirement. OpenBSD requires the
+original vnode idle. Linux checks the original autoclearing loop.
+A remount, reuse or unknown reference keeps the lock and backing image.
+Verify the native inventory before restoration.
+
 For Linux R02, check the original Btrfs backing and the private session.
 Use the runtime directory that the CLI selected. Match both process IDs,
 the mount record and both directory identities before normal close.

@@ -115,7 +115,11 @@ def recovery_inputs(target):
                                                mount_home=target.identity.home if target.test_in_home else None)
         return python, installed, package, None, request, before
     if selected == 'V02':
-        python, request, before = backing_inputs(target.owner, cases[selected], evidence)
+        if host == 'opensuse' and '/cryfs/ntfs/' in cases[selected]['key']:
+            from ..directories.retained_backing import backing_retry
+            python, request, before = backing_retry(target, cases[selected], evidence, package['sha256'])
+        else:
+            python, request, before = backing_inputs(target.owner, cases[selected], evidence)
         return python, installed, package, None, request, before
     if selected == 'L02':
         from .linux_cross_mode_recovery import cross_mode_inputs
@@ -222,13 +226,18 @@ def recover_linux(root, site, host):
                     restore_package(target, python, installed, package)
                     atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))
             return target.result
-        if expected is None and result['action'] == 'retire':
+        if expected is None and result['action'] in {'retire', 'resume-ntfs'}:
             from .linux_plain_btrfs import administrator_plain_btrfs_source
             with target.restore(installed) as pending:
                 if pending:
                     backing = result.pop('backing', None)
                     close = result.pop('close', None)
-                    source = administrator_plain_btrfs_source('btrfs' if close else 'zfs')
+                    if result['action'] == 'resume-ntfs':
+                        from ..directories.retained_backing import verify_retirement_grant
+                        verify_retirement_grant(target, result)
+                        source = administrator_plain_btrfs_source('ntfs', native_filesystem='ntfs-3g')
+                    else:
+                        source = administrator_plain_btrfs_source('btrfs' if close else 'zfs')
                     if close:
                         from ..directories.session_program import session_program
                         from .linux_cryfs_recovery import close_folder
