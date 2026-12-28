@@ -211,6 +211,7 @@ def test_inspector_controls_and_abort_confirmation(lab, run):
 
 def test_terminal_reviews_case_output_then_opens_new_retry(lab, run):
     from lurker_test_suites.tui.inspector import CaseLog, Confirm
+    from textual.widgets import RichLog
 
     async def check():
         center = Center(lab.path)
@@ -230,7 +231,9 @@ def test_terminal_reviews_case_output_then_opens_new_retry(lab, run):
             patch.object(
                 center, "detail", side_effect=lambda key: replacement if key == "retry.debian" else failed
             ),
-            patch.object(center, "case_log", return_value="output") as case_log,
+            patch.object(
+                center, "case_log", side_effect=["debian/S01\noutput", "updated", ValueError("changed")]
+            ) as case_log,
             patch.object(center, "control", return_value=[replacement]) as control,
         ):
             async with app.run_test(size=(90, 26)) as pilot:
@@ -238,6 +241,14 @@ def test_terminal_reviews_case_output_then_opens_new_retry(lab, run):
                 await app.workers.wait_for_complete()
                 assert isinstance(app.screen, CaseLog)
                 case_log.assert_called_once_with(failed["id"], "debian/S01")
+                log = app.screen.query_one("#case-log", RichLog)
+                assert [line.text for line in log.lines] == ["output"]
+                await pilot.press("f5")
+                await app.workers.wait_for_complete()
+                assert [line.text for line in log.lines] == ["updated"]
+                await pilot.click("#refresh-log")
+                await app.workers.wait_for_complete()
+                assert not log.lines
                 await pilot.press("escape", "r")
                 assert isinstance(app.screen, Confirm)
                 await pilot.click("#confirm")

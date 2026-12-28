@@ -63,6 +63,8 @@ class Confirm(Popup):
 
 
 class CaseLog(Popup):
+    BINDINGS: ClassVar = [("f5", "reload", "Refresh")]
+
     def __init__(self, job, key):
         super().__init__()
         self.job = job
@@ -75,16 +77,24 @@ class CaseLog(Popup):
             yield Static("Loading verified log…", id="problem")
             with Horizontal(classes="buttons"):
                 yield Button("Esc Back", id="cancel", compact=True)
+                yield Button("F5 Refresh", id="refresh-log", compact=True)
 
-    @work
-    async def on_mount(self):
+    def on_mount(self):
+        self.action_reload()
+
+    @on(Button.Pressed, "#refresh-log")
+    @work(exclusive=True)
+    async def action_reload(self):
+        output = self.query_one("#case-log", RichLog)
+        self.problem("Loading verified log…")
         try:
             data = await asyncio.to_thread(self.app.center.case_log, self.job, self.key)
         except ERRORS as error:
+            output.clear()
             self.problem(error)
             return
-        output = self.query_one("#case-log", RichLog)
-        output.write(text(data))
+        output.clear()
+        output.write(text(data.removeprefix(self.key + "\n")))
         output.focus()
         self.problem("")
 

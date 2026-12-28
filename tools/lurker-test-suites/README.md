@@ -66,7 +66,7 @@ Both interactive clients remember their own theme. Material, Monokai and Solariz
 | Overview | Ctrl+R reviews a run, F2 opens the matrix, F3 opens hosts, F4 changes the theme, F5 refreshes, / searches jobs, Esc clears the search, Enter opens the focused job, Q quits |
 | SSH hosts | A adds, E edits, D removes, Enter opens the job on a reserved host |
 | Matrix | / filters, arrows move, Space toggles a cell, R a row, C a column, A all visible cells, Ctrl+R reviews |
-| Job | L shows the log, C shows cases, Enter opens a case log, D shows details, P pauses or resumes, A aborts, R retries, G collects an interrupted round |
+| Job | L shows the log, C shows cases, Enter opens a case log, F5 reloads the open log, D shows details, P pauses or resumes, A aborts, R retries, G collects an interrupted round |
 | Dialogs | Esc goes back |
 
 ## CLI
