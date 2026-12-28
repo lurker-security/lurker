@@ -20,7 +20,7 @@ FILTERS = {
 }
 
 
-def job_details(job):
+def job_details(job, diagnosis=""):
     def local(key):
         return (
             datetime.fromisoformat(job[key]).astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
@@ -31,6 +31,7 @@ def job_details(job):
     lines = [
         f"{job['host']}   {KINDS[job['kind']]}   {job['status'].title()}",
         job["detail"],
+        *(["", diagnosis] if diagnosis else []),
         "",
         f"SSH target   {job['ssh']}   ({PLATFORMS[job['platform']]})",
         f"Attempt      {job['attempt']}",

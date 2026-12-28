@@ -1,5 +1,7 @@
 """Read the operator-facing checklist for a single completed attempt."""
 
+from textwrap import fill
+
 from lurker_env.common.console import clean
 from lurker_env.common.records import bounded_regular_file, load_json
 from lurker_env.environment.doctor import describe
@@ -41,8 +43,9 @@ def unmet_checks(path, host):
 
 def describe_issues(issues):
     """Render the same findings in the CLI and the text-only terminal dialog."""
-    lines = []
-    for issue in issues:
+    observed = [issue for issue in issues if issue["status"] != "unchecked"]
+    lines = [f"Checks needing attention ({len(observed)})"] if observed else []
+    for issue in observed:
         lines.append(f"{issue['section']} · {issue['name']}  [{issue['status']}]")
         if issue["required"]:
             lines.append("  Required   " + issue["required"])
@@ -50,4 +53,27 @@ def describe_issues(issues):
             lines.append("  Found      " + issue["found"])
         if issue["action"]:
             lines.append("  " + issue["action"])
+    groups = {}
+    for issue in issues:
+        if issue["status"] == "unchecked":
+            key = (issue["section"], issue["required"], issue["action"])
+            groups.setdefault(key, []).append(issue["name"])
+    if groups:
+        if lines:
+            lines.append("")
+        lines.append(f"Unchecked ({len(issues) - len(observed)})")
+        for (section, required, action), names in groups.items():
+            lines.append(f"{section} · {required}" if required else section)
+            lines.append(
+                fill(
+                    ", ".join(names),
+                    width=74,
+                    initial_indent="  ",
+                    subsequent_indent="  ",
+                    break_on_hyphens=False,
+                    break_long_words=False,
+                )
+            )
+            if action:
+                lines.append("  " + action)
     return "\n".join(lines)

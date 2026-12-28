@@ -18,7 +18,8 @@ def attempt(workspace):
     path = operation_root(workspace.site(), job) / "results.json"
     checks = [
         {"section": "Host", "name": "SSH", "status": "ready"},
-        {"section": "Packages", "name": "cmake", "status": "unchecked"},
+        {"section": "Packages", "name": "cmake", "status": "unchecked", "required": "installed"},
+        {"section": "Packages", "name": "ninja", "status": "unchecked", "required": "installed"},
         {
             "section": "Host",
             "name": "git",
@@ -39,7 +40,7 @@ def test_status_only_expands_the_selected_report(workspace, attempt, capsys):
     command = ["status", identifier, "--config", str(workspace.path)]
     assert main(command + ["--json"]) == 0
     (job,) = json.loads(capsys.readouterr().out)
-    assert [issue["name"] for issue in job["issues"]] == ["git", "cmake"]
+    assert [issue["name"] for issue in job["issues"]] == ["git", "cmake", "ninja"]
     assert job["issues"][0]["found"] == "2.3"
     assert "internal" not in job["issues"][0]
     assert main(command) == 0
@@ -53,7 +54,9 @@ def test_terminal_details_include_actions_without_rendering_markup(workspace, at
         async with app.run_test() as pilot:
             await pilot.press("i")
             assert isinstance(app.screen, Info)
-            assert "Checks needing attention (2)" in app.screen.body
+            assert "Checks needing attention (1)" in app.screen.body
+            assert "Unchecked (2)" in app.screen.body and "cmake, ninja" in app.screen.body
+            assert app.screen.body.index("git") < app.screen.body.index("Job ID")
             assert "Check the configured tool path." in app.screen.body
 
     asyncio.run(exercise())

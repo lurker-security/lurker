@@ -289,16 +289,15 @@ class CommandCenter(App):
         job = self.jobs.current_job
         if not job:
             return
-        body = job_details(job)
+        diagnosis = ""
         if job["status"] in RETRYABLE:
             try:
                 issues = await asyncio.to_thread(self.center.issues, job["id"])
             except (OSError, ValueError, KeyError) as error:
-                body += f"\n\nCould not read the checklist. {error}"
+                diagnosis = f"Could not read the checklist. {error}"
             else:
-                if issues:
-                    body += f"\n\nChecks needing attention ({len(issues)})\n" + describe_issues(issues)
-        self.push_screen(Info("Job details", body))
+                diagnosis = describe_issues(issues)
+        self.push_screen(Info("Job details", job_details(job, diagnosis)))
 
     async def action_pause(self):
         job = self.jobs.current_job
