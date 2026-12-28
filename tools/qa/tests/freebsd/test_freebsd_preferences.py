@@ -384,6 +384,52 @@ class FreeBSDPreferencesTests(unittest.TestCase):
             selections.append(selected)
         self.assertEqual(*selections)
 
+    def test_cryfs_normal_reopen_cannot_mask_a_missing_directory_after_worker_loss(self):
+        import errno
+        import os
+        from lurker_lab.suites.cases import Case
+        from lurker_lab.suites.directories.directory_payload_case import execute_directory_payload
+
+        catalog, rows = development_catalog(['freebsd'], '1' * 64, supported_operations('freebsd'), suite='regression')
+        cases = {row['id']: row for row in rows if '/cryfs/ufs2/' in row['key']}
+        normal = cases['R02']['assertions']
+        self.assertLess(normal.index('first-close-exit'), normal.index('second-preferences-match'))
+        self.assertNotIn('fault-target-exited', normal)
+
+        row = cases['R03']
+        sequence = ['write-payload-sync-payload-directory', 'write-payload-sync-mount-root',
+                    'write-payload-phase-complete', 'fault-target-exited', 'fault-close-reported',
+                    'fault-session-removed', 'append-mount-identified', 'append-payload-open-directory',
+                    'append-payload-append-page-txt']
+        self.assertEqual([name for name in row['assertions'] if name in sequence], sequence)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        recipe = catalog['recipes'][row['recipe_sha256']]
+        case = Case({'schema': 3, 'round': 'control'}, row, recipe, '1' * 64, root / 'facts', root / 'work', '2' * 64)
+        for check in recipe['assertions']:
+            if check['id'] == 'append-payload-pinned-inputs':
+                break
+            case.check(check['id'], check['expected'])
+
+        mount = {'mount_id': 'reopened'}
+        actions = [dict(id='pinned-inputs', status='PASS', mount_before=mount, mount_after=mount),
+                   dict(id='open-directory', status='FAIL', mount_before=mount, errno=errno.ENOENT)]
+        owner = dict(uid=os.getuid(), gid=os.getgid())
+        receipt = dict(**owner, phase='append', mount=mount, actions=actions, status='FAIL', first_failure='open-directory')
+        log = case.work / 'payload-result'
+        log.write_text(json.dumps(dict(**owner, schema=1, pid=34, receipt=receipt)))
+        case.operation = Mock(return_value=dict(status='completed', exit=1, process={'pid': 34}, log=log))
+        life = Mock(case=case, identity=SimpleNamespace(**owner))
+        life.inputs.tools = {'python': 'python'}
+        life.payload_request.return_value = {}
+        with self.assertRaises(CaseFailed):
+            execute_directory_payload(life, 'append', mount)
+        case.cleanup = 'clean'
+        result = case.finish()
+        self.assertEqual((result['status'], result['reason']), ('FAIL', 'assertion'))
+        self.assertEqual(result['steps'][-1]['id'], 'append-payload-open-directory')
+        evidence = json.loads((case.result_root / result['evidence'][-1]).read_text())
+        self.assertEqual(evidence['receipt']['actions'][-1]['errno'], errno.ENOENT)
+
     def test_supported_session_record_forms_bind_the_original_native_mount(self):
         expected = {'source': 'lurker-directory-engine', 'mountpoint': '/owned/case/payload/mount',
                     'mount_id': 'fsid:0102030405060708', 'filesystem': 'fusefs'}
