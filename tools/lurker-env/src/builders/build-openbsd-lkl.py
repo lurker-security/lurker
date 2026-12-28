@@ -120,20 +120,23 @@ def patched_inputs(archive, patch, expected):
             while index < len(lines) and not lines[index].startswith((b"@@ ", b"--- ")):
                 if lines[index][:1] not in (b" ", b"+", b"-"):
                     raise RuntimeError("Invalid host patch content")
-                body.append(lines[index]); index += 1
+                body.append(lines[index])
+                index += 1
             before = b"".join(line[1:] for line in body if line[:1] in (b" ", b"-"))
             after = b"".join(line[1:] for line in body if line[:1] in (b" ", b"+"))
             if len(before.splitlines()) != int(header.group(2) or 1) or len(after.splitlines()) != int(header.group(4) or 1):
                 raise RuntimeError("Host patch hunk count mismatch")
             hunks.append((before, after))
-        if not hunks: raise RuntimeError("Empty host patch file")
+        if not hunks:
+            raise RuntimeError("Empty host patch file")
         chunks.append((name, hunks))
     wanted = {f"linux-{REVISION}/" + name: name for name, _ in chunks}
     originals = {}
     with tarfile.open(archive, "r|*") as tar:
         for member in tar:
             if member.name in wanted:
-                if not member.isfile(): raise RuntimeError("Host patch input is not regular")
+                if not member.isfile():
+                    raise RuntimeError("Host patch input is not regular")
                 originals[wanted[member.name]] = tar.extractfile(member).read()
     if set(originals) != set(wanted.values()):
         raise RuntimeError("Missing host patch source input")
@@ -190,7 +193,8 @@ def prepare(work, adapted=False):
             for name, contents in overrides.items():
                 path = source / name
                 temporary = path.with_name(path.name + ".openbsd-new")
-                with temporary.open("xb") as output: output.write(contents)
+                with temporary.open("xb") as output:
+                    output.write(contents)
                 temporary.replace(path)
             for name in ("openbsd-timer.h", "openbsd-memory.h"):
                 path = source / "tools/lkl/lib" / name
@@ -212,9 +216,11 @@ def native_overlay(work):
     target = overlay / source.name
     if target.is_symlink() or (target.exists() and digest(target) != digest(source)):
         raise RuntimeError("Changed native byteswap overlay; retained")
-    if not target.exists(): shutil.copyfile(source, target)
+    if not target.exists():
+        shutil.copyfile(source, target)
     header = work / "glibc-elf.h"
-    if header.is_symlink(): raise RuntimeError("ELF input cache cannot be a symlink")
+    if header.is_symlink():
+        raise RuntimeError("ELF input cache cannot be a symlink")
     if not header.exists():
         temporary = header.with_suffix(".partial")
         with temporary.open("xb") as output:
@@ -223,11 +229,13 @@ def native_overlay(work):
         if digest(temporary) != ELF_HEADER_SHA256:
             raise RuntimeError("ELF input hash mismatch; partial retained")
         temporary.rename(header)
-    if digest(header) != ELF_HEADER_SHA256: raise RuntimeError("ELF input cache hash mismatch")
+    if digest(header) != ELF_HEADER_SHA256:
+        raise RuntimeError("ELF input cache hash mismatch")
     target = overlay / "elf.h"
     if target.is_symlink() or (target.exists() and digest(target) != ELF_HEADER_SHA256):
         raise RuntimeError("Changed ELF include overlay; retained")
-    if not target.exists(): shutil.copyfile(header, target)
+    if not target.exists():
+        shutil.copyfile(header, target)
     return overlay
 
 

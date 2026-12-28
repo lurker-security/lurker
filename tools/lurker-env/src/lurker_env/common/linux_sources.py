@@ -51,7 +51,8 @@ GENERATED_INPUTS = {
 }
 
 def generated_input(name, relative):
-    if relative in GENERATED_INPUTS.get(name, set()): return True
+    if relative in GENERATED_INPUTS.get(name, set()):
+        return True
     return name == 'lkl' and relative.startswith(('tools/lkl/include/lkl/', 'include/generated/',
            'arch/lkl/include/generated/', '.checked-atomic-', '.tmp_vmlinux'))
 
@@ -104,7 +105,8 @@ def verify_source_cache(name, source, archive, patches):
                 with actual.open('rb') as stream:
                     valid = hashlib.file_digest(stream, 'sha256').hexdigest() == expected
         manifest[relative] = {kind: expected}
-        if not valid and len(mismatches) < 10: mismatches.append(relative)
+        if not valid and len(mismatches) < 10:
+            mismatches.append(relative)
     with tempfile.TemporaryDirectory(prefix='lurker-source-verify-', dir=archive.parent) as directory:
         expected_root = Path(directory)
         top = None
@@ -113,10 +115,14 @@ def verify_source_cache(name, source, archive, patches):
                 parts = Path(member.name).parts
                 if not parts or Path(member.name).is_absolute() or '..' in parts:
                     raise RuntimeError('Unsafe pinned archive path')
-                if top is None: top = parts[0]
-                if parts[0] != top: raise RuntimeError('Pinned archive has multiple source roots')
-                if len(parts) == 1: continue
-                relative = Path(*parts[1:]); key = relative.as_posix()
+                if top is None:
+                    top = parts[0]
+                if parts[0] != top:
+                    raise RuntimeError('Pinned archive has multiple source roots')
+                if len(parts) == 1:
+                    continue
+                relative = Path(*parts[1:])
+                key = relative.as_posix()
                 if member.isdir():
                     actual = source / relative
                     if not actual.exists() and not actual.is_symlink():
@@ -125,18 +131,22 @@ def verify_source_cache(name, source, archive, patches):
                         mismatches.append(key)
                 elif member.issym():
                     if key in affected:
-                        target = expected_root / relative; target.parent.mkdir(parents=True, exist_ok=True)
+                        target = expected_root / relative
+                        target.parent.mkdir(parents=True, exist_ok=True)
                         target.symlink_to(member.linkname)
                     else:
                         compare(key, member.linkname, 'link')
                 elif member.isfile():
                     stream = tar.extractfile(member)
                     if key in affected:
-                        target = expected_root / relative; target.parent.mkdir(parents=True, exist_ok=True)
-                        with target.open('wb') as output: shutil.copyfileobj(stream, output)
+                        target = expected_root / relative
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        with target.open('wb') as output:
+                            shutil.copyfileobj(stream, output)
                     else:
                         compare(key, hashlib.file_digest(stream, 'sha256').hexdigest())
-                else: raise RuntimeError('Unsupported pinned source archive member')
+                else:
+                    raise RuntimeError('Unsupported pinned source archive member')
         for patch in patches:
             applied = subprocess.run(['patch', '-p1', '--forward', '--force', '--batch', '--fuzz=0',
                                       '--no-backup-if-mismatch', '-i', str(patch.resolve())],
@@ -146,9 +156,12 @@ def verify_source_cache(name, source, archive, patches):
                                    + applied.stdout.decode(errors='replace')[-2000:])
         for key in affected:
             expected = expected_root / key
-            if expected.is_symlink(): compare(key, os.readlink(expected), 'link')
-            elif expected.is_file(): compare(key, hashlib.sha256(expected.read_bytes()).hexdigest())
-            else: compare(key, True, 'deleted')
+            if expected.is_symlink():
+                compare(key, os.readlink(expected), 'link')
+            elif expected.is_file():
+                compare(key, hashlib.sha256(expected.read_bytes()).hexdigest())
+            else:
+                compare(key, True, 'deleted')
     # GNU patch removes an empty parent after deleting its last file.
     for directory in missing_directories:
         members = [entry for key, entry in manifest.items() if key.startswith(directory + '/')]
@@ -156,9 +169,11 @@ def verify_source_cache(name, source, archive, patches):
             mismatches.append(directory)
     source_suffixes = {'.c', '.cc', '.cpp', '.cxx', '.h', '.hpp', '.hxx', '.S', '.s', '.asm', '.inc', '.py', '.sh', '.pl', '.in'}
     for actual in source.rglob('*'):
-        if not (actual.is_file() or actual.is_symlink()): continue
+        if not (actual.is_file() or actual.is_symlink()):
+            continue
         relative = actual.relative_to(source).as_posix()
-        if relative in manifest or generated_input(name, relative): continue
+        if relative in manifest or generated_input(name, relative):
+            continue
         if (actual.suffix in source_suffixes or actual.name.startswith(('Makefile', 'Kconfig')) or actual.name == 'Kbuild') and len(mismatches) < 10:
             mismatches.append(relative + ' (unexpected source input)')
     if mismatches:

@@ -18,7 +18,8 @@ spec.loader.exec_module(host)
 
 class RetainedHostDriver(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(); self.addCleanup(temporary.cleanup)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
         self.output = Path(temporary.name)
         builder = host.source_builder()
         (self.output / 'lurker-fs').write_bytes(b'unchanged native filesystem helper')
@@ -47,14 +48,18 @@ class RetainedHostDriver(unittest.TestCase):
             host.verify_output(self.output)
 
     def test_wrong_protocol_config_and_unsafe_inventory_are_rejected(self):
-        self.manifest['protocol'] = 3; self.write_manifest()
+        self.manifest['protocol'] = 3
+        self.write_manifest()
         with self.assertRaisesRegex(RuntimeError, 'identity differs'):
             host.verify_output(self.output)
-        self.manifest['protocol'] = 5; self.write_manifest()
-        self.manifest['config_sha256'] = 'f' * 64; self.write_manifest()
+        self.manifest['protocol'] = 5
+        self.write_manifest()
+        self.manifest['config_sha256'] = 'f' * 64
+        self.write_manifest()
         with self.assertRaisesRegex(RuntimeError, 'config/source verification differs'):
             host.verify_output(self.output)
-        self.manifest['files'] = {'../escape': {'sha256': '0' * 64}}; self.write_manifest()
+        self.manifest['files'] = {'../escape': {'sha256': '0' * 64}}
+        self.write_manifest()
         with self.assertRaisesRegex(RuntimeError, 'Unsafe'):
             host.verify_output(self.output)
 

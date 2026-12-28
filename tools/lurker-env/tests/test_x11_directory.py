@@ -9,7 +9,8 @@ from lurker_env.environment import x11_directory
 
 class X11DirectoryControls(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(); self.addCleanup(temporary.cleanup)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
     def test_missing_directory_is_reported_without_mutation(self):
@@ -27,8 +28,10 @@ class X11DirectoryControls(unittest.TestCase):
             self.assertNotEqual(x11_directory.snapshot(), x11_directory.EXPECTED)
 
     def test_symlink_or_login_user_owner_cannot_be_reported_as_ready(self):
-        directory = self.root/'directory'; directory.mkdir(mode=0o1777)
-        link = self.root/'link'; link.symlink_to(directory)
+        directory = self.root/'directory'
+        directory.mkdir(mode=0o1777)
+        link = self.root/'link'
+        link.symlink_to(directory)
         for path in (directory, link):
             with patch.object(x11_directory, 'DIRECTORY', path):
                 value = x11_directory.snapshot()

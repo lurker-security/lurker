@@ -151,7 +151,8 @@ class WorkerTests(unittest.TestCase):
             result = execute(request, root)
             prepare.assert_called_once_with()
             capability = next(row for row in result['receipt']['capabilities'] if row['id'] == 'setting.dragonfly.x11-directory')
-            self.assertEqual(capability['status'], 'ready'); self.assertEqual(capability['observed'], x11_directory.EXPECTED)
+            self.assertEqual(capability['status'], 'ready')
+            self.assertEqual(capability['observed'], x11_directory.EXPECTED)
             capability = next(row for row in result['receipt']['capabilities'] if row['id'] == 'setting.dragonfly.device-mapper')
             self.assertEqual(capability['status'], 'ready')
 

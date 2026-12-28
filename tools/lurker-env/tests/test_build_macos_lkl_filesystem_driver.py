@@ -86,39 +86,48 @@ class ReleasedInputs(unittest.TestCase):
 
     def test_wrong_source_commit(self):
         self.value["lkl_commit"] = "0" * 40
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_wrong_release_tree(self):
         self.value["verified_git_tree"] = "0" * 40
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_changed_library(self):
         self.library.write_bytes(b"different archive marker")
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_extra_exported_header(self):
         (self.include / "extra.h").write_text("unreviewed")
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_changed_exported_header(self):
         (self.include / "lkl.h").write_text("changed")
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_changed_released_profile(self):
         (self.profile / "kernel.config").write_text("changed")
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_changed_host_link_input(self):
         (self.source / "tools/lkl/darwin/build.py").write_text("changed")
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_no_unreviewed_source_paths(self):
         self.value["post_patch_sha256"]["../../outside"] = "0" * 64
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
     def test_profile_change_is_not_unchanged(self):
         self.value["unchanged_profile"] = False
-        with self.assertRaises(ValueError): self.verify()
+        with self.assertRaises(ValueError):
+            self.verify()
 
 
 if __name__ == "__main__":
