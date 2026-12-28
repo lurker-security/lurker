@@ -29,6 +29,16 @@ For V01, check owner access and unrelated-user denial on each open.
 Require mode 0700 for the root and payload directory. Require mode 0600
 for the test page. NTFS-3G can also report mode 0700 for that file.
 
+For V02 on NTFS-3G, wait up to two seconds after ordinary unmount for
+the original autoclearing loop to release the image. Match the backing
+device, inode and full loop identity on each poll. Never force a detach.
+Check all loop and process references, then recheck the loop, machine
+lock, image identity and original empty, unmounted directory before
+removal. Retain the fixture on timeout, reuse or any uncertain result.
+Resume retirement only when the saved ready observation matches the
+protected mount record and the mount is absent. Recovery never unmounts
+a replacement. A repeated request verifies the existing retirement receipt.
+
 For [experimental writes](../../SPECS/CATALOGS/FILESYSTEMS.md#experimental-paths),
 use disposable file images. Apply V01 with the kernel
 backends and V02 on plain backing only where the release enables UFS1,

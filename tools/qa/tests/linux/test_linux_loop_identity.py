@@ -1,5 +1,6 @@
 """Kernel-ABI and source-admission controls; synthetic loop descriptors are not qualification."""
 
+import errno
 import json
 import os
 from pathlib import Path
@@ -86,7 +87,7 @@ class LinuxLoopDescriptorControls(unittest.TestCase):
         self.block=SimpleNamespace(st_mode=stat.S_IFBLK|0o660,st_dev=6,st_ino=91,st_rdev=os.makedev(7,8))
         def opening(path,flags,*args,**kwargs):
             if path=='loop8' and 'dir_fd' in kwargs:
-                self.fd=real_open('/dev/null',os.O_RDONLY);return self.fd
+                self.fd=real_open(self.image,os.O_RDONLY);return self.fd
             return real_open(path,flags,*args,**kwargs)
         def ioctl(fd,operation,buffer,mutate):
             self.assertEqual((fd,mutate),(self.fd,True))
@@ -111,6 +112,39 @@ class LinuxLoopDescriptorControls(unittest.TestCase):
                          (self.expected['device'],self.expected['inode']))
         self.assertEqual((result['readonly'],result['autoclear']),(False,True))
         self.assertEqual(self.guard.call_count,2)
+
+    def test_only_retirement_accepts_a_stably_unbound_loop(self):
+        for code in (errno.ENXIO, errno.ENODEV):
+            with patch('fcntl.ioctl', side_effect=OSError(code, 'unbound')) as ioctl:
+                with self.assertRaises(OSError):
+                    observe_linux_loop(self.request)
+                ioctl.reset_mock()
+                self.assertIsNone(observe_linux_loop(self.request, allow_unbound=True))
+                self.assertEqual([call.args[1] for call in ioctl.call_args_list], [0x4c05, 0x4c05])
+        with patch('fcntl.ioctl', side_effect=OSError(errno.EIO, 'unavailable')), self.assertRaises(OSError):
+            observe_linux_loop(self.request, allow_unbound=True)
+        with patch('fcntl.ioctl', side_effect=[OSError(errno.ENXIO, 'unbound'), 0]), self.assertRaises(ValueError):
+            observe_linux_loop(self.request, allow_unbound=True)
+
+    def test_missing_loop_node_also_requires_absence_from_the_kernel_inventory(self):
+        opening, lookup = os.open, os.lstat
+        def missing_loop(path, *args, **kwargs):
+            if path == 'loop8':
+                raise FileNotFoundError(path)
+            return opening(path, *args, **kwargs)
+
+        def missing_entry(path, *args, **kwargs):
+            if path == Path('/sys/class/block/loop8'):
+                raise FileNotFoundError(path)
+            return lookup(path, *args, **kwargs)
+
+        with patch('os.open', side_effect=missing_loop):
+            with patch('os.lstat', return_value=self.block), self.assertRaises(FileNotFoundError):
+                observe_linux_loop(self.request, allow_unbound=True)
+            with patch('os.lstat', side_effect=missing_entry):
+                with self.assertRaises(FileNotFoundError):
+                    observe_linux_loop(self.request)
+                self.assertIsNone(observe_linux_loop(self.request, allow_unbound=True))
 
     def test_foreign_backing_inode_geometry_and_kernel_access_conflicts_refuse(self):
         for changes in ({'offset':512},{'limit':1024},{'number':9}):
