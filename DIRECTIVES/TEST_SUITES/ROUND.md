@@ -172,6 +172,12 @@ the original formatter handle, boot ID, process ID and start time.
 Require proof that the formatter exited. An active process, a zombie or
 a second process for initialization prevents this release.
 
+On Arch Linux, an INCOMPLETE host result can identify an E09 OpenSSL
+decrypt refusal whose observation timed out. Match the original grant,
+command, withheld logs and late receipt. Require an on-time refusal,
+no prompt, terminal EOF and both original processes gone before restoration.
+Check again before releasing the private files. Keep the script error.
+
 For a retained S03 create, match the original grant and terminal records.
 Check all three process identities before and after native release.
 Require an empty fixture and the original inventory. Do not send a signal

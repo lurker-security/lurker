@@ -92,7 +92,8 @@ class RetainedHost:
 
     grants = ()
 
-    def __init__(self, root, site, host_id, *, after_boot=False, allow_failed_install=False):
+    def __init__(self, root, site, host_id, *, after_boot=False, allow_failed_install=False,
+                 allow_incomplete_case=False):
         frozen = verify_archive(root)
         plan, sha = frozen['plan'], frozen['plan_sha256']
         identifier = plan['round']
@@ -105,10 +106,12 @@ class RetainedHost:
         manifest = digest(collection['manifest_sha256'])
         stopped = after_boot and state['status'] == 'stopped' and state['lock_retained'] is True
         self.failed_install = (allow_failed_install and not after_boot and state['result']['status'] == 'INCOMPLETE')
+        self.incomplete_case = (allow_incomplete_case and not after_boot and not self.failed_install
+                                and state['result']['status'] == 'INCOMPLETE')
         if not stopped:
             result = state['result']
             if (state['status'] != 'terminal' or result['lock_retained'] is not True
-                    or (result['status'] != 'FAIL' and not self.failed_install)
+                    or (result['status'] != 'FAIL' and not self.failed_install and not self.incomplete_case)
                     or result['round'] != identifier or result['host'] != host_id or result['manifest_sha256'] != manifest
                     or dispatch['job_root'] != state['root']):
                 raise ValueError('The terminal result differs from the collection.')
