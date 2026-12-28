@@ -81,7 +81,7 @@ public final class Main {
                     System.out.println("{\"protocol\":1,\"status\":\"initialized\"}");
                 } else {
                     if (managedDirectory == null) mount(Path.of(args[1]), Path.of(args[2]), password, readonly, fenced);
-                    else mountManaged(Path.of(args[1]), Path.of(args[2]), password, readonly, managedDirectory);
+                    else mountManaged(Path.of(args[1]), Path.of(args[2]), password, readonly, managedDirectory, System.out);
                 }
             } finally {
                 Arrays.fill(password, '\0');
@@ -268,8 +268,8 @@ public final class Main {
         if (interrupted) Thread.currentThread().interrupt();
     }
 
-    private static void mountManaged(Path vault, Path point, char[] password, boolean readonly,
-                                     Path sessionDirectory) throws Exception {
+    static void mountManaged(Path vault, Path point, char[] password, boolean readonly,
+                             Path sessionDirectory, PrintStream out) throws Exception {
         validateMountpoint(point, false);
         String token = readManagedToken();
         var owner = sessionDirectory.getFileSystem().getUserPrincipalLookupService()
@@ -292,13 +292,18 @@ public final class Main {
             if (readonly) flags += " -oro";
             builder.setMountFlags(flags);
             attached = true;
-            runManaged(control, closer, fs, retrySafe, builder::mount, password, System.out, System.err);
+            runManaged(control, closer, fs, retrySafe, builder::mount, password, out, System.err);
         } finally {
             // Before attachment no native mount has been attempted. After it,
             // runManaged is the sole disposer, including failed startup.
             if (!attached) {
                 try { if (fs != null) fs.close(); }
                 finally { control.close(); }
+                // The socket may already have disappeared from the client's
+                // point of view. Report only a completed pre-mount rollback.
+                out.println(fs == null ? "{\"protocol\":1,\"status\":\"unlock-failed\"}"
+                        : "{\"protocol\":1,\"status\":\"prepare-failed\"}");
+                out.flush();
             }
         }
     }

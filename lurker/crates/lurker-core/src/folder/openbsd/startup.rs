@@ -44,6 +44,7 @@ pub(super) fn before_launch(dir: &Path, stage: &str, errno: Option<i32>) -> AppR
             code: None,
             signal: None,
             closed_ack: false,
+            managed_failure: None,
             diagnostic: format!("LURKER_CRYFS_FAILURE {stage} {}", errno.unwrap_or_default()),
         },
     )
@@ -74,6 +75,7 @@ pub(super) fn early_exit(dir: &Path, child: &mut Child, secret: &[u8]) -> AppRes
             code: status.code(),
             signal: status.signal(),
             closed_ack: false,
+            managed_failure: None,
             diagnostic,
         },
     )
@@ -209,6 +211,7 @@ mod tests {
                     code,
                     signal,
                     closed_ack: false,
+                    managed_failure: None,
                     diagnostic: diagnostic.into(),
                 },
             )

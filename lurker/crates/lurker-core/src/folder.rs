@@ -27,6 +27,8 @@ mod managed;
 mod managed_crash;
 #[path = "folder/fence.rs"]
 mod fence;
+#[cfg(any(target_os = "freebsd", all(test, target_os = "linux")))]
+mod managed_startup;
 #[cfg(target_os = "netbsd")]
 mod netbsd_process;
 #[cfg(target_os = "openbsd")]
@@ -1425,6 +1427,10 @@ fn mount_inner(
     #[cfg(not(any(target_os = "netbsd", target_os = "openbsd")))]
     { session.supervisor = process_identity(child.id()); }
     save(&dir, &session)?;
+    #[cfg(target_os = "freebsd")]
+    let mut managed_start = session.managed.as_ref().map(|lease| {
+        managed_startup::Startup::new(&dir, lease, session.managed_underlay.as_ref())
+    }).transpose()?;
     send(&mut child, &secret)?;
     let started = Instant::now();
     loop {
@@ -1435,17 +1441,18 @@ fn mount_inner(
             }
         }
         #[cfg(target_os = "freebsd")]
-        if let (Some(lease), Some(process)) = (&session.managed, &session.process) {
-            if managed::endpoint_published(&dir)?
-                && managed::request(&dir, lease, process, managed::Command::Status)? == managed::State::Retained {
-                return Err(AppError::new("Cryptomator startup retained its resources; explicitly close this source before retrying."));
-            }
-        }
+        let inspect_mount = match &mut managed_start {
+            Some(start) => start.ready(session.process.as_ref())?,
+            None => true,
+        };
+        #[cfg(not(target_os = "freebsd"))]
+        let inspect_mount = true;
         #[cfg(target_os = "dragonfly")]
         if let Some(row) = dragonfly::observation(&dir, &session)? {
             session.mountpoint = row.target;
         }
-        if let Some(identity) = session_mount_observation(&dir, &session)? {
+        let mount = if inspect_mount { session_mount_observation(&dir, &session)? } else { None };
+        if let Some(identity) = mount {
             if session.process.is_none() {
                 return Err(AppError::new("Mounted backend identity unavailable; session retained."));
             }
@@ -1495,6 +1502,10 @@ fn mount_inner(
             .try_wait()
             .map_err(|e| AppError::io("Cannot monitor directory backend", e))?
         {
+            #[cfg(target_os = "freebsd")]
+            if let Some(start) = managed_start {
+                return start.failed(&session, child.id(), status, || session_mount_observation(&dir, &session));
+            }
             #[cfg(target_os = "openbsd")]
             let status = format!("supervisor {status}");
             #[cfg(target_os = "openbsd")]
@@ -2008,7 +2019,7 @@ mod tests {
         assert!(child.wait().unwrap().success());
         result.unwrap();
     }
-    fn snapshot_record() -> Session {
+    pub(super) fn snapshot_record() -> Session {
         Session {
             schema: SCHEMA,
             backend: VolumeType::Gocryptfs,

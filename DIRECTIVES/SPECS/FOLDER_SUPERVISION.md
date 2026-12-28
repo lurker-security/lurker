@@ -28,6 +28,15 @@ Missing fields remain unknown or unavailable. An errno observed on return
 from FUSE can reflect cleanup and does not identify the failed syscall.
 Backend output, paths and exception text stay out of the startup message.
 
+On FreeBSD the Cryptomator control socket can close while Open waits for
+the vault to unlock. Open keeps checking the supervisor until the startup
+deadline. It reports a failed unlock or provider setup and removes only its
+own journal when the adapter confirms rollback before a mount attempt, the
+worker exits with code 1 and the supervisor exits successfully. Both processes
+must be gone, the socket must refuse connections, the source must be unchanged
+and the original empty mountpoint must be visible. Any mount evidence,
+missing confirmation or uncertain identity preserves the journal.
+
 Unmount first verifies the recorded source, mount and process identities. A busy
 mount or live backend preserves its active session. A normal close requires an
 actual successful engine exit. The Cryptomator helper additionally emits a

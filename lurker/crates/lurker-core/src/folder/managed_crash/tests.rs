@@ -156,6 +156,19 @@ fn only_a_confirmed_crash_of_the_published_mounted_worker_qualifies() {
         .unwrap();
         f.refuse(vec![f.row()]);
     }
+    // A pre-attachment failure contradicts the mounted worker's ready record.
+    for failure in ["unlock", "prepare"] {
+        supervisor::write_record(
+            &f.dir,
+            "backend-result.json",
+            &json!({
+                "code": 1, "signal": null, "closed_ack": false,
+                "managed_failure": failure, "diagnostic": ""
+            }),
+        )
+        .unwrap();
+        f.refuse(vec![f.row()]);
+    }
     for name in [
         "backend-ready.json",
         "backend-result.json",
