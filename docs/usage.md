@@ -580,11 +580,11 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 | [lurker/crates/](../lurker/crates/) | Shared Rust core, CLI, desktop helper and desktop application. `lurker/crates/lurker-desktop/ui/` contains the Slint theme, fonts and icons. |
 | [assets/](../assets/) | Master artwork in `branding/`, design references in `design/`, README images in `readme/` and installer artwork in `linux/` and `macos/` |
 | [lurker/native/](../lurker/native/) | OS-specific adapters, shared patches and headers in `shared/`, directory engines in `folder/` |
-| [tools/](../tools/) | `./tools/environment/lurker_env.py`, `./tools/build/lurker_build.py` and `./tools/qa/lurker_test.py` share one private [site configuration](../tools/conf/site.toml.example) |
+| [tools/](../tools/) | Environment Setup and Build share a private [site configuration](../tools/conf/site.toml.example) |
 | [tools/common/](../tools/common/) | Shared SSH transport, site configuration, package formats and worker archive support |
 | [tools/environment/](../tools/environment/) | Host preparation and prerequisite builders |
 | [tools/build/](../tools/build/) | Source checks, private backends and packaging |
-| [tools/qa/](../tools/qa/) | Package tests, [case descriptions](../tools/qa/src/planning/inventory.json), [fixtures](../tools/qa/fixtures/) and [templates](../tools/qa/templates/) |
+| [tools/lurker-test-suites/](../tools/lurker-test-suites/) | Package tests, [case descriptions](../tools/lurker-test-suites/src/lurker_lab/suites/planning/inventory.json), [fixtures](../tools/lurker-test-suites/fixtures/) and [templates](../tools/lurker-test-suites/templates/) |
 | `DIRECTIVES/` | Markdown instructions, specifications, open plans and roadmap |
 | [docs/qa/](qa/) | Generated [test case inventory](qa/TEST_CASES.html) |
 | [docs/research/](research/) | Engineering studies and inactive source and patch samples |
@@ -595,13 +595,15 @@ LUKS covers LUKS1 and LUKS2. VC = VeraCrypt · Apple = Apple Encryption · CRYPT
 
 Use Python 3.11 or later with the dependencies in [tools/pyproject.toml](../tools/pyproject.toml).
 Copy `tools/conf/site.toml.example` to `tools/conf/site.toml` and set the eleven SSH aliases.
-All three tools use this private file by default. Use `--config PATH` to override it.
+Test Suites have [separate dependencies](../tools/lurker-test-suites/pyproject.toml)
+and use `tools/lurker-test-suites/conf/site.toml`. Copy the same site settings there
+to test those hosts. Use `--config PATH` to override either default.
 Run each launcher from the repository root. These commands show the available options without contacting any hosts.
 
 ```sh
 ./tools/environment/lurker_env.py --help
 ./tools/build/lurker_build.py --help
-./tools/qa/lurker_test.py --help
+./tools/lurker-test-suites/lurker_test.py --help
 ```
 
 Setup prepares the hosts.

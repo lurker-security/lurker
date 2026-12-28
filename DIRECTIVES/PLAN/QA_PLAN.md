@@ -100,7 +100,7 @@ See revision `8db0ad243` for the earlier checks.
 
 ## Development
 
-- [x] Check that `tools/conf/test-modules.toml` disables experimental
+- [x] Check that `tools/lurker-test-suites/conf/test-modules.toml` disables experimental
   filesystems.
 - [x] Check CLI help, passphrase generation, Linux FAT32 in each mode,
   BSD mount path lengths and independent macOS M05 selection.

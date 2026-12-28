@@ -36,7 +36,7 @@
 1. Compare all planned keys and counts with `results.json`. Check the two
    host operations separately. Check each host total and their sum.
 2. Verify a separate copy of each host package and of the coordinator
-   package with `./tools/qa/lurker_test.py verify-report DIRECTORY`. Compare each accepted
+   package with `./tools/lurker-test-suites/lurker_test.py verify-report DIRECTORY`. Compare each accepted
    host directory with the original. Check the local links and case logs.
 3. Replay the snapshot from the archive with the original tool version.
    Require identical bytes. Check a missing log, a changed observation, an extra

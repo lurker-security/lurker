@@ -1,8 +1,8 @@
 # Test implementation
 
-The [Test Executor](../../tools/qa/src/executor.py) runs the selected
-cases. The [planner](../../tools/qa/src/planning/) defines the case keys
-and expected results. The executor starts the [native helpers](../../tools/qa/src/native/)
+The [Test Executor](../../tools/lurker-test-suites/src/lurker_lab/suites/executor.py) runs the selected
+cases. The [planner](../../tools/lurker-test-suites/src/lurker_lab/suites/planning/) defines the case keys
+and expected results. The executor starts the [native helpers](../../tools/lurker-test-suites/src/lurker_lab/suites/native/)
 from the worker archive. Use [the QA launcher](README.md) to run the cases.
 
 Build owns the Linux Cargo launchers and the optional DragonFly CryFS and macOS FUSE-T checks in `tools/build/standalone/`.

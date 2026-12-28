@@ -38,7 +38,7 @@ Use the assigned physical Mac. Check the current tools, drivers, permissions and
 Use the QA checkout and the site's macOS SSH configuration.
 
 ```sh
-./tools/qa/lurker_test.py pilot --build BUILD_ID --host macos --suite macos-images --case M01
+./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host macos --suite macos-images --case M01
 ```
 
 The pilot uses the supplied DMG, verifies the installed app, runs two M01 cases, and restores the initial package state.

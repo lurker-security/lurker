@@ -12,7 +12,7 @@ from .assets import ASSETS, source_path
 
 def tools_identity(owner=None):
     """Verify an installed archive or the checkout sources used by one tool."""
-    if owner not in (None, "environment", "build", "qa"):
+    if owner not in (None, "environment", "build"):
         raise ValueError("unknown development tool")
     embedded = files("lurker_lab").joinpath("_build.json")
     if embedded.is_file():
@@ -31,7 +31,7 @@ def tools_identity(owner=None):
     try:
         root = subprocess.check_output(["git", "-C", str(package), "rev-parse", "--show-toplevel"], text=True).strip()
         roots = {str(path.relative_to(root)): name for name, path in package_roots(package, owner).items()}
-        assets = ASSETS if owner in (None, "qa") else {}
+        assets = ASSETS if owner is None else {}
         dirty = subprocess.check_output(["git", "-C", root, "status", "--porcelain", "--", *roots, *assets.values()], text=True)
         if dirty:
             raise ValueError("commit the tool sources before dispatch")

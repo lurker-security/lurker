@@ -1,6 +1,6 @@
 # Test report
 
-Scripts classify each planned key and render the [product template](../../tools/qa/templates/product-report.html.j2).
+Scripts classify each planned key and render the [product template](../../tools/lurker-test-suites/templates/product-report.html.j2).
 Use the template, labels, recipes, inputs and host list from the frozen plan.
 Use the times in the records. The same inputs and tool revision must produce
 the same bytes. Do not use a model, an operator assessment or a Build verdict.
@@ -75,7 +75,7 @@ empty product selection gives `INCOMPLETE`. All other completed runs give
 
 ## Check a copy
 
-Run `./tools/qa/lurker_test.py verify-report DIRECTORY` on either a host report or a
+Run `./tools/lurker-test-suites/lurker_test.py verify-report DIRECTORY` on either a host report or a
 coordinator report. The command reads only the package. It checks the file
 list, digests, counts, host and case links and evidence paths.
 It also verifies any images in older report packages.
@@ -88,7 +88,7 @@ Use the original tool revision and the directory that contains the round.
 For example, run this command from the coordinator.
 
 ```bash
-./tools/qa/lurker_test.py report --output-root OUTPUT_ROOT/test/rounds --round ROUND_ID --revision 1
+./tools/lurker-test-suites/lurker_test.py report --output-root OUTPUT_ROOT/test/rounds --round ROUND_ID --revision 1
 ```
 
 The command regenerates the snapshot offline and compares each file with

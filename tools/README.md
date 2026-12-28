@@ -6,7 +6,7 @@ Run **three independent tools** from the coordinator. Start with the command tha
 | --- | --- | --- |
 | [`./tools/environment/lurker_env.py`](#environment-setup) | Check or prepare the build hosts | Readiness checklist and development checkouts |
 | [`./tools/build/lurker_build.py`](#build) | Build a committed revision on each target | Native packages, manifest and build report |
-| [`./tools/qa/lurker_test.py`](#package-tests) | Test existing packages on their target systems | Per-case results, logs and an all-host HTML report |
+| [`./tools/lurker-test-suites/lurker_test.py`](#package-tests) | Test existing packages on their target systems | Per-case results, logs and an all-host HTML report |
 
 Each command runs on its own. If the hosts are ready, you can go straight to Build.
 Run Setup initially and when prerequisites change. Build once and test the same release as often as needed.
@@ -33,7 +33,9 @@ Edit `tools/conf/site.toml`. Git ignores this private copy of the [site template
 - The target directory belongs to the SSH login. To require the same login on all targets, set `setup_owner = "developer"` at the top of the site file. Setup leaves the group unchanged. Parent directories may be symbolic links.
 
 Keep the coordinator and target clocks within 60 seconds of each other.
-The three commands read `tools/conf/site.toml` in their checkout from any directory.
+Setup and Build read `tools/conf/site.toml`. Test Suites read
+`tools/lurker-test-suites/conf/site.toml` and use [their own dependencies](lurker-test-suites/pyproject.toml).
+Copy the configured site file there for the same lab. Keep the host roots aligned with Build.
 To use another file, pass `--config /path/to/checkout/tools/conf/site.toml` after the subcommand.
 See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and
 [site settings](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
@@ -102,19 +104,19 @@ For source checks alone, run `./tools/build/lurker_build.py validate --repo . --
 
 Use the operation ID from Build. Start one command on the coordinator.
 It runs the enabled CLI cases on all 11 hosts and waits for their reports.
-The [module settings](conf/test-modules.toml) keep experimental filesystem tests disabled.
+The [module settings](lurker-test-suites/conf/test-modules.toml) keep experimental filesystem tests disabled.
 
 ```bash
-./tools/qa/lurker_test.py all --build BUILD_ID
+./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID
 ```
 
 For a CLI round on all 11 hosts, use
-`./tools/qa/lurker_test.py all --build BUILD_ID --suite cli`. Check
+`./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID --suite cli`. Check
 [the host exclusions](../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md#host-exclusions)
 after package or kernel changes.
 
 To [stop a round](../DIRECTIVES/TEST_SUITES/ROUND.md#stop-a-round), run
-`./tools/qa/lurker_test.py abort --round ROUND_ID` from a second shell. Wait for the
+`./tools/lurker-test-suites/lurker_test.py abort --round ROUND_ID` from a second shell. Wait for the
 current cases to finish and the coordinator to publish the partial report.
 
 The last `qualification_report` line gives the path to `report/index.html`.
@@ -126,10 +128,10 @@ Use these commands for a selected run, to continue collection, or to check
 a copy of a report. A pilot has its own report. It cannot complete an earlier run.
 
 ```bash
-./tools/qa/lurker_test.py pilot --build BUILD_ID --host debian --suite cli-file
-./tools/qa/lurker_test.py all --build BUILD_ID --selection tools/conf/test-selection.csv
-./tools/qa/lurker_test.py collect --round ROUND_ID
-./tools/qa/lurker_test.py verify-report /path/to/report
+./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host debian --suite cli-file
+./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID --selection tools/lurker-test-suites/conf/test-selection.csv
+./tools/lurker-test-suites/lurker_test.py collect --round ROUND_ID
+./tools/lurker-test-suites/lurker_test.py verify-report /path/to/report
 ```
 
 Use the [CSV selection instructions](../DIRECTIVES/TEST_SUITES/CASE_SELECTION.md#csv-selection)
@@ -155,7 +157,7 @@ Use the trusted system Python path for that machine. For example, run
 `sudo -n /usr/bin/python3 -ISB - < tools/check-cleanup.py` from a trusted
 checkout on Linux. The check deletes nothing. A nonzero exit blocks cleanup.
 
-Use `./tools/qa/lurker_test.py inventory` to update the case catalog.
+Use `./tools/lurker-test-suites/lurker_test.py inventory` to update the case catalog.
 Add `--csv` to update the example selection matrix. Add `--check` to
 compare the selected file without writing it.
 
@@ -164,14 +166,13 @@ compare the selected file without writing it.
 ## Tool layout
 
 Each command has one launcher. Its implementation is in `src/` and its
-unit tests are in `tests/`. [Common](common/) supplies shared code.
+unit tests are in `tests/`. [Common](common/) supplies shared code for Setup and Build.
 
 - [Build](build/src/) includes backend builders and packaging scripts.
 - [Environment](environment/src/) includes host prerequisite builders.
-- [QA](qa/src/) includes the planner, Test Executor and native helpers.
-  [Fixtures](qa/fixtures/) hold test inputs. [Templates](qa/templates/)
+- [QA](lurker-test-suites/src/) includes the planner, Test Executor and native helpers.
+  [Fixtures](lurker-test-suites/fixtures/) hold test inputs. [Templates](lurker-test-suites/templates/)
   define the reports and case catalog.
 
 Independent checks are in [Build](build/standalone/) and
-[Environment](environment/standalone/). Keep operator settings in
-[conf/](conf/).
+[Environment](environment/standalone/). Test Suites keep operator settings in [their own directory](lurker-test-suites/conf/).

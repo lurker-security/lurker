@@ -33,5 +33,6 @@ def script_test_directories(source):
     """Discover only checkout script tests, with their original unqualified IDs."""
     tools = Path(source) / "tools"
     if (tools / "build/tests/scripts").is_dir():
-        return [tools / owner / "tests/scripts" for owner in ("build", "environment", "qa")]
+        suites = "lurker-test-suites" if (tools / "lurker-test-suites/tests/scripts").is_dir() else "qa"
+        return [tools / owner / "tests/scripts" for owner in ("build", "environment", suites)]
     return [legacy_scripts(source) / "tests"]

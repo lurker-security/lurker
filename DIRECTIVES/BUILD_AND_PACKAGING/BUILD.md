@@ -34,7 +34,7 @@ HTML offline, use the saved results file.
 ```
 
 `all` and `retry` create `OUTPUT_ROOT/packages/OPERATION_ID/`.
-Use `./tools/qa/lurker_test.py all --build OPERATION_ID` to test that release.
+Use `./tools/lurker-test-suites/lurker_test.py all --build OPERATION_ID` to test that release.
 Each worker publishes its own package there. The coordinator collects the set.
 Use the default destination for QA. An explicit `--output` creates a separate
 export directly under the coordinator package root. Automatic expiry excludes exports.

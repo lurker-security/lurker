@@ -1,0 +1,7 @@
+# Allow only the reviewed public defaults, never operator files.
+*
+!/.gitignore
+!/site.toml.example
+!/test-modules.toml
+!/test-exclusions.toml
+!/test-selection.example.csv

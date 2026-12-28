@@ -5,11 +5,11 @@ or complete key. The report uses the same groups.
 
 ## Selection rules
 
-Use `./tools/qa/lurker_test.py all --build BUILD_ID` for all eleven hosts.
-The [module settings](../../tools/conf/test-modules.toml) disable experimental
+Use `./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID` for all eleven hosts.
+The [module settings](../../tools/lurker-test-suites/conf/test-modules.toml) disable experimental
 filesystems. The coordinator and workers use the same frozen selection.
 The default and `--suite cli` run all seven CLI groups with B05 and B06.
-Use `./tools/qa/lurker_test.py pilot --build BUILD_ID --host HOST --suite GROUP` for a group.
+Use `./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host HOST --suite GROUP` for a group.
 Use `all` as the host for all eleven. Select only enabled groups.
 Repeat `--suite` to combine groups. Keep group selection separate from named
 development suites. For an individual procedure, use `--case A02`. For one
@@ -32,12 +32,12 @@ formats for `cli-filesystem`.
 
 ## CSV selection
 
-The [example](../../tools/conf/test-selection.example.csv) selects all
-eligible assignments. Edit `tools/conf/test-selection.csv` for a local
+The [example](../../tools/lurker-test-suites/conf/test-selection.example.csv) selects all
+eligible assignments. Edit `tools/lurker-test-suites/conf/test-selection.csv` for a local
 selection. Git ignores this file. Run the command from the repository root.
 
 ```bash
-./tools/qa/lurker_test.py all --build BUILD_ID --selection tools/conf/test-selection.csv
+./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID --selection tools/lurker-test-suites/conf/test-selection.csv
 ```
 
 Each row identifies one variant. The `case` column gives the procedure ID.
@@ -65,8 +65,8 @@ verifies the report and replaces the local selection. It skips blocked
 cases and host operations.
 
 ```bash
-./tools/qa/lurker_test.py inventory --csv --failed-from /path/to/report \
-  --output tools/conf/test-selection.csv
+./tools/lurker-test-suites/lurker_test.py inventory --csv --failed-from /path/to/report \
+  --output tools/lurker-test-suites/conf/test-selection.csv
 ```
 
 For one CLI cycle, give the full report first. Add each later pilot report
@@ -76,7 +76,7 @@ cycle. If the suite revision changes, each pilot must show the same case
 recipe and package digests as the full report. Keep the reports separate.
 
 ```bash
-./tools/qa/lurker_test.py inventory --csv --config tools/conf/site.toml \
+./tools/lurker-test-suites/lurker_test.py inventory --csv --config tools/lurker-test-suites/conf/site.toml \
   --remaining-from FULL_REPORT --remaining-from PILOT_REPORT \
   --output /srv/build/lurker/workspace/remaining.csv
 ```
@@ -88,7 +88,7 @@ host and case key for the cycle. If there are no marks, stop. Verify host
 release before dispatch. Keep the original reports for failure analysis.
 Use the full CLI plan again only after the suite changes.
 
-Run `./tools/qa/lurker_test.py inventory --csv` to update the example.
+Run `./tools/lurker-test-suites/lurker_test.py inventory --csv` to update the example.
 Add `--check` to compare the files without writing.
 
 ## Identity and exclusions
@@ -104,15 +104,15 @@ applicable host. The inventory puts a variant in exactly one section
 according to its number of hosts. The sections are all eleven, two to ten,
 and one.
 
-The [scope check](../../tools/qa/src/planning/product_scope.py) excludes
-retired procedures. The [experimental filesystem module](../../tools/qa/src/planning/experimental_filesystems.py)
+The [scope check](../../tools/lurker-test-suites/src/lurker_lab/suites/planning/product_scope.py) excludes
+retired procedures. The [experimental filesystem module](../../tools/lurker-test-suites/src/lurker_lab/suites/planning/experimental_filesystems.py)
 is disabled. A suite name or case key cannot override these
 exclusions. B05 and B06 are automatic operations. A user cannot select
 them as product cases. Source validation and package creation belong to Build.
 
 ## Host exclusions
 
-Use [test-exclusions.toml](../../tools/conf/test-exclusions.toml) next to
+Use [test-exclusions.toml](../../tools/lurker-test-suites/conf/test-exclusions.toml) next to
 the site file. If you use `--config`, put the exclusion file in the same
 directory as that site file. Review the rules after a change to the
 packages or kernel. A new round reads the file once. The worker and report
@@ -162,8 +162,8 @@ worker runs B06 after the product cases. One host lock protects the run.
 
 ## Planner and worker boundaries
 
-The [planner](../../tools/qa/src/qa_planner.py) reads the site and published
+The [planner](../../tools/lurker-test-suites/src/lurker_lab/suites/qa_planner.py) reads the site and published
 release. It verifies coverage against the [product matrix](FILESYSTEMS.md).
-The [worker](../../tools/qa/src/worker.py) uses fixed [operations](../../tools/qa/src/operations.py).
-The [report tools](../../tools/qa/src/reports/) use the saved receipts and
+The [worker](../../tools/lurker-test-suites/src/lurker_lab/suites/worker.py) uses fixed [operations](../../tools/lurker-test-suites/src/lurker_lab/suites/operations.py).
+The [report tools](../../tools/lurker-test-suites/src/lurker_lab/suites/reports/) use the saved receipts and
 template. No operational tool reads specifications to determine a result.

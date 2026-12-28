@@ -1,7 +1,7 @@
 # Filesystem cases
 
 Use the [product catalog](../SPECS/CATALOGS/FILESYSTEMS.md) and the
-[stable method list](../../tools/qa/src/planning/experimental_filesystems.py).
+[stable method list](../../tools/lurker-test-suites/src/lurker_lab/suites/planning/experimental_filesystems.py).
 The test plan selects a filesystem for a specific method and host.
 A filesystem can be stable for one method and experimental for another.
 

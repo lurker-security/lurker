@@ -68,7 +68,7 @@ Use `--suite bsd-directory-storage` for CryFS, gocryptfs, and Cryptomator on exF
 Run the F01–F05, R02, V03, and GELI V09 development selection with the private site file and supplied package. The suite verifies the bundled Bitcoin PDF against the [storage fixture table](../FIXTURES.md). The suite supplies the [sealed reader bundle](../FIXTURES.md#reader-fixtures).
 
 ```sh
-./tools/qa/lurker_test.py pilot --build BUILD_ID --host freebsd --suite freebsd-profile
+./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host freebsd --suite freebsd-profile
 ```
 
 The selection verifies the supplied package, installs it when needed, and runs the smoke cases. F01 checks three new GELI images. It reads each original image after the installed CLI creates it. It checks the encrypted sector size and AES-XTS password profile. It confirms native release before it removes the image. The selection restores the initial package state after the cases.
@@ -91,11 +91,11 @@ F05 uses a writable UFS2 work root and FUSE access for the assigned login. It ho
 
 For F02, use an empty caller-owned 0700 mountpoint below protected traversable ancestors.
 On uncertain close, preserve the mount, guardian and provider evidence.
-Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for XFS and Btrfs. The executor stages the [guardian observer](../../../tools/qa/src/native/freebsd_guardian_close.py) and the filesystem worker in a protected directory.
+Verify the [guardian prerequisites](../../ENVIRONMENT_SETUP/native/freebsd/lkl/README.md) for XFS and Btrfs. The executor stages the [guardian observer](../../../tools/lurker-test-suites/src/lurker_lab/suites/native/freebsd_guardian_close.py) and the filesystem worker in a protected directory.
 
 Run GELI and VeraCrypt separately for each filesystem. Use `0.5` for XFS and `4` for Btrfs. For each close, the observer checks the live marker-5 guardian and its mapped provider. It holds the original status file open while the installed CLI closes the vault. It checks terminal state, worker exit zero, provider release, and session removal.
 
 The executor supplies the test login, scratch directory and verified input
-files for the [PEFS](../../../tools/qa/src/native/freebsd_ufs2_pefs.py)
-and [Cryptomator](../../../tools/qa/src/native/freebsd_cryptomator_busy.py)
+files for the [PEFS](../../../tools/lurker-test-suites/src/lurker_lab/suites/native/freebsd_ufs2_pefs.py)
+and [Cryptomator](../../../tools/lurker-test-suites/src/lurker_lab/suites/native/freebsd_cryptomator_busy.py)
 checks. The experimental APFS reader stays disabled.

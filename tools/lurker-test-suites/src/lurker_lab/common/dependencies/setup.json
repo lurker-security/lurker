@@ -1,0 +1,24 @@
+{
+  "jdk": {
+    "minimum": 25
+  },
+  "direnv": {
+    "minimum": "2.33"
+  },
+  "homebrew": {
+    "commit": "1ab2a262b99a9ad41ad610719358647902ede66a",
+    "url": "https://raw.githubusercontent.com/Homebrew/install/1ab2a262b99a9ad41ad610719358647902ede66a/install.sh",
+    "sha256": "1a3e980f037257256f665a6dd3a67091d6f760e62459ea73c1bbd2e454c6530b",
+    "bytes": 35663
+  },
+  "wtype": {
+    "url": "https://codeload.github.com/atx/wtype/tar.gz/refs/tags/v0.4",
+    "version": "0.4",
+    "bytes": 8546,
+    "sha256": "da91786d828b6a6e29b884bc510473939eda052658ebef87d7bdeafa6a8746f9"
+  },
+  "dragonfly": {
+    "age": "1.4.0",
+    "direnv": "2.38.2"
+  }
+}

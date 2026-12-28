@@ -1,6 +1,6 @@
 # OS test scripts
 
-The coordinator starts the [host worker](../../tools/qa/src/worker.py)
+The coordinator starts the [host worker](../../tools/lurker-test-suites/src/lurker_lab/suites/worker.py)
 from the verified tool ZIP. Each host uses the plan and inventory for
 the round. The worker writes its facts and report bundle under
 `result_root/ROUND_ID/HOST_ID`. Use the [collection command](ROUND.md)
@@ -17,7 +17,7 @@ Use the verified worker interpreter (Python 3.11 or later). Check the native too
 | OpenBSD | openbsd | vnode disk, disklabel, bioctl array, member status, selected extent and inner mount flags |
 | DragonFly BSD | dragonflybsd | vnode, native mapper, HAMMER2 label, FUSE FSID, engine UID, worker identity and terminal native close result |
 
-The [operation registry](../../tools/qa/src/operations.py)
+The [operation registry](../../tools/lurker-test-suites/src/lurker_lab/suites/operations.py)
 selects the implementation for the assigned OS. Verify preflight, package
 installation, fixture ownership, observations, close and cleanup.
 Use shared test steps for CLI, payload, comparison and HTML output.

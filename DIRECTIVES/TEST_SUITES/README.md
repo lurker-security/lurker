@@ -3,20 +3,20 @@
 Run this command from the repository root on the coordinator. Use the ID of a published release.
 
 ```bash
-./tools/qa/lurker_test.py all --build BUILD_ID
+./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID
 ```
 
 The installed package tests cover only the CLI. To select the CLI explicitly on all 11 hosts, use this command.
 
 ```bash
-./tools/qa/lurker_test.py all --build BUILD_ID --suite cli
+./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID --suite cli
 ```
 
 Both commands use the [host exclusions](CASE_SELECTION.md#host-exclusions).
 The coordinator prints the round ID. It waits for the workers, collects
 their reports and prints `qualification_report`.
 Open that file. Copy its parent directory to keep the report and all its
-evidence together. Use `./tools/qa/lurker_test.py verify-report DIRECTORY` to check the copy.
+evidence together. Use `./tools/lurker-test-suites/lurker_test.py verify-report DIRECTORY` to check the copy.
 
 Use the [tool guide](../../tools/README.md) for prerequisites and
 [site settings](../ENVIRONMENT_SETUP/INVENTORY.md). See the
@@ -33,7 +33,7 @@ report template before dispatch. Scripts control every action. A model
 or an operator cannot select a response during a case. The suite uses
 private credentials and compares results such as file identity and restored bytes.
 
-Use files and directories for all CLI cases. The [module settings](../../tools/conf/test-modules.toml)
+Use files and directories for all CLI cases. The [module settings](../../tools/lurker-test-suites/conf/test-modules.toml)
 disable experimental filesystems. See [scope](SCOPE.md) and
 [case selection](CASE_SELECTION.md).
 
@@ -44,17 +44,17 @@ variants that apply to all hosts, to some hosts and to one host.
 Use the platform and group filters to see individual procedures.
 The list gives planned coverage. The [report](REPORT.md) gives actual results.
 
-The [generator](../../tools/qa/src/planning/inventory.py) uses the product plan,
-[case descriptions](../../tools/qa/src/planning/inventory.json),
-[labels](../../tools/qa/templates/report-labels.json) and
-[inventory template](../../tools/qa/templates/test-cases.html.j2).
+The [generator](../../tools/lurker-test-suites/src/lurker_lab/suites/planning/inventory.py) uses the product plan,
+[case descriptions](../../tools/lurker-test-suites/src/lurker_lab/suites/planning/inventory.json),
+[labels](../../tools/lurker-test-suites/templates/report-labels.json) and
+[inventory template](../../tools/lurker-test-suites/templates/test-cases.html.j2).
 After a change, run the first two commands from the repository root.
 Use the third command for a separate list with private site permissions.
 
 ```bash
-./tools/qa/lurker_test.py inventory
-./tools/qa/lurker_test.py inventory --check
-./tools/qa/lurker_test.py inventory --output /path/to/private/inventory.html
+./tools/lurker-test-suites/lurker_test.py inventory
+./tools/lurker-test-suites/lurker_test.py inventory --check
+./tools/lurker-test-suites/lurker_test.py inventory --output /path/to/private/inventory.html
 ```
 
 ## CLI and storage
@@ -86,7 +86,7 @@ Use the third command for a separate list with private site permissions.
 - Use the [installation rules](PACKAGE_INSTALLATION.md), [recipes](RECIPES.md)
   and [native adapters](ADAPTERS.md) to run a case.
 - Use the [evidence rules](EVIDENCE.md), [report format](REPORT.md)
-  and [product template](../../tools/qa/templates/product-report.html.j2) to check a package.
+  and [product template](../../tools/lurker-test-suites/templates/product-report.html.j2) to check a package.
 - See [acceptance](ACCEPTANCE.md), [controls](CONTROL_TESTS.md),
   [test implementation](SCRIPT_MAPPING.md) and [support criteria](SUPPORT.md) for verification.
 - Run [component checks](WORKSPACE.md) separately.

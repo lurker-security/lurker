@@ -31,13 +31,13 @@ Run this command in Bash from the repository root. Replace `BUILD_ID` with
 the ID of the [published release](../BUILD_AND_PACKAGING/packaging/package-interface.md).
 
 ```bash
-./tools/qa/lurker_test.py all --build BUILD_ID
+./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID
 ```
 
-The [module settings](../../tools/conf/test-modules.toml) enable only the CLI.
+The [module settings](../../tools/lurker-test-suites/conf/test-modules.toml) enable only the CLI.
 Use `--suite cli` to select it explicitly. B05 and B06 still run.
 
-The command reads `tools/conf/site.toml` and the adjacent
+The command reads `tools/lurker-test-suites/conf/site.toml` and the adjacent
 [exclusion file](CASE_SELECTION.md#host-exclusions). Use `--config PATH` for another
 site file. Use the 11 assigned hosts. The scripts select the product cases,
 run them, restore the installation when safe, collect the host packages
@@ -57,8 +57,8 @@ For a pilot, replace `rounds` with `pilots`. To check a copy and to replay
 an archived run, use the corresponding commands below.
 
 ```bash
-./tools/qa/lurker_test.py verify-report DIRECTORY
-./tools/qa/lurker_test.py report --round ROUND_ID --output-root TEST_ROOT/rounds
+./tools/lurker-test-suites/lurker_test.py verify-report DIRECTORY
+./tools/lurker-test-suites/lurker_test.py report --round ROUND_ID --output-root TEST_ROOT/rounds
 ```
 
 The first command checks a report directory. The second regenerates the
@@ -80,9 +80,9 @@ Use a pilot to run a group or a list of cases. Each pilot has a new ID.
 It cannot replace a result in a full round. Use one host ID or `all`.
 
 ```bash
-./tools/qa/lurker_test.py pilot --build BUILD_ID --host all --suite smoke
-./tools/qa/lurker_test.py pilot --build BUILD_ID --host debian --suite cli-file
-./tools/qa/lurker_test.py pilot --build BUILD_ID --host freebsd --case V04
+./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host all --suite smoke
+./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host debian --suite cli-file
+./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host freebsd --case V04
 ```
 
 Use the [group list](CASE_SELECTION.md) and the [case inventory](../../docs/qa/TEST_CASES.html).
@@ -98,7 +98,7 @@ In a second shell on the coordinator, use the ID from `qualification_round`.
 Use the same site file.
 
 ```bash
-./tools/qa/lurker_test.py abort --round ROUND_ID
+./tools/lurker-test-suites/lurker_test.py abort --round ROUND_ID
 ```
 
 The command saves the stop request for that round. It stops new launches.
@@ -119,7 +119,7 @@ Collection keeps the stop request active. Use a new round to run cases again.
 After a coordinator interruption, use the original round ID.
 
 ```bash
-./tools/qa/lurker_test.py collect --round ROUND_ID
+./tools/lurker-test-suites/lurker_test.py collect --round ROUND_ID
 ```
 
 The collector checks dispatch and worker records before it continues.
@@ -133,7 +133,7 @@ If a worker retains its lock, keep the saved evidence. Use the following
 command only after the worker stops. Use the affected host ID.
 
 ```bash
-./tools/qa/lurker_test.py recover --round ROUND_ID --host HOST
+./tools/lurker-test-suites/lurker_test.py recover --round ROUND_ID --host HOST
 ```
 
 For a failed Mac B05 preparation, require the original completed command,
@@ -310,8 +310,8 @@ The limit excludes pilots. Copy a report before its round expires.
 
 ## Run the native acceptance sequence
 
-Run `./tools/qa/lurker_test.py all --build BUILD_ID` from the repository
-root. Use `./tools/qa/lurker_test.py verify-report REPORT_DIRECTORY` to
+Run `./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID` from the repository
+root. Use `./tools/lurker-test-suites/lurker_test.py verify-report REPORT_DIRECTORY` to
 check the published report. See [acceptance](ACCEPTANCE.md).
 
 ## Compare three complete rounds
@@ -319,7 +319,7 @@ check the published report. See [acceptance](ACCEPTANCE.md).
 Use this optional offline command for three full runs with the same inputs.
 
 ```bash
-./tools/qa/lurker_test.py compare TEST_ROOT/rounds/ID_1 TEST_ROOT/rounds/ID_2 TEST_ROOT/rounds/ID_3
+./tools/lurker-test-suites/lurker_test.py compare TEST_ROOT/rounds/ID_1 TEST_ROOT/rounds/ID_2 TEST_ROOT/rounds/ID_3
 ```
 
 The comparison lists changed inputs, missing evidence and differences in
@@ -425,7 +425,7 @@ machine lock. The original report stays unchanged. The coordinator
 keeps the release result in `launch/HOST/recovery.json`.
 
 For a published failure, the coordinator uses the same native procedure
-as `./tools/qa/lurker_test.py recover`. A local worker leaves these cases for the
+as `./tools/lurker-test-suites/lurker_test.py recover`. A local worker leaves these cases for the
 coordinator. Keep the lock if the original tools lack startup recovery,
 if native evidence is missing or if the procedure cannot confirm release.
 

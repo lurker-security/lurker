@@ -10,8 +10,6 @@ keep_test_rounds = 5
 # Only on an assigned OpenBSD QA guest. Permit Apply to set kern.allowkmem=1 at boot.
 # setup_openbsd_memory_maps = true
 
-# Keep QA rules in test-exclusions.toml beside this file.
-
 # Directory names relative to each machine's output_root.
 [paths]
 source_root = "source" # Build hosts only. Each build uses source/build-<id>/.

@@ -1,0 +1,16 @@
+[project]
+name = "lurker-test-suites"
+version = "0.1.0"
+description = "Coordinate installed Lurker package tests on native SSH hosts"
+requires-python = ">=3.11"
+dependencies = ["Jinja2==3.1.6", "MarkupSafe==3.0.4"]
+
+[dependency-groups]
+dev = ["pytest>=8", "PyYAML>=6", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]

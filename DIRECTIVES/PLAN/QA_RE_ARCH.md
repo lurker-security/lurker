@@ -6,7 +6,7 @@ An operator starts a complete test round with one Bash command on the
 coordinator. Use the ID of a published Lurker build.
 
 ```bash
-./tools/qa/lurker_test.py all --build BUILD_ID --suite cli
+./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID --suite cli
 ```
 
 The coordinator fixes the cases, inputs, expected results, comparison
@@ -92,8 +92,8 @@ to define coverage. Test LUKS1 only on DragonFly BSD.
 | Environment Setup, Build and Packaging | Outside this revision |
 
 Control experimental filesystems in
-[test-modules.toml](../../tools/conf/test-modules.toml).
-Maintain [host exclusions](../../tools/conf/test-exclusions.toml)
+[test-modules.toml](../../tools/lurker-test-suites/conf/test-modules.toml).
+Maintain [host exclusions](../../tools/lurker-test-suites/conf/test-exclusions.toml)
 between rounds. Review them after relevant package or host changes.
 Apply each exclusion before resource allocation. Mark the case
 `NOT APPLICABLE`. Show the reason and exclude the case from the pass rate.

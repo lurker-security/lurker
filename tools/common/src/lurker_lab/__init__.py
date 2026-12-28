@@ -1,4 +1,4 @@
-"""Independent host setup, build and package QA tools."""
+"""Independent host setup and build tools."""
 
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -12,7 +12,7 @@ def package_roots(package, owner=None):
     if package.parts[-4:] != ("tools", "common", "src", "lurker_lab"):
         return roots
     tools = package.parents[2]
-    for directory, name in (("environment", "environment"), ("build", "build"), ("qa", "suites")):
+    for directory, name in (("environment", "environment"), ("build", "build")):
         if owner is None or owner == directory:
             roots[name] = tools / directory / "src"
     return roots

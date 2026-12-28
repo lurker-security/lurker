@@ -48,19 +48,18 @@ class AssetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             package = root / "tools/common/src/lurker_lab"
-            for owner in ("environment", "build", "qa"):
+            for owner in ("environment", "build"):
                 responses = [str(root), "", "a" * 40, "b" * 40, b""]
                 with self.subTest(owner=owner), patch("lurker_lab.common.version.files", return_value=package), \
                      patch("lurker_lab.common.version.__file__", str(package / "common/version.py")), \
                      patch("lurker_lab.common.version.subprocess.check_output", side_effect=responses) as git, \
-                     patch("lurker_lab.common.version.ASSETS", {"fixture": "tools/qa/fixtures/fixture"}), \
+                     patch("lurker_lab.common.version.ASSETS", {"fixture": "tools/fixtures/fixture"}), \
                      patch("lurker_lab.common.version.source_path", return_value=Path(__file__)):
                     identity = tools_identity(owner)
                     paths = git.call_args_list[1].args[0]
                     relevant = ["tools/common/src/lurker_lab", f"tools/{owner}/src"]
-                    fixtures = ["tools/qa/fixtures/fixture"] if owner == "qa" else []
-                    self.assertEqual(paths[paths.index("--") + 1:], relevant + fixtures)
-                    self.assertEqual("fixture" in identity["files"], owner == "qa")
+                    self.assertEqual(paths[paths.index("--") + 1:], relevant)
+                    self.assertNotIn("fixture", identity["files"])
 
     def test_source_identity_binds_each_asset_and_checks_its_git_status(self):
         with tempfile.TemporaryDirectory() as directory:

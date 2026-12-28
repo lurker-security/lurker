@@ -24,15 +24,15 @@ Do not treat a missing mount row as proof of a successful backend exit.
 For R07, cancel during a fresh create prompt. Test invalid unlock against an existing closed fixture.
 For R08, include zero and newline bytes in the keyfile. Use a private file with restrictive permissions.
 
-Use the [Linux R03 recipe](../../tools/qa/src/linux/linux_folder_recovery.py)
-for the expected results. The [SQLite writer](../../tools/qa/src/native/sqlite_writer.py)
+Use the [Linux R03 recipe](../../tools/lurker-test-suites/src/lurker_lab/suites/linux/linux_folder_recovery.py)
+for the expected results. The [SQLite writer](../../tools/lurker-test-suites/src/lurker_lab/suites/native/sqlite_writer.py)
 reports the sizes of the files after the commit.
 Run real mount and process controls in the assigned host environment.
 Use only generated profiles and credentials. Never open the operator's browser profile, keyring or application database.
 
 ## R01 SQL workload
 
-Use `run_sqlite_profile()` in `tools/qa/src/storage/sqlite_profile.py` for the fixed SQL actions.
+Use `run_sqlite_profile()` in `tools/lurker-test-suites/src/lurker_lab/suites/storage/sqlite_profile.py` for the fixed SQL actions.
 The caller must first admit its generated database file on the assigned native mount.
 Supply one idle SQLite connection. The workload closes that connection before it returns.
 It does not open a database path, mount storage, repair data, or grant product qualification.
@@ -55,12 +55,12 @@ SQLite synchronous reference: https://www.sqlite.org/pragma.html#pragma_synchron
 
 ## R02 preferences workload
 
-Use `run_preferences_phase()` in `tools/qa/src/storage/mounted_preferences.py`.
+Use `run_preferences_phase()` in `tools/lurker-test-suites/src/lurker_lab/suites/storage/mounted_preferences.py`.
 Supply a held native descriptor for the assigned plaintext mount. Run `first`, close and reopen the vault, then run `second`. Close and reopen again for `verify`.
 The write phases sync the temporary file, replace the preferences file by rename, then sync its parent. The second phase first verifies the original bytes and the sentinel. The last phase checks that exactly two files remain and verifies both digests.
 Require one R02 case for each directory engine in the host profile on its default backing filesystem. Count each case by its full key before dispatch.
 On macOS, record valid AppleDouble metadata for the two published files. Count the two payload files and reject any extra entry for the temporary file.
-Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `./tools/qa/lurker_test.py pilot --build BUILD_ID --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase.
+Use `test_mounted_preferences.py` for the file-operation and ordering controls. Run `./tools/lurker-test-suites/lurker_test.py pilot --build BUILD_ID --host macos --suite macos-preferences` for the installed gocryptfs, CryFS, and Cryptomator cases on the default native APFS backing. The worker identifies the writable FSKit mount and runs the three phases as the test login. It records the two file digests and verifies normal close after each phase.
 
 On a Linux test host, select `--suite linux-preferences`. Verify native FUSE access and the installed Btrfs tools. The suite creates a private plain Btrfs image and checks the original loop device. It runs the directory engines and all three phases as the test login. It verifies normal close, then releases the Btrfs backing and removes the image.
 

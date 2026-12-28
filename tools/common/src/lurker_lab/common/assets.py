@@ -8,14 +8,7 @@ from lurker_lab import package_roots
 
 ASSETS = {"_assets/icon-manifest.json": "assets/branding/generated/manifest.json",
           "_assets/lurker.desktop": "assets/desktop/io.lurker.desktop.desktop",
-          "_assets/report.html.j2": "tools/qa/templates/report.html.j2",
-          "_assets/product-report.html.j2": "tools/qa/templates/product-report.html.j2",
-          "_assets/full-report.html.j2": "tools/qa/templates/full-report.html.j2",
-          "_assets/report-labels.json": "tools/qa/templates/report-labels.json",
-          "_assets/test-modules.toml": "tools/conf/test-modules.toml",
-          "_assets/reader-seeds.json": "tools/qa/fixtures/reader-seeds.json",
-          **{"suites/payloads/" + name: "tools/qa/fixtures/" + name for name in
-             ("bitcoin.pdf", "bitcoin.LICENSE", "ethereum.pdf", "transformer.pdf", "reader-seeds-v1.tar.gz")}}
+          "_assets/test-modules.toml": "tools/conf/test-modules.toml"}
 
 
 def source_path(package, name):

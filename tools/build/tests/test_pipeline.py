@@ -8,7 +8,12 @@ from lurker_lab.build import pipeline
 from lurker_lab.common.inventory import HOST_IDS
 from lurker_lab.common.packages import SUFFIX
 from lurker_lab.common.records import atomic_bytes, sha256_file
-from lurker_lab.suites.planning.catalog import pilot_recipes
+import lurker_lab
+
+# Compare the builder to the original schema 1 and 2 source-round assertions.
+with patch.object(lurker_lab, "__path__", [*lurker_lab.__path__,
+                     str(Path(__file__).resolve().parents[2] / "lurker-test-suites/src/lurker_lab")]):
+    from lurker_lab.suites.planning.catalog import pilot_recipes
 
 
 class ReleaseControls(unittest.TestCase):

@@ -18,7 +18,7 @@ class PackageLayoutTests(unittest.TestCase):
             package = tools / "common/src/lurker_lab"
             identity = {"files": {}}
             for owner, name in (("common", "common/source.py"), ("environment", "environment/cli.py"),
-                                ("build", "build/cli.py"), ("qa", "suites/cli.py")):
+                                ("build", "build/cli.py")):
                 path = package / name if owner == "common" else tools / owner / "src" / "cli.py"
                 path.parent.mkdir(parents=True)
                 path.write_text(owner)
@@ -28,6 +28,6 @@ class PackageLayoutTests(unittest.TestCase):
             with patch("lurker_lab.common.source.__file__", str(package / "common/source.py")):
                 package_tools(archive, identity)
             with ZipFile(archive) as worker:
-                self.assertEqual(worker.read("lurker_lab/suites/cli.py"), b"qa")
+                self.assertEqual(worker.read("lurker_lab/build/cli.py"), b"build")
                 self.assertEqual(set(worker.namelist()), {"lurker_lab/" + name for name in identity["files"]}
                                  | {"lurker_lab/_build.json"})
