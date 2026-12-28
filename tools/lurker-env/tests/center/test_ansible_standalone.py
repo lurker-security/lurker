@@ -9,6 +9,12 @@ import pytest
 import yaml
 
 
+def test_standalone_ssh_keeps_terminal_controls_out_of_module_json():
+    playbook = Path(__file__).resolve().parents[2] / "src/ansible/packages.yml"
+    (play,) = yaml.safe_load(playbook.read_text())
+    assert play["vars"]["ansible_ssh_use_tty"] is False
+
+
 @pytest.mark.skipif(not shutil.which("ansible-playbook"), reason="Ansible extra is unavailable")
 def test_standalone_lists_every_platform_without_env_or_a_site_file(tmp_path):
     root = Path(__file__).resolve().parents[2]

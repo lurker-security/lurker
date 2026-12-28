@@ -11,6 +11,8 @@
     lab_results: "{{ lurker_result_root | default(lab_workspace + '/results') }}"
     lab_tools: "{{ lab_workspace }}/tools"
     ansible_remote_tmp: "{{ lab_tmp }}/ansible"
+    # A remote terminal can append sudo control sequences to module JSON.
+    ansible_ssh_use_tty: false
     upgrade_packages: "{{ upgrade | default(false) | bool }}"
     lurker_desktop_tests: "{{ (lookup('file', playbook_dir + '/../../conf/test-modules.toml') | lurker_from_toml).desktop }}"
     setup_inputs: "{{ lookup('file', playbook_dir + '/../lurker_env/common/dependencies/setup.json') | from_json }}"
