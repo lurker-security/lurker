@@ -83,17 +83,17 @@ def main(argv=None):
     seeds = commands.add_parser("prepare-reader-seeds", help="verify and cache the sealed native reader inputs")
     add_site_argument(seeds)
     seeds.add_argument("--bundle", type=Path, required=True)
-    packages = commands.add_parser("all", help="run all installed-product cases against a published build")
+    packages = commands.add_parser("all", help="run all installed-product cases on a build or chosen files")
     add_site_argument(packages)
-    packages.add_argument("--build", metavar="BUILD_ID", required=True)
+    center.add_build_arguments(packages)
     scope = packages.add_mutually_exclusive_group()
     scope.add_argument("--suite", choices=("all", "cli"), default="all",
                        help="run all enabled cases or only CLI cases on all hosts")
     scope.add_argument("--selection", type=Path, metavar="CSV",
                        help="run a pilot for the marked cases and hosts in a selection CSV")
-    pilot = commands.add_parser("pilot", help="run selected cases against a published build")
+    pilot = commands.add_parser("pilot", help="run selected cases on a build or chosen files")
     add_site_argument(pilot)
-    pilot.add_argument("--build", metavar="BUILD_ID", required=True)
+    center.add_build_arguments(pilot)
     pilot.add_argument("--host", required=True, help="one configured host ID or all")
     enabled = (set(DEVELOPMENT_SUITES) | SELECTIONS | {"all"}) - DISABLED_SUITES
     pilot.add_argument("--suite", action="append", choices=sorted(enabled))
@@ -153,6 +153,8 @@ def main(argv=None):
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
         if args.action in {"all", "pilot"}:
+            files = center.build_files(args)
+            options = {"build_files": files} if files else {}
             site = load_site(args.config, package_qa=True)
         else:
             site = load_site(args.config, package_qa=True, managed=True)
@@ -161,9 +163,10 @@ def main(argv=None):
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
             return 0
         if args.action == "all":
-            result = start_round(site, args.build, suites=(args.suite,), selection=args.selection)
+            result = start_round(site, args.build, suites=(args.suite,), selection=args.selection, **options)
         elif args.action == "pilot":
-            result = run_pilot(site, args.build, args.host, suites=args.suite or (["all"] if args.case_keys else ["smoke"]), cases=args.case_keys)
+            result = run_pilot(site, args.build, args.host, suites=args.suite or (["all"] if args.case_keys else ["smoke"]),
+                               cases=args.case_keys, **options)
         else:
             identifier = round_id(args.round)
             roots = [qa_base(site) / name / identifier for name in ("pilots", "rounds")]

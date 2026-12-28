@@ -585,8 +585,9 @@ def collect_round(root, site, *, wait, resume_only=False):
         return result
 
 
-def run_pilot(site, build, host, *, suites, cases):
-    return start_round(site, build, pilot=host, suites=suites, cases=cases)
+def run_pilot(site, build, host, *, suites, cases, build_files=None):
+    options = {"build_files": build_files} if build_files else {}
+    return start_round(site, build, pilot=host, suites=suites, cases=cases, **options)
 
 
 def start_round(site, build, **selection):

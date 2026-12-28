@@ -7,6 +7,29 @@ from pathlib import Path
 from lurker_lab.common.inventory import HOST_IDS, add_site_argument
 
 
+def add_build_arguments(parser):
+    parser.add_argument("--build", metavar="BUILD_ID", help="published build for hosts without a file")
+    parser.add_argument(
+        "--build-file",
+        action="append",
+        default=[],
+        metavar="HOST=PATH",
+        help="choose a local native package for one host, repeat for other hosts (creates a pilot)",
+    )
+
+
+def build_files(args):
+    files = {}
+    for option in args.build_file:
+        name, _, path = option.partition("=")
+        if not name or not path or name in files:
+            raise ValueError("Use --build-file HOST=PATH once per host.")
+        files[name] = Path(path).expanduser().absolute()
+    if not files and args.build is None:
+        raise ValueError("Choose --build BUILD_ID or --build-file HOST=PATH.")
+    return files
+
+
 def add_commands(commands):
     def command(name, help_text):
         parser = commands.add_parser(name, help=help_text, description=help_text)
@@ -42,9 +65,13 @@ def add_commands(commands):
     matrix.add_argument("--campaign", default="default")
 
     run = command("run", "submit a detached campaign, single case, or host-by-case matrix")
-    run.add_argument("--build", required=True, metavar="BUILD_ID")
+    add_build_arguments(run)
     run.add_argument("--campaign", default="default")
-    run.add_argument("--host", action="append", help="repeat to pick hosts, omit to select all")
+    run.add_argument(
+        "--host",
+        action="append",
+        help="repeat to pick hosts, defaults to all with --build or only hosts with files",
+    )
     scope = run.add_mutually_exclusive_group()
     scope.add_argument("--case", action="append", help="repeat a procedure ID or exact variant for each host")
     scope.add_argument(
@@ -76,9 +103,12 @@ def add_job_option(parser):
 
 
 def dispatch(center, args):
+    files = build_files(args)
     overview = center.overview()
     names = args.host
-    if names is None or names == ["all"]:
+    if names is None and args.build is None:
+        names = list(files)
+    elif names is None or names == ["all"]:
         names = [host["id"] for host in overview["hosts"]]
     matrix = None
     if args.cell:
@@ -92,7 +122,7 @@ def dispatch(center, args):
             names = list(matrix)
     elif args.case:
         matrix = dict.fromkeys(names, args.case)
-    return center.submit(args.build, args.campaign, names, matrix, overview["revision"])
+    return center.submit(args.build, args.campaign, names, matrix, overview["revision"], build_files=files)
 
 
 def execute(args):

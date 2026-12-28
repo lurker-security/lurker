@@ -116,3 +116,96 @@ def test_round_operations_use_frozen_targets_for_named_and_partial_inventories(l
         assert main(["collect", *options]) == 64
         collect.assert_not_called()
     assert "original host" in capsys.readouterr().err
+
+
+def test_cli_build_files_select_only_named_hosts_or_override_a_default(lab, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    options = ["run", "--config", str(lab.path)]
+    with patch("lurker_test_suites.center.Center.submit", return_value=[]) as submit:
+        assert main(options + ["--build-file", "debian=one = two.deb", "--case", "S01"]) == 0
+        assert submit.call_args.args[:4] == (None, "default", ["debian"], {"debian": ["S01"]})
+        assert submit.call_args.kwargs["build_files"] == {"debian": tmp_path / "one = two.deb"}
+        assert main(options + ["--build", BUILD, "--build-file", "ubuntu=mine.deb"]) == 0
+        assert submit.call_args.args[:4] == (BUILD, "default", ["debian", "ubuntu"], None)
+        assert submit.call_args.kwargs["build_files"] == {"ubuntu": tmp_path / "mine.deb"}
+        assert (
+            main(
+                options
+                + [
+                    "--cell",
+                    "ubuntu/S01",
+                    "--cell",
+                    "debian/A01",
+                    "--build-file",
+                    "ubuntu=u.deb",
+                    "--build-file",
+                    "debian=d.deb",
+                ]
+            )
+            == 0
+        )
+        assert submit.call_args.args[2:4] == (["ubuntu", "debian"], {"ubuntu": ["S01"], "debian": ["A01"]})
+        assert submit.call_args.kwargs["build_files"] == {
+            "debian": tmp_path / "d.deb",
+            "ubuntu": tmp_path / "u.deb",
+        }
+        for invalid in (
+            [],
+            ["--build-file", "=missing.deb"],
+            ["--build-file", "debian"],
+            ["--build-file", "ubuntu=a.deb", "--build-file", "ubuntu=b.deb"],
+        ):
+            assert main(options + invalid) == 64
+        assert submit.call_count == 3
+    assert "--build-file HOST=PATH" in capsys.readouterr().err
+
+
+def test_synchronous_file_pilot_publishes_history_without_a_build(lab, version, tmp_path, capsys):
+    from lurker_lab.common.transport.ssh import RemoteError
+    from lurker_test_suites.center import Center
+
+    file = tmp_path / "pilot.deb"
+    file.write_bytes(b"test file")
+    with (
+        patch("lurker_lab.suites.cli.load_site", return_value=lab),
+        patch("lurker_lab.suites.qa_planner.tools_identity", return_value=version),
+        patch("lurker_lab.suites.coordinator.SSH", side_effect=RemoteError("offline")),
+        patch("lurker_lab.common.transport.contact.poll", side_effect=TimeoutError("deadline")),
+    ):
+        assert (
+            main(
+                [
+                    "pilot",
+                    "--config",
+                    str(lab.path),
+                    "--host",
+                    "debian",
+                    "--build-file",
+                    f"debian={file}",
+                    "--suite",
+                    "cli-options",
+                ]
+            )
+            == 2
+        )
+    assert "qualification_report=" in capsys.readouterr().out
+    [job] = Center(lab.path).overview()["jobs"]
+    assert job["status"] == "incomplete" and job["build_file"] == "pilot.deb"
+    assert job["package_bytes"] == file.stat().st_size
+    assert Path(job["report"]).is_file()
+    assert "Operator-selected package" in Path(job["report"]).read_text()
+
+
+def test_all_command_forwards_a_local_override_and_csv(tmp_path):
+    result = {"round": "pilot-control", "revision": 1, "verdict": "PASS", "counts": {}}
+    file = tmp_path / "mine.deb"
+    with (
+        patch("lurker_lab.suites.cli.load_site", return_value="site"),
+        patch("lurker_lab.suites.cli.start_round", return_value=result) as start,
+    ):
+        assert (
+            main(["all", "--build", BUILD, "--selection", "cases.csv", "--build-file", f"debian={file}"]) == 0
+        )
+    start.assert_called_once_with(
+        "site", BUILD, suites=("all",), selection=Path("cases.csv"), build_files={"debian": file}
+    )
