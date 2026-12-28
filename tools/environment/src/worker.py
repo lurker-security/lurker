@@ -318,6 +318,7 @@ def evaluate(host, identity, profile, request, job, lockfile, previous, changes,
             python = next((item['observed'].get('path') for item in capabilities if item['id'] == 'tool.python'), None)
         capabilities.extend(macos.capabilities(identity, python, desktop=desktop))
         capabilities.append(macos_fuse.build_capability())
+        capabilities.append(macos_fuse.runtime_capability())
     if host.id == "netbsd":
         capabilities.append(netbsd.puffs_capability(settings))
     if host.id == "openbsd":

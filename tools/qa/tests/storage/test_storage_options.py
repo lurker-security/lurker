@@ -104,6 +104,8 @@ class StorageOptionControls(unittest.TestCase):
                         capabilities = {'macos.fuse-t-installation'}
                     elif backend == 'veracrypt':
                         capabilities = {'macos.macfuse-installation'}
+                if row['id'] == 'M02':
+                    capabilities.add('macos.macfuse3-runtime')
                 with self.subTest(key=row['key']):
                     self.assertEqual(required_capabilities(recipe), capabilities)
                     self.assertEqual(required_tools(recipe), {'python', 'cc'} if directory else {'python'})

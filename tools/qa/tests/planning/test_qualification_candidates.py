@@ -92,6 +92,8 @@ class QualificationCandidateTests(unittest.TestCase):
             capabilities = {'macos.macfuse-installation'}
             if filesystem == 'ext4':
                 capabilities.add('macos.fuse-t-installation')
+            if filesystem in {'btrfs', 'xfs'}:
+                capabilities.add('macos.macfuse3-runtime')
             self.assertEqual(required_capabilities(recipe), capabilities)
             self.assertEqual(required_tools(recipe), {'python', 'cc'})
             self.assertEqual([key.split('/')[1] for key in row['requires']], ['B05'])
