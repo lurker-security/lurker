@@ -48,7 +48,7 @@ def produce(job, inputs, identity, cache, assets, runtimes, version, deadline, r
 
     def run(name, action):
         check_space(name)
-        stage = Stage(job, name, plan[name], deadline)
+        stage = Stage(job, name, plan[name], deadline, stages=tuple(plan))
         report["stages"].append(stage.record)
         try:
             stage.run(action)

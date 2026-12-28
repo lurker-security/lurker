@@ -88,6 +88,14 @@ class HistoryTests(unittest.TestCase):
         self.site = hosts.edit(self.config, "remove", "debian", {})
         self.assertEqual(self.item()["actions"], [])
 
+    def test_completed_progress_counts_only_the_targets_actual_stages(self):
+        for controls, mac, other in (([], 1, 2), (["B01", "B02", "B03", "R05"], 3, 4)):
+            result = {"status": "PASS"}
+            self.assertEqual(history.progress({}, result, controls, "macos"), (mac, mac))
+            self.assertEqual(history.progress({}, result, controls, "freebsd"), (other, other))
+            result.update(status="FAIL", stages=[{"status": "FAIL"}])
+            self.assertEqual(history.progress({}, result, controls, "macos"), (0, mac))
+
     def test_history_validates_metadata_without_accessing_archived_bundles(self):
         self.assertEqual(self.item()["id"], self.job)
         self.plan["version"] = "other"

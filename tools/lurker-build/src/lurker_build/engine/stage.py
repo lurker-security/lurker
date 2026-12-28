@@ -23,7 +23,8 @@ class BuildStopped(Exception):
 
 
 class Stage:
-    def __init__(self, job, name, recipe, deadline):
+    def __init__(self, job, name, recipe, deadline, *, stages=("B04", "B05")):
+        self.progress = (stages.index(name), len(stages))
         self.prefix = slug(name.lower())
         self.work = private_directory(Path(job) / "work" / self.prefix)
         self.result_root = private_directory(Path(job) / "output")
@@ -89,20 +90,12 @@ class Stage:
         if self.retained:
             raise ValueError("cannot launch another command with an unresolved child")
         remaining = self.seconds_left()
-        release = self.prefix in {"b04", "b05"}
         command = self.work / slug(label)
-        if not release:
-            with suppress(OSError):
-                index = ("b01", "b02", "b03", "r05").index(self.prefix) if self.prefix in {"b01", "b02", "b03", "r05"} else 0
-                atomic_json(self.result_root.parent / "progress.json", {
-                    "stage": self.prefix, "command": label, "detail": f"{self.prefix.upper()} · {label}",
-                    "current": index, "total": 4})
-        else:
-            with suppress(OSError):
-                atomic_json(self.result_root.parent / "progress.json", {
-                    "stage": self.prefix, "command": label,
-                    "detail": ("Build" if self.prefix == "b04" else "Package") + " · " + label.replace("-", " "),
-                    "current": 0 if self.prefix == "b04" else 1, "total": 2})
+        title = {"b04": "Build", "b05": "Package"}.get(self.prefix, self.prefix.upper())
+        with suppress(OSError):
+            atomic_json(self.result_root.parent / "progress.json", {
+                "stage": self.prefix, "command": label, "detail": title + " · " + label.replace("-", " "),
+                "current": self.progress[0], "total": self.progress[1]})
         result = execute(argv, cwd, environment, command, min(timeout_seconds or remaining, remaining),
                          self.deadline, control_input, stop_on_timeout=True, build=True, control=self.control)
         if result["retained"]:

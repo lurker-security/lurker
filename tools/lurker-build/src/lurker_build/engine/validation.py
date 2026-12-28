@@ -25,8 +25,9 @@ class SourceStage(Stage):
 
 def validate_sources(job, inputs, identity, roots, request, report, space):
     actions = {"B01": workspace_check, "B02": workspace_tests, "B03": script_tests, "R05": workspace_tests}
-    for name, recipe in recipes(identity.host_id, request["lockfile_sha256"]).items():
-        stage = SourceStage(job, name, recipe, request["deadline"])
+    plan = recipes(identity.host_id, request["lockfile_sha256"])
+    for name, recipe in plan.items():
+        stage = SourceStage(job, name, recipe, request["deadline"], stages=tuple(plan))
         report["stages"].append(stage.record)
 
         def run(current):

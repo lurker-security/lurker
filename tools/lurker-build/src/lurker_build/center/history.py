@@ -53,11 +53,12 @@ def optional(path, limit=65536):
         return {}
 
 
-def progress(state, result, kind):
+def progress(state, result, controls, host):
     current, total = state.get("current"), state.get("total")
     if result:
         stages = result.get("stages", [])
-        total = 4 if kind == "validate" else 2
+        planned = controls or ("B04", "B05")
+        total = sum(host != "macos" or name not in {"B05", "R05"} for name in planned)
         current = sum(stage["status"] == "PASS" for stage in stages)
         if result["status"] == "PASS":
             current = total
@@ -112,7 +113,7 @@ def describe_job(root, plan, name, owner, published, configured):
         actions.append("retry")
 
     kind = "validate" if plan["controls"] else "build"
-    current, total = progress(state, result, kind)
+    current, total = progress(state, result, plan["controls"], name)
     problem = "\n".join(filter(None, [result.get("problem"), result.get("collection_error")]))
     detail = state.get("detail") or ("Waiting for a worker" if active else status.title())
     if result.get("lock_retained"):

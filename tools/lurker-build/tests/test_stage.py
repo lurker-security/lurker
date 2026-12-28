@@ -55,6 +55,16 @@ time.sleep(60)
         self.assertEqual(sha256_file(path), log["sha256"])
         self.assertEqual(path.read_text(), "token=[redacted]\n")
 
+    def test_macos_progress_uses_actual_release_and_validation_recipes(self):
+        from lurker_build.engine import pipeline, validation
+        for plan, current, total in ((pipeline.recipes("macos", "1.0.0"), 0, 1),
+                                     (validation.recipes("macos", "a" * 64), 2, 3)):
+            name = tuple(plan)[current]
+            stage = Stage(self.root, name, plan[name], self.stage.deadline, stages=tuple(plan))
+            stage.operation("check", [sys.executable, "-c", "pass"], self.root, {})
+            record = read_json(self.root / "progress.json")
+            self.assertEqual((record["current"], record["total"]), (current, total))
+
     def test_verified_failure_cannot_be_overwritten(self):
         with self.assertRaises(BuildStopped):
             self.stage.run(lambda stage: stage.check("exit", 17))
