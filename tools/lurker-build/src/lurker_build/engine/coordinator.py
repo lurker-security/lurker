@@ -66,9 +66,8 @@ def coordinate(root, plan, site, *, collecting=False):
         if console.active():
             success = "Source checks passed" if plan.get("controls") else "Package verified"
             console.active().progress(name, console.cause(result.get("problem") or success), status=result["status"])
-            console.active().detail(name, str(result))
             if result.get("problem"):
-                console.active().note("WARNING" if result["status"] == "BLOCKED" else "ERROR",
+                console.active().note("WARNING" if result["status"] in {"ABORTED", "BLOCKED"} else "ERROR",
                                       console.cause(result["problem"]), name)
             console.active().stage("Build packages", len(results), len(hosts))
         else:

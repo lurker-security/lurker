@@ -255,6 +255,8 @@ exit 1
         self.assertIn("ABORTED", run("jobs"))
         log = run("logs", job)
         self.assertIn("Aborted", log)
+        self.assertNotIn("'operation':", log)
+        self.assertNotIn('"operation":', log)
         self.assertEqual(run("logs", job, "--follow"), log)
         self.assertEqual(run("logs", "--list", job), "host.log")
         self.assertNotEqual(run("retry-job", job, "--repo", str(self.repo)), operation)

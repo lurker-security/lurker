@@ -36,6 +36,21 @@ class OutputTests(unittest.TestCase):
         self.assertIn("67", (self.root / "hosts/macos/host.log").read_text())
         self.assertIn("Connection reset", (self.root / "process.log").read_text())
 
+    def test_native_receipts_leave_the_diagnostic_visible_in_each_host_log(self):
+        record = {"host": "debian", "status": "FAIL", "problem": "compiler failed",
+                  "stages": [{"stage": "B04", "status": "FAIL",
+                              "checks": [{"status": "PASS"}, {"status": "FAIL", "observed": "x" * 100000}]}]}
+        with operation(self.root, "Build", ["debian"], json_mode=True) as output:
+            output.detail("debian", "fatal error in source")
+            output.record("debian", record)
+            output.finish()
+        host = (self.root / "hosts/debian/host.log").read_text()
+        self.assertLess(len(host), 1024)
+        self.assertIn("fatal error in source", host)
+        self.assertIn("B04  FAIL  1/2 checks passed", host)
+        self.assertIn("compiler failed", host)
+        self.assertIn("x" * 100000, (self.root / "process.log").read_text())
+
     def test_log_and_state_mask_credentials_before_persistence(self):
         with redirect_stdout(io.StringIO()), operation(self.root, "Build", ["debian"]) as output:
             output.progress("debian", "https://name:private@example.org token=private")

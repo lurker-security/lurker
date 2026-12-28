@@ -130,13 +130,13 @@ class Output:
             self._write(f"\033[{self.lines}A\r\033[J")
             self.lines = 0
 
-    def detail(self, host, value):
+    def detail(self, host, value, *, include_host=True):
         text = clean(value)
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with self.lock:
             prefix = f"\n[{stamp}] {host}\n"
             paths = [self.root / "process.log"]
-            if host in self.rows:
+            if include_host and host in self.rows:
                 paths.append(private_directory(self.root / "hosts" / host) / "host.log")
             for path in paths:
                 with path.open("a", encoding="utf-8") as stream:
@@ -185,7 +185,17 @@ class Output:
                             "\n".join("  " + line for line in text.splitlines()) + "\n")
 
     def record(self, host, record):
-        self.detail(host, json.dumps(record, indent=2, ensure_ascii=False, default=str))
+        # A native receipt can span megabytes. Keep the diagnostics at the
+        # host log's tail and put the full structured record in process.log.
+        self.detail(host, json.dumps(record, indent=2, ensure_ascii=False, default=str),
+                    include_host="stages" not in record)
+        for stage in record.get("stages", []):
+            checks = stage.get("checks", [])
+            passed = sum(check.get("status") == "PASS" for check in checks)
+            counts = f"  {passed}/{len(checks)} checks passed" if checks else ""
+            self.detail(host, f"{stage.get('stage', 'Stage')}  {stage['status']}{counts}")
+        if (record.get("package") or {}).get("path"):
+            self.detail(host, "Package  " + record["package"]["path"])
         rows = record.get("checks") or record.get("receipt", {}).get("capabilities", [])
         status = record.get("status", "ERROR").upper()
         good = sum(row.get("status") == "ready" for row in rows)
