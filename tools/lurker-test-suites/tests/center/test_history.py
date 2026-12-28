@@ -1,7 +1,7 @@
 import os
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 import pytest
 from lurker_lab.common.records import atomic_bytes, atomic_json, read_json
@@ -41,8 +41,13 @@ def test_persist_lifecycle_and_read_the_real_host_report(lab, run):
         os.close(lease)
     restored = Run(lab, run.id)
     assert not restored.running()
-    assert [j["status"] for j in restored.jobs()] == ["aborted", "incomplete"]
-    detail = restored.detail("ubuntu")
+    with patch.object(
+        Run, "request", new_callable=PropertyMock, side_effect=AssertionError("read all recipes")
+    ):
+        assert [j["status"] for j in restored.jobs()] == ["aborted", "incomplete"]
+        detail = restored.detail("ubuntu")
+    assert detail["selected"] == 1 and "recipes" not in detail
+    assert detail["id"] == run.id + ".ubuntu"
     assert detail["counts"]["BLOCKED"] == 1
     assert detail["completed"] == 0 and detail["planned"] == 3
     assert Path(detail["report"]).is_file()
@@ -108,3 +113,9 @@ def test_quiet_host_keeps_a_bounded_log_when_peers_are_noisy(tmp_path):
     assert log_tail(path, "ubuntu") == ["ubuntu active"] * 249 + ["ubuntu details�debian not-a-message"]
     path.write_bytes(b"debian " + b"x" * (LOG_LIMIT * 3))
     assert log_tail(path, "debian") == ["debian " + "x" * (LOG_LIMIT - 7) + "…"]
+
+
+def test_reject_a_summary_copied_from_another_round(run):
+    atomic_json(run.directory / "finished.json", {"round": "different", "revision": 1, "jobs": {}})
+    with pytest.raises(ValueError, match="another round"):
+        run.jobs()

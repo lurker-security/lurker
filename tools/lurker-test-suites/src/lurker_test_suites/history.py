@@ -260,7 +260,7 @@ class Run:
         manifest = load_json(regular_bytes(report, "manifest.json"))
         files = {item["path"]: item["sha256"] for item in manifest["files"]}
         summaries = {row["host"]: row for row in result["hosts"]}
-        finished = {}
+        finished = self._rows(request)
         for name, job in request["jobs"].items():
             target = job["target"]
             summary = summaries[target]
@@ -272,8 +272,11 @@ class Run:
             local = self.launch / target
             state = optional(local / "state.json", 1024 * 1024) or {}
             retained = (local / "owner.json").exists() and state.get("lock_retained") is not False
-            finished[name] = detail | {"recovery_required": retained and summary["cleanup"] != "clean"}
-        atomic_json(self.directory / "finished.json", {"revision": result["revision"], "jobs": finished})
+            finished[name].update(detail, recovery_required=retained and summary["cleanup"] != "clean")
+        atomic_json(
+            self.directory / "finished.json",
+            {"round": self.id, "revision": result["revision"], "jobs": finished},
+        )
         (self.directory / "error.json").unlink(missing_ok=True)
 
     def _live(self, job, active, error):
@@ -333,12 +336,9 @@ class Run:
             status = "preparing" if (local / "owner.json").exists() else "queued"
         return info | {"status": status}
 
-    def jobs(self):
-        request = self.request
-        finished = optional(self.directory / "finished.json", 1024 * 1024)
-        error = optional(self.directory / "error.json")
-        active = not finished and self.running()
-        result = []
+    def _rows(self, request):
+        """A compact projection for the dashboard. Retry still reads the entire frozen request."""
+        result = {}
         for name, job in request["jobs"].items():
             row = {
                 key: request[key]
@@ -363,15 +363,32 @@ class Run:
                 selected=len(job["selected"]),
                 package=job["package"],
             )
-            if finished:
-                row.update(finished["jobs"][name])
-                report = self.root / "reports" / str(finished["revision"]) / "report"
-                if (report / "index.html").is_file():
-                    row["report"] = str(report / "index.html")
-            else:
-                row.update(self._live(job, active, error))
-            result.append(row)
+            result[name] = row
         return result
+
+    def jobs(self):
+        finished = optional(self.directory / "finished.json", 1024 * 1024)
+        if not finished:
+            rows = self._rows(self.request)
+            error = optional(self.directory / "error.json")
+            active = self.running()
+            for job in rows.values():
+                job.update(self._live(job, active, error))
+        else:
+            if "round" in finished:
+                if finished["round"] != self.id:
+                    raise ValueError("The published jobs belong to another round.")
+                rows = finished["jobs"]
+            else:
+                # Older records saved only verdicts alongside the original request.
+                rows = self._rows(self.request)
+                for name, job in rows.items():
+                    job.update(finished["jobs"][name])
+            report = self.root / "reports" / str(finished["revision"]) / "report/index.html"
+            if report.is_file():
+                for job in rows.values():
+                    job["report"] = str(report)
+        return list(rows.values())
 
     def detail(self, name):
         job = next((j for j in self.jobs() if j["host"] == name), None)
