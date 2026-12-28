@@ -264,12 +264,18 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
         status, diagnostic = "passed", None
         with log.open("xb") as output:
             try:
+                deadline = started + timeout
+                if control:
+                    control.before_command(deadline)
                 if diagnostic := shortage():
                     status, code = "resource-stop", 70
                 else:
-                    process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL,
+                    # The FreeBSD provider launches a separate session per compiler.
+                    # Let that direct parent stop and acknowledge its own child.
+                    nested = bool(control and name == "build-cryptomator" and platform.system() == "FreeBSD")
+                    environment = os.environ | {"LURKER_BUILD_PROGRESS": progress} if nested else None
+                    process = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, env=environment,
                                                stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
-                    deadline = time.monotonic() + timeout
                     if progress:
                         with suppress(OSError, ValueError, IndexError):
                             active = log
@@ -284,7 +290,9 @@ def execute(stages, work, timeout, commit, minimum_free_bytes=0, resource_paths=
                         # This wrapper owns the actual compiler group. Keep the
                         # wrapper awake to enforce deadlines and resource limits.
                         if control:
-                            control.update(process)
+                            # The worker signals this wrapper on abort. Its SIGTERM
+                            # handler cancels the group once, even during a pause.
+                            control.update(process, delegate_pause=nested)
                         if diagnostic := shortage():
                             stop_child(process)
                             status, code = "resource-stop", 70

@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools/lurker-build/src"))
 try:
+    from lurker_build.common.control import Control
     from lurker_build.common.layout import use_build_defaults
 finally:
     sys.path.pop(0)
@@ -132,6 +133,29 @@ def native_child(argv, cwd, env, stream):
             child.wait(timeout=1)
 
 
+def supervise(child, output, cache, deadline, control):
+    bound = None
+    while child.poll() is None:
+        if control and control.update(child) == 'abort':
+            raise KeyboardInterrupt
+        if min(shutil.disk_usage(output).free, shutil.disk_usage(cache).free) < 2 * 1024**3:
+            bound = 'free space below 2 GiB'
+        if time.monotonic() > deadline:
+            bound = 'stage deadline exceeded'
+        if bound:
+            for sig in [signal.SIGTERM, signal.SIGKILL]:
+                if child.poll() is not None:
+                    break
+                os.killpg(child.pid, sig)
+                try:
+                    child.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
+            break
+        time.sleep(0.2)
+    return bound
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--java-home', type=Path, required=True)
@@ -145,6 +169,8 @@ def main():
     if not native_host():
         parser.error('Use a native FreeBSD amd64 login user; no root/cross/masquerade build')
     use_build_defaults()
+    progress = os.environ.pop('LURKER_BUILD_PROGRESS', None)
+    control = Control(Path(progress).parent) if progress else None
     output = args.output.absolute()
     output.mkdir(mode=0o700)
     cache = args.source_cache.absolute()
@@ -176,6 +202,9 @@ def main():
         (output / 'build-result.json').write_text(json.dumps(report, indent=2) + '\n')
 
     def run(label, command, *, cwd=output, timeout=600):
+        deadline = time.monotonic() + timeout
+        if control:
+            control.before_command(deadline)
         if min(shutil.disk_usage(output).free, shutil.disk_usage(cache).free) < 2 * 1024**3:
             raise RuntimeError('Workvolume free space below 2 GiB')
         log = output / (label + '.log')
@@ -186,25 +215,9 @@ def main():
         with log.open('wb') as stream, native_child(row['argv'], cwd, env, stream) as child:
             row['pid'] = child.pid
             save()
-            deadline = time.monotonic() + timeout
-            bound = None
-            while child.poll() is None:
-                if min(shutil.disk_usage(output).free, shutil.disk_usage(cache).free) < 2 * 1024**3:
-                    bound = 'free space below 2 GiB'
-                if time.monotonic() > deadline:
-                    bound = 'stage deadline exceeded'
-                if bound:
-                    for sig in [signal.SIGTERM, signal.SIGKILL]:
-                        if child.poll() is not None:
-                            break
-                        os.killpg(child.pid, sig)
-                        try:
-                            child.wait(timeout=2)
-                        except subprocess.TimeoutExpired:
-                            pass
-                    row.update(bound=bound, worker_still_live=child.poll() is None)
-                    break
-                time.sleep(0.2)
+            bound = supervise(child, output, cache, deadline, control)
+            if bound:
+                row.update(bound=bound, worker_still_live=child.poll() is None)
             row.update(exit=child.poll(), sha256=digest(log), finished_epoch=time.time())
         save()
         if bound or row['exit'] != 0:

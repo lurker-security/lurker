@@ -43,7 +43,7 @@ class Control:
 
     def __init__(self, folder):
         self.folder = Path(folder)
-        self.paused = False
+        self.stopped = None
 
     def update(self, child=None, *, delegate_pause=False):
         request = read(self.folder)
@@ -53,11 +53,11 @@ class Control:
         if delegate_pause or action == "abort":
             return action
         pause = action == "pause"
-        if child is not None and pause != self.paused:
+        if child is not None and pause != (self.stopped is child):
             if child.returncode is not None or os.getpgid(child.pid) != child.pid:
                 raise ValueError("Build command no longer owns its process group")
             os.killpg(child.pid, signal.SIGSTOP if pause else signal.SIGCONT)
-        self.paused = pause
+        self.stopped = child if pause else None
         if request != read(self.folder, ACK):
             atomic_json(self.folder / ACK, request)
         return action
@@ -67,3 +67,16 @@ class Control:
         while (action := self.update()) == "pause":
             time.sleep(min(0.25, remaining()))
         return action
+
+    def before_command(self, deadline):
+        """Keep nested build scripts from starting a new compiler during a pause."""
+
+        def remaining():
+            seconds = deadline - time.monotonic()
+            if seconds <= 0:
+                raise TimeoutError("Build command deadline expired while paused")
+            return seconds
+
+        if self.checkpoint(remaining) == "abort":
+            raise KeyboardInterrupt  # Follow the native wrapper's normal cancellation path.
+        remaining()

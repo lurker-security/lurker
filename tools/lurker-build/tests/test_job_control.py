@@ -107,6 +107,68 @@ sys.exit(result["status"] != "built")
         (self.job / "done").touch()
         self.assertEqual(future.result(timeout=3)["exit"], 0)
 
+    def test_paused_nested_compiler_is_reaped_on_abort(self):
+        scripts = Path(__file__).resolve().parents[1] / "src"
+        wrapper = scripts / "packaging/build-unix.py"
+        provider = scripts / "backends/build-freebsd-cryptomator.py"
+        # The Unix wrapper delegates only this stage. Exercise the real child supervisor
+        # with a ticking process in place of the native FreeBSD compiler.
+        nested = """import os, pathlib, runpy, signal, sys, time
+signal.signal(signal.SIGTERM, signal.default_int_handler)
+module = runpy.run_path(sys.argv[1])
+from types import SimpleNamespace
+module["shutil"].disk_usage = lambda _: SimpleNamespace(free=4 * 1024**3)
+root = pathlib.Path.cwd()
+control = module["Control"](pathlib.Path(os.environ.pop("LURKER_BUILD_PROGRESS")).parent)
+with (root / "process.log").open("wb") as output:
+    with module["native_child"]([sys.executable, "-c", sys.argv[2]], root, os.environ, output) as child:
+        (root / "pid").write_text(str(child.pid))
+        module["supervise"](child, root, root, time.monotonic() + 10, control)
+"""
+        code = """import pathlib, runpy, signal, sys
+signal.signal(signal.SIGTERM, signal.default_int_handler)
+module = runpy.run_path(sys.argv[1])
+module["execute"].__globals__["ROOT"] = pathlib.Path.cwd()
+module["platform"].system = lambda: "FreeBSD"
+stages = [("build-cryptomator", [sys.executable, "-c", *sys.argv[2:]])]
+result = module["execute"](stages, pathlib.Path.cwd(), 10, "a" * 40)
+sys.exit(result["status"] != "built")
+"""
+        argv = [sys.executable, "-c", code, str(wrapper), nested, str(provider), COMMAND]
+        env = {"LURKER_BUILD_PROGRESS": str(self.job / "progress.json"), "PATH": os.environ["PATH"]}
+        future = self.pool.submit(self.stage.command, "native-build-exit", argv, self.job, env)
+        wait_for(self.ticks.exists)
+        pid = int((self.job / "pid").read_text())
+        self.request(1, "pause")
+        size = self.ticks.stat().st_size
+        time.sleep(0.35)
+        self.assertEqual(size, self.ticks.stat().st_size)
+        self.request(2, "resume")
+        wait_for(lambda: self.ticks.stat().st_size > size)
+        self.request(3, "pause")
+        self.request(4, "abort")
+        with self.assertRaisesRegex(BuildStopped, "Aborted"):
+            future.result(timeout=6)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+        self.assertFalse(self.stage.retained)
+
+    def test_wrapper_does_not_launch_another_command_after_operator_abort(self):
+        import runpy
+        from unittest.mock import patch
+
+        wrapper = Path(__file__).resolve().parents[1] / "src/packaging/build-unix.py"
+        execute = runpy.run_path(str(wrapper))["execute"]
+        deliver(self.job, {"sequence": 1, "action": "pause"})
+        with patch.dict(os.environ, LURKER_BUILD_PROGRESS=str(self.job / "progress.json")):
+            task = self.pool.submit(
+                execute, [("compile", [sys.executable, "-c", COMMAND])], self.job, 8, "a" * 40
+            )
+            wait_for(lambda: read(self.job, ACK))
+            self.request(2, "abort")
+            self.assertEqual(task.result(timeout=3)["status"], "cancelled")
+        self.assertFalse(self.ticks.exists())
+
     def test_pausing_does_not_extend_the_frozen_deadline(self):
         self.stage.deadline = utc_text(utc_now() + timedelta(seconds=1.2))
         deliver(self.job, {"sequence": 1, "action": "pause"})
