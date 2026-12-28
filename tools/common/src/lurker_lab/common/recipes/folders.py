@@ -6,6 +6,8 @@ from lurker_lab.common.validation import evidence_path
 
 
 def verify_patches(release, name, system, manifest, read):
+    if "qualification_only" in manifest:
+        raise ValueError("qualification-only folder artifacts cannot be staged: " + name)
     paths = list(release[name]["patches"].get(system, []))
     if name == "gocryptfs" and system in ("Darwin", "DragonFly"):
         paths.append(release["go_fuse"]["patches"][system])

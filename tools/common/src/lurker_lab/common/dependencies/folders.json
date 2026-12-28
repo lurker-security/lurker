@@ -28,6 +28,11 @@
     "version": "1.0.3",
     "revision": "5d0cc36785d93e12250696a3ffc928042f2e8d61",
     "tree": "3568afb2080baea93d0270d036022733654df605",
+    "rename_qualification": {
+      "targets": ["FreeBSD", "NetBSD"],
+      "tests": "native/folder/cryfs/rename-open-file-tests.patch",
+      "candidate": "native/folder/cryfs/rename-open-file.patch"
+    },
     "patches": {
       "Linux": [
         "native/folder/cryfs/fsyncdir.patch",
@@ -73,6 +78,8 @@
     "native/folder/cryfs/macos-exclusive-publication.patch": "510d4d943b7dc30ef8b025da7b0e14ade901a9bf80d4e1a79d1e7ab6d19dc178",
     "native/folder/cryfs/netbsd-platform.patch": "cc14de4a04d7c811e5e55253461adafab3f316fdb19cc9db3d0978a62dd0ae5e",
     "native/folder/cryfs/openbsd-platform.patch": "18b6c821e121b5bcb52d433b6041587d1a414d42e94032d8405bb0fc94d35087",
+    "native/folder/cryfs/rename-open-file-tests.patch": "5c1df1371a65c46b368e2b1c6436e40ef5bb8ae61aa5182e70fb846cd60d044b",
+    "native/folder/cryfs/rename-open-file.patch": "d92b8d8d33e79ed79b5b20a241e2a97508ecf830fa52b9f1385c474020775a5d",
     "native/folder/gocryptfs/dragonfly/go-fuse.patch": "bf5b67e013612b1efaab16ed0608982851c89fbe549c3a0e7a3e7c2996e4e525",
     "native/folder/gocryptfs/dragonfly/gocryptfs.patch": "77bb0d2b22913e3adcd54d5f2d373964a540c488eacf704ffb77e2181dbed535",
     "native/folder/gocryptfs/freebsd-futimes.patch": "2af4172bbd5d123402c19b4e116b5754fb663b7ba95db381c4e269ddce299855",

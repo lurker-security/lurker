@@ -252,6 +252,12 @@ Choose `gocryptfs`, `cryfs`, `cryptomator` or FreeBSD `pefs` where
 [supported](../DIRECTIVES/SPECS/CATALOGS/README.md#folder-encryption).
 Omit the size, cipher and replacement options.
 
+On FreeBSD and NetBSD, save and close a file in every application before
+moving it between directories inside a CryFS mount. A move can succeed
+while an open handle still points to the old directory. If the new name
+appears missing, close the open handles and verify the destination before
+retrying the move or removing the old directory.
+
 | Platform | Directory requirements |
 | --- | --- |
 | macOS | Install FUSE-T with FSKit support and enable File System Extensions in System Settings. |
