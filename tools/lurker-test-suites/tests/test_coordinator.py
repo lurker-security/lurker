@@ -10,7 +10,7 @@ from threading import Barrier, Lock, Semaphore
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 from lurker_lab.common.records import atomic_json, json_bytes, read_json, sha256_file
 from release_fixture import BUILD
@@ -20,7 +20,7 @@ from lurker_lab.common.source import private_directory
 from lurker_lab.suites import worker
 from lurker_lab.common.commands import retained_children
 from lurker_lab.suites.cli import main
-from lurker_lab.suites.coordinator import collect_host, collect_round, host_clock_problem, observe_host, prepare_transfer, run_pilot, start_round
+from lurker_lab.suites.coordinator import collect_host, collect_round, host_clock_problem, observe_host, prepare_transfer, run_pilot, execute_round
 from lurker_lab.suites.collection import collection_lock
 from lurker_lab.suites.collection import ingest
 from lurker_lab.suites.evidence_transfer import pack_bundle, unpack_bundle
@@ -72,7 +72,7 @@ class DurableCoordinatorTests(unittest.TestCase):
              patch("lurker_lab.suites.coordinator.collect_round", return_value={"revision": 1}) as collect, \
              redirect_stdout(StringIO()) as output:
             result = run_pilot(self.site, BUILD, "debian", suites=["file"], cases=[])
-        prepare.assert_called_once_with(self.site, BUILD, pilot="debian",
+        prepare.assert_called_once_with(self.site, BUILD, staging=ANY, pilot="debian",
                                         suites=["file"], cases=[])
         transfer.assert_called_once_with(self.root)
         collect.assert_called_once_with(self.root, self.site, wait=True)
@@ -84,7 +84,7 @@ class DurableCoordinatorTests(unittest.TestCase):
         with (patch('lurker_lab.suites.coordinator.prepare_transfer', side_effect=OSError('archive creation interrupted')),
               patch('lurker_lab.suites.coordinator.collect_round') as collect, redirect_stdout(StringIO()) as output):
             with self.assertRaisesRegex(OSError, 'archive creation interrupted'):
-                start_round(self.root, self.site)
+                execute_round(self.root, self.site)
             collect.assert_not_called()
         self.assertEqual(output.getvalue(), f'qualification_round={self.root.name}\n')
 

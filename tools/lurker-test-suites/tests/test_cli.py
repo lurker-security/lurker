@@ -1,5 +1,7 @@
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 import io
+import tempfile
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -15,15 +17,13 @@ class ReportCommandTests(unittest.TestCase):
         args = ["all", "--build", BUILD, "--selection", "cases.csv"]
         result = {"round": "pilot-control", "revision": 1, "verdict": "PASS", "counts": {}}
         with (patch("lurker_lab.suites.cli.load_site", return_value="site"),
-              patch("lurker_lab.suites.cli.prepare_qa", return_value="archive") as prepare,
               patch("lurker_lab.suites.cli.start_round", return_value=result) as start,
               redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
             self.assertEqual(main(args), 0)
             with self.assertRaises(SystemExit) as stop:
                 main(args + ["--suite", "cli"])
             self.assertEqual(stop.exception.code, 64)
-            prepare.assert_called_once_with("site", BUILD, suites=("all",), selection=Path("cases.csv"))
-            start.assert_called_once_with("archive", "site")
+            start.assert_called_once_with("site", BUILD, suites=("all",), selection=Path("cases.csv"))
 
     def test_default_site_is_used_before_dispatch(self):
         for args in (["all", "--build", BUILD], ["abort", "--round", "round-20261207-example"]):
@@ -132,6 +132,7 @@ class ReportCommandTests(unittest.TestCase):
 
     def test_full_run_refuses_incomplete_coverage_before_any_ssh_dispatch(self):
         site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example", package_qa=True)
+        site = replace(site, output_root=Path(self.enterContext(tempfile.TemporaryDirectory())) / "lab")
         absent = "macos/V01/apple/apfs/inner/file/login-user/cli/passphrase/aes/default"
 
         def incomplete_candidates(lockfile, registered):

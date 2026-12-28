@@ -110,6 +110,18 @@ def publish(source, destination, rollback):
     sync_directory(destination.parent)
 
 
+@contextmanager
+def submission(site):
+    """Unpublished archives, pins and index entries succeed or fail together."""
+    prepare_layout(site.roots, "test_root")
+    with (
+        TemporaryDirectory(prefix=".submission-", dir=site.roots["test_root"]) as directory,
+        ExitStack() as rollback,
+    ):
+        yield Path(directory), rollback
+        rollback.pop_all()
+
+
 class Center:
     def __init__(self, config: Path):
         self.config = Path(config).absolute()
@@ -189,11 +201,7 @@ class Center:
         release = release_path(site.roots["package_root"], build)
         prepared = []
         # Keep provisional archives private until every target has frozen successfully.
-        with (
-            TemporaryDirectory(prefix=".submission-", dir=site.roots["test_root"]) as directory,
-            ExitStack() as rollback,
-        ):
-            staging = Path(directory)
+        with submission(site) as (staging, rollback):
             for batch in partitions(site, names):
                 choices = {name: selected[name] for name in batch}
                 plan = catalog.plan(campaign, choices, complete=matrix is None)
@@ -215,7 +223,6 @@ class Center:
                 publish(source.root, destination.root, rollback)
             for source, destination in prepared:
                 publish(source.directory, destination.directory, rollback)
-            rollback.pop_all()
         batches = [run for _, run in prepared]
         # No worker can start before all the requested assignments are frozen.
         for run in batches:

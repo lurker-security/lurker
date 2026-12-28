@@ -15,7 +15,6 @@ from lurker_lab.suites.planning.product_scope import DISABLED_SUITES
 from lurker_lab.suites.planning.groups import SELECTIONS
 from .planning import inventory
 from .coordinator import collect_round, run_pilot, start_round
-from .qa_planner import prepare_qa
 from lurker_lab.suites.bsd.bsd_case_recovery import HOSTS as BSD_HOSTS, recover_bsd
 from lurker_lab.suites.freebsd.freebsd_guardian_recovery import recover_freebsd
 from lurker_lab.suites.reports.full_report import publish_full_report
@@ -162,7 +161,7 @@ def main(argv=None):
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
             return 0
         if args.action == "all":
-            result = start_round(prepare_qa(site, args.build, suites=(args.suite,), selection=args.selection), site)
+            result = start_round(site, args.build, suites=(args.suite,), selection=args.selection)
         elif args.action == "pilot":
             result = run_pilot(site, args.build, args.host, suites=args.suite or (["all"] if args.case_keys else ["smoke"]), cases=args.case_keys)
         else:

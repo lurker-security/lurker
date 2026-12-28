@@ -5,11 +5,12 @@ import sys
 from contextlib import redirect_stdout
 from threading import Lock
 
+from lurker_lab.common.packages import release_path
 from lurker_lab.common.records import read_json
 from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.suites.planning.groups import OPERATIONS
 
-from .center import history, require_idle
+from .center import history, publish, require_idle, submission
 from .driver import append_log, capacity, checked_plan, execution_site
 from .history import ROUND, Run, registry
 
@@ -31,7 +32,7 @@ class Tee:
             self.console.flush()
 
 
-def tracked(site, root, execute):
+def register(site, root, staging, rollback):
     plan = read_json(root / "round.json")
     names = plan["hosts"]
     recipes = read_json(root / "catalog.json")["recipes"]
@@ -40,19 +41,34 @@ def tracked(site, root, execute):
         recipe = recipes[row["recipe_sha256"]]
         if row["id"] not in OPERATIONS and not recipe["parameters"].get("not_applicable"):
             selected[row["host"]].append(row["key"].split("/", 1)[1])
+    require_idle(history(site), names)
+    pending = Run(site, root.name, staging=staging)
     run = Run(site, root.name)
-    with collection_lock(registry(site), wait=True):
-        require_idle(history(site), names)
-        label = "Default" if root.parent.name == "rounds" else "CLI pilot"
-        run.register(site, names, "default", label, selected)
-        descriptor = run.acquire()
+    label = "Default" if root.parent.name == "rounds" else "CLI pilot"
+    pending.register(site, names, "default", label, selected)
+    publish(pending.root, run.root, rollback)
+    publish(pending.directory, run.directory, rollback)
+    return run, plan
+
+
+def tracked(site, build, prepare, execute, **options):
+    with submission(site) as (staging, rollback):
+        root = prepare(site, build, staging=staging, **options)
+        if not (root / "packages.json").is_file():
+            # Legacy source archives have no published package or center record.
+            return execute(root, site)
+        pin = release_path(site.roots["package_root"], build) / (".using-" + root.name)
+        rollback.callback(pin.unlink, missing_ok=True)
+        with collection_lock(registry(site), wait=True):
+            run, plan = register(site, root, staging, rollback)
+            descriptor = run.acquire()
     try:
         with (
             open(run.directory / "coordinator.log", "a", encoding="utf-8", opener=append_log) as log,
             redirect_stdout(Tee(log)),
             capacity(site, run, plan),
         ):
-            result = execute(root, site)
+            result = execute(run.root, site)
             run.finish(result)
             return result
     except Exception as error:

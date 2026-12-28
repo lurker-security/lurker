@@ -192,3 +192,18 @@ def test_index_failure_rolls_back_only_this_submission(center, lab, monkeypatch)
     assert center.overview()["jobs"] == [existing]
     assert list(release.glob(".using-*")) == [pin]
     assert [p.name for p in lab.roots["test_root"].glob("pilots/pilot-*")] == [existing["round"]]
+
+
+def test_a_synchronous_pilot_cannot_pin_or_dispatch_an_already_busy_host(center, lab, monkeypatch):
+    from lurker_lab.suites.coordinator import run_pilot
+
+    [job] = center.submit(BUILD, "commands", ["debian"])
+
+    def unexpected(*_args, **_options):
+        pytest.fail("A busy SSH target reached dispatch")
+
+    monkeypatch.setattr("lurker_lab.suites.coordinator.execute_round", unexpected)
+    with pytest.raises(ValueError, match="active"):
+        run_pilot(lab, BUILD, "debian", suites=["cli-options"], cases=[])
+    assert [p.name for p in lab.roots["test_root"].glob("pilots/pilot-*")] == [job["round"]]
+    assert [p.name for p in lab.roots["package_root"].glob("*/.using-*")] == [".using-" + job["round"]]

@@ -78,7 +78,7 @@ class ConsoleCollectionControls(unittest.TestCase):
         packed, prepared, lock = {}, {}, Lock()
 
         # Replay the archived schema using the original test fixture planner.
-        def prepare(selected_site, packages, **selection):
+        def prepare(selected_site, packages, *, staging, **selection):
             self.assertEqual(packages, BUILD)
             options = dict(version=fixtures.tool_identity(), identifier=round_id)
             if qualification:
@@ -202,7 +202,7 @@ class ConsoleCollectionControls(unittest.TestCase):
                 })
             elif qualification:
                 patchers.update({'archive_plans.qualification_catalog': catalog,
-                                 'lurker_lab.suites.cli.prepare_qa': prepare})
+                                 'lurker_lab.suites.coordinator.prepare_qa': prepare})
             else:
                 patchers.update({'archive_plans.development_catalog': catalog,
                                  'lurker_lab.suites.coordinator.prepare_qa': prepare})

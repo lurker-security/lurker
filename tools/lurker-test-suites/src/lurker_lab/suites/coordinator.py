@@ -582,14 +582,12 @@ def collect_round(root, site, *, wait, resume_only=False):
 
 
 def run_pilot(site, build, host, *, suites, cases):
-    return start_round(prepare_qa(site, build, pilot=host, suites=suites, cases=cases), site)
+    return start_round(site, build, pilot=host, suites=suites, cases=cases)
 
 
-def start_round(root, site):
-    if (root / "packages.json").is_file():
-        from lurker_test_suites.foreground import tracked
-        return tracked(site, root, execute_round)
-    return execute_round(root, site)
+def start_round(site, build, **selection):
+    from lurker_test_suites.foreground import tracked
+    return tracked(site, build, prepare_qa, execute_round, **selection)
 
 
 def execute_round(root, site):
