@@ -4,7 +4,7 @@ Use the [operator guide](../../tools/lurker-test-suites/README.md) to install de
 
 ## Site and hosts
 
-The site defaults to `tools/lurker-test-suites/conf/site.toml`. The `init` command writes an empty, owner-only site and refuses to replace an existing file. The site can also start as a private copy of a complete [Build inventory](../ENVIRONMENT_SETUP/INVENTORY.md). A separate site uses `--config`. Its campaign and exclusion overrides go beside that file.
+The site defaults to `tools/lurker-test-suites/conf/site.toml`. When the file is missing, the terminal and browser clients offer setup. They accept a private coordinator workspace and a limit of one to eleven parallel hosts. Setup and the CLI's `init` command write an empty, owner-only inventory and refuse to replace an existing file. After setup, the clients open SSH hosts. The site can also start as a private copy of a complete [Build inventory](../ENVIRONMENT_SETUP/INVENTORY.md). A separate site uses `--config`. Its campaign and exclusion overrides go beside that file.
 
 - One host entry names a unique SSH alias or login, a dedicated remote workspace and a supported native target. The host ID is a stable, lowercase label. A native ID such as `debian` implies its own target. Another label such as `blue` uses `target = "debian"`.
 - The target fixes the package, case eligibility, native checks and report keys. Multiple hosts can use one target. Each report has a single column per target, so the coordinator places repeated targets in separate rounds.

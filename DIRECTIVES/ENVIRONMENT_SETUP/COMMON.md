@@ -44,12 +44,12 @@ VM configuration and storage capacity to the administrator.
 
 | Use | What the administrator must provide |
 | --- | --- |
-| Run the scripts | Provide Unix, Git, uv and Python 3.11 or later. [Prepare the coordinator](TOOL.md#prepare-the-coordinator) with the checkout and its [dependencies](../../tools/pyproject.toml). |
+| Run the scripts | Provide Unix, Git, uv and Python 3.11 or later. [Prepare the coordinator](TOOL.md#prepare-the-coordinator) with the checkout and the [Setup and Build dependencies](../../tools/pyproject.toml). [Test Suites](../../tools/lurker-test-suites/README.md#get-started) has its own Python environment. |
 | Install or upgrade host packages | Provide `ansible-playbook` and the `community.general` collection. [Configure Ansible](../../tools/ansible/README.md) for standalone use or `./tools/environment/lurker_env.py apply`. |
 | Send a source revision | Supply the selected product commit for Setup operations that provide a clone and for Build. [QA](../TEST_SUITES/SCOPE.md#independent-tools) uses Git on the coordinator to identify the suite. It requires no product source on the test hosts. |
 | Connect to the targets | Install the OpenSSH client. Provide a network route, SSH alias, verified server key, and credentials for each of the eleven hosts. Login must work without a prompt. Each remote login must be a non-root account with passwordless sudo to root. |
 | Keep test times correct | Synchronize the clocks of the coordinator and targets. Before a new test run takes the host lock, it checks the target clock over SSH. If the difference is more than 60 seconds, correct the clocks and run the command again. |
-| Select hosts and paths | Configure the private `tools/conf/site.toml` file. Map each of the eleven host IDs to its SSH alias. Set the remote paths, local `output_root`, and number of concurrent hosts. See the [inventory fields and example](INVENTORY.md#site-file). |
+| Select hosts and paths | Use `tools/conf/site.toml` for Setup and Build and `tools/lurker-test-suites/conf/site.toml` for [Test Suites](../TEST_SUITES/COMMAND_CENTER.md#site-and-hosts). For full qualification, map each of the eleven host IDs to its SSH alias. Set the remote paths, local `output_root`, and number of concurrent hosts. See the [inventory fields and example](INVENTORY.md#site-file). |
 | Save operation results | Give the operator writable temporary space and a private output directory (mode `0700`). Require Unix permissions, locks and atomic rename. Allow space for the selected inputs, logs and retained results. Build and QA use the same configured package root on each machine. |
 | Supply QA inputs | Provide the target packages. The suite includes the PDFs and [reader fixtures](../TEST_SUITES/FIXTURES.md#reader-fixtures). Retain the complete QA round for offline replay. |
 

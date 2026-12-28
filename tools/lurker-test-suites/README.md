@@ -11,18 +11,26 @@ cd tools/lurker-test-suites
 uv sync --locked
 ```
 
-Choose **one** way to create the private inventory.
+The project uses the parent Lurker repository and its Git revision. A new worktree has its own working files. Your private, ignored inventory stays in the checkout where you created it.
+
+Choose **one** way to set up this checkout.
 
 - **Existing lab** — Copy the configured Build inventory once. Review the SSH aliases, coordinator root and per-host paths. Copy any local Test Suites exclusions into this project's `conf/test-exclusions.toml`. Further edits in the command center affect only its copy.
-- **New lab** — Create an empty inventory with `init` and add hosts from any client. The [example site](conf/site.toml.example) shows all eleven native targets.
+- **New lab** — Open the terminal or [web app](#web-app). Choose the private coordinator workspace where Build publishes packages, set the number of parallel hosts and create the inventory. Both clients then open SSH hosts. The [example site](conf/site.toml.example) shows all eleven native targets.
+- **CLI setup** — Use `init` to create an empty inventory and add hosts from any client.
 
 ```sh
-# Existing lab, from tools/lurker-test-suites
+# Existing lab with a Build inventory in this checkout
 (umask 077 && cp -n ../conf/site.toml conf/site.toml)
 
-# Or start empty, using the coordinator directory where Build publishes packages
+# Or start the terminal setup
+uv run --locked python lurker_test.py tui
+
+# Or create the site from the CLI
 uv run --locked python lurker_test.py init --output-root /srv/build/lurker/workspace
 ```
+
+If your inventory lives in another checkout, use its full path as the copy source. To load a file copied while setup is open, press F5 in the terminal or reload the browser page.
 
 The default inventory is `conf/site.toml`. Pass `--config PATH` after a subcommand for another inventory. Keep it private and use the same file and output root across clients. Leave keys, passwords, ports and jump host settings in OpenSSH. Use distinct aliases for distinct prepared machines. Check each host key, noninteractive login and noninteractive sudo before running a job.
 
@@ -54,6 +62,7 @@ Both interactive clients remember their own theme. Material, Monokai and Solariz
 
 | Screen | Keys |
 | --- | --- |
+| First launch | Enter creates the inventory, F5 checks for an existing file, Esc exits |
 | Overview | Ctrl+R reviews a run, F2 opens the matrix, F3 opens hosts, F4 changes the theme, F5 refreshes, Enter opens the focused job, Q quits |
 | SSH hosts | A adds, E edits, D removes |
 | Matrix | / filters, arrows move, Space toggles a cell, R a row, C a column, A all visible cells, Ctrl+R reviews |

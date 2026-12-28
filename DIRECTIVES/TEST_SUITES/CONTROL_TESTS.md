@@ -71,7 +71,8 @@ the historical test fixtures. From the repository root, run the following
 command with a private output directory.
 
 ```sh
-PYTHONPATH=tools/lurker-test-suites/src python -B tools/lurker-test-suites/tests/run_controls.py --output-root ./control-results </dev/null
+PYTHONPATH="$PWD/tools/lurker-test-suites/src" uv run --locked --project tools/lurker-test-suites \
+  python -B tools/lurker-test-suites/tests/run_controls.py --output-root ./control-results </dev/null
 ```
 
 The [selection](../../tools/lurker-test-suites/src/lurker_lab/suites/control_evidence.py)
@@ -90,3 +91,15 @@ for the exact automated checks. Focused tests outside that mapping supply
 no direct control result. Verify failure precedence during cleanup and
 distinguish a product deadline from a monitor timeout. Use `T04-preflight`
 and `prepared-host` for current readiness checks.
+
+## Command center checks
+
+The [command center tests](../../tools/lurker-test-suites/tests/center) use temporary inventories, published-package fixtures, a local SSH substitute, a loopback server and headless terminal sessions. They check setup, case selection, controls, evidence and persistence. The [web tests](../../tools/lurker-test-suites/src/web/tests) exercise the React client with simulated API responses. These checks run separately from the numbered controls.
+
+From the repository root, use the locked Python environment and Node.js LTS.
+
+```sh
+uv run --locked --project tools/lurker-test-suites python -m pytest -q \
+  tools/lurker-test-suites/tests/center tools/lurker-test-suites/tests/test_project_layout.py
+(cd tools/lurker-test-suites/src/web && npm ci && npm run check && npm test && npm run build)
+```
