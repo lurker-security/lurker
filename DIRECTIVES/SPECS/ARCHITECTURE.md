@@ -42,6 +42,28 @@ The three-location limit applies to the installed product. For Build,
 Packaging and Test Suites, consolidation under `/srv/build/lurker/` is
 [recommended](DEVELOPMENT.md#development-files) and optional.
 
+## Product philosophy
+
+Lurker bundles portable engines so users can work across platforms
+without installing each engine separately.
+
+We experiment with upstream engines and drivers and maintain our own
+patches for three reasons.
+
+- Add a capability upstream lacks, such as unprivileged FUSE mounts for
+  [LUKS](CATALOGS/VAULTS.md#linux-unprivileged-luks) and
+  [VeraCrypt](CATALOGS/VAULTS.md#linux-unprivileged-veracrypt) file vaults on Linux.
+- Port an engine or driver to a new OS or let users open the same vault
+  across platforms without converting it.
+- Make a small, isolated integration fix, such as replacing an obsolete
+  tool or library with a supported equivalent that preserves behavior.
+
+**We own our integrations and every patch we ship.** Upstream maintainers
+know their engines and drivers best. They retain responsibility for core
+functionality, correctness, security and stability. If a driver falsely
+reports a successful flush, we report the defect upstream and restrict
+unsafe writes until we can verify a fix.
+
 ## Product Model
 
 Lurker protects vaults, directories and individual files. The CLI and desktop share the [25 actions](../../docs/actions.md), routing, credential rules and storage workflows.

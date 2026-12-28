@@ -99,6 +99,11 @@ folder backings.
 
 ## Delivery of patches and extensions
 
+Apply the [product philosophy](ARCHITECTURE.md#product-philosophy) to each
+local patch. Explain what users gain, what the upstream release lacks and
+how to verify the change. A failing test alone does not justify changing
+upstream internals.
+
 Document any platform or upstream packages and OS settings users need.
 If those cannot supply a required component, **include its source and
 patches in Lurker, build it and ship it with the release**. It can be
