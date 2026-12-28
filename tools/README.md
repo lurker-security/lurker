@@ -107,6 +107,8 @@ Follow the [Test Suites operator guide](lurker-test-suites/README.md) to install
 its locked dependencies and configure the CLI, terminal UI or local web app.
 The [command center](../DIRECTIVES/TEST_SUITES/COMMAND_CENTER.md) supports
 one or more hosts, campaigns, individual cases, progress and job controls.
+For a pilot, [choose a local build file for each host](lurker-test-suites/README.md#choose-build-files-per-host)
+or combine files with a published release.
 
 The direct commands below use the project's Python environment. After setup,
 activate it in each shell that runs Test Suites from the repository root.

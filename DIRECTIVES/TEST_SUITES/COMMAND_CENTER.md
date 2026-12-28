@@ -13,15 +13,25 @@ The site defaults to `tools/lurker-test-suites/conf/site.toml`. When the file is
 
 ## Launch scope
 
-The home screen lists current and historical jobs across hosts. A new submission selects a published build, a campaign and at least one host. The build must cover all requested native targets. The coordinator validates the package inputs before dispatch and freezes a plan, the selected recipes, host assignments and worker archive.
+The home screen lists current and historical jobs across hosts. A new submission selects a campaign, at least one host and a package for each host. A published build can supply all packages or cover just the hosts without a manual file. The coordinator validates the package inputs before dispatch and freezes a plan, the selected recipes, host assignments and worker archive.
 
 The [campaign file](../../tools/lurker-test-suites/conf/campaigns.toml) maps IDs to labels and installed-product groups. The supplied `default` selects all enabled CLI groups. Other campaigns narrow coverage to filesystems, vaults and directories, file encryption, CLI options or platform and recovery cases. Each definition uses either `cli` alone or a nonempty list of distinct enabled group IDs. The file must define `default`. A campaign can select only cases the planner implements.
 
 The case matrix has one row per variant and one column per selected host. A cell may be eligible, excluded with a reason or absent on that target. Only eligible cells can be marked. Whole rows, columns and filtered selections use the same rule. Filtering preserves existing marks outside the filter. Only marked cells enter a matrix submission.
 
-The CLI accepts a repeated `--host` for a subset, or all configured hosts by default. A repeated `--case` applies the same requested procedures or exact variants to every chosen host. A repeated `--cell HOST/CASE` specifies the individual assignments. With no separate host list, only the named cells' hosts participate. An invalid, empty or mismatched selection fails before dispatch.
+The CLI accepts a repeated `--host` for a subset. A repeated `--case` applies the same requested procedures or exact variants to every chosen host. A repeated `--cell HOST/CASE` specifies the individual assignments. With no separate host list, only the named cells' hosts participate. An invalid, empty or mismatched selection fails before dispatch.
 
-Full CLI coverage on all eleven native targets can form a qualification round. Partial host lists, narrower groups and explicit case selections produce pilots. The planner includes required prerequisites and the package operations B05 and B06. They remain subject to the [round procedure](ROUND.md). A dashboard submission acknowledges registration. The published report supplies the verdict.
+Full CLI coverage from a published build on all eleven native targets can form a qualification round. Partial host lists, narrower groups, manual files and explicit case selections produce pilots. The planner includes required prerequisites and the package operations B05 and B06. They remain subject to the [round procedure](ROUND.md). A dashboard submission acknowledges registration. The published report supplies the verdict.
+
+## Per-host build files
+
+The [file picker](../../tools/lurker-test-suites/README.md#choose-build-files-per-host) assigns a trusted local package by host ID. Two hosts with the same native target can select different files. The first manual selection defaults to **Files only**. **Other hosts** can specify a published build. The interactive clients show the assignments before submission. Only files for included hosts enter a run. The current picks stay local to the launcher and reset on an inventory revision change.
+
+`run` accepts one `--build-file HOST=PATH` per named host. Without an explicit host list or cells, `--build` selects all configured hosts and a files-only invocation selects just the hosts named by `--build-file`. Duplicate assignments, files for unselected hosts and uncovered hosts are errors. A selected file takes precedence over the publication even if verification fails. The coordinator never substitutes a different package.
+
+The CLI and terminal use coordinator paths. The browser sends a reviewed selection followed by the selected file contents in an authenticated multipart request, up to 8 GiB per file. The server checks the inventory revision, host IDs, basenames, format suffixes, byte counts and completeness. Temporary upload files live in a private directory during submission. Browser API requests cannot name paths to read on the coordinator.
+
+For a manual job, `build` is `manual`, `build_file` is the basename, `package_bytes` is the size and `package` is the SHA-256. Retry verifies the frozen assignment and uses the [saved bytes](PACKAGE_INSTALLATION.md#candidate-reuse-across-runs). Missing or changed copies prevent retry. A fresh submission can select a replacement file.
 
 ## Persistence and controls
 

@@ -1,6 +1,7 @@
 # Lurker Test Suites
 
-Use the [command center](COMMAND_CENTER.md) to manage SSH hosts, launch campaigns
+Use the [command center](COMMAND_CENTER.md) to manage SSH hosts, choose
+[build files per host](COMMAND_CENTER.md#per-host-build-files), launch campaigns
 or individual matrix cells and review jobs in the CLI, terminal or browser.
 Follow the [operator guide](../../tools/lurker-test-suites/README.md) to prepare
 the project's Python environment and private site.
@@ -30,7 +31,7 @@ Use the [tool guide](../../tools/README.md) for prerequisites and
 
 ## Scope
 
-B05 checks the supplied release and uses or installs it. B06 restores the initial installation. These two
+B05 checks the assigned package and uses or installs it. B06 restores the initial installation. These two
 host operations do not increase product case counts. [Setup](../ENVIRONMENT_SETUP/README.md)
 and [Build](../BUILD_AND_PACKAGING/README.md) have their own commands.
 
