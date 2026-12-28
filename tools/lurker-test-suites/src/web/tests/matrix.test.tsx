@@ -26,7 +26,7 @@ async function openMatrix() {
   const run = vi.spyOn(api, "run").mockResolvedValue(jobs)
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole("button", { name: "Case matrix" }))
+  await user.click(await screen.findByRole("button", { name: "Case matrix" }))
   await screen.findByRole("table")
   return { run, user }
 }

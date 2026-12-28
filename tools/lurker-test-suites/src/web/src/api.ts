@@ -30,7 +30,9 @@ async function request<T>(path: string, body?: unknown, signal?: AbortSignal): P
 }
 
 export const api = {
-  overview: (signal: AbortSignal) => request<Overview>("overview", undefined, signal),
+  overview: (signal: AbortSignal) => request<Overview | { setup: string }>("overview", undefined, signal),
+  setup: (output_root: string, parallel_hosts: number) =>
+    request<{ config: string; output_root: string }>("setup", { output_root, parallel_hosts }),
   matrix: (campaign: string, revision: string, signal: AbortSignal) =>
     request<Row[]>("matrix?" + new URLSearchParams({ campaign, revision }), undefined, signal),
   job: (id: string, signal: AbortSignal) =>

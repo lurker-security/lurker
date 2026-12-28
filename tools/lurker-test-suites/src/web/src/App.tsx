@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { api } from "./api"
 import { Theme } from "./Theme"
+import { Setup } from "./Setup"
 import { HostEditor, Hosts, NoHosts } from "./Hosts"
 import type { HostChange } from "./Hosts"
 import { Runner } from "./Runner"
@@ -30,7 +31,9 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
   const [refresh, setRefresh] = useState(0)
-  const { data, error } = useResource("overview", api.overview, refresh, 3000)
+  const { data: response, error } = useResource("overview", api.overview, refresh, 3000)
+  const setup = response && "setup" in response ? response.setup : null
+  const data = response && "hosts" in response ? response : null
   const reload = () => setRefresh((n) => n + 1)
   return (
     <>
@@ -40,24 +43,29 @@ export function App() {
             <img src={logo} alt="" width="42" height="42" />
             Lurker <span>Test Suites</span>
           </div>
-          <nav aria-label="Workspace">
-            <button aria-current={page === "home" ? "page" : undefined} onClick={() => setPage("home")}>
-              <LayoutDashboard size={17} />
-              Overview
-            </button>
-            <button aria-current={page === "matrix" ? "page" : undefined} onClick={() => setPage("matrix")}>
-              <Grid2X2 size={17} />
-              Case matrix
-            </button>
-            <button aria-current={page === "hosts" ? "page" : undefined} onClick={() => setPage("hosts")}>
-              <Server size={17} />
-              SSH hosts
-            </button>
-          </nav>
+          {data && (
+            <nav aria-label="Workspace">
+              <button aria-current={page === "home" ? "page" : undefined} onClick={() => setPage("home")}>
+                <LayoutDashboard size={17} />
+                Overview
+              </button>
+              <button aria-current={page === "matrix" ? "page" : undefined} onClick={() => setPage("matrix")}>
+                <Grid2X2 size={17} />
+                Case matrix
+              </button>
+              <button aria-current={page === "hosts" ? "page" : undefined} onClick={() => setPage("hosts")}>
+                <Server size={17} />
+                SSH hosts
+              </button>
+            </nav>
+          )}
           <div className="utilities">
-            <span className={"connection " + (error ? "warning" : data ? "positive" : "muted")} role="status">
+            <span
+              className={"connection " + (error ? "warning" : response ? "positive" : "muted")}
+              role="status"
+            >
               <i />
-              {error ? "Disconnected" : data ? "Live" : "Connecting"}
+              {error ? "Disconnected" : response ? "Live" : "Connecting"}
             </span>
             <button className="icon" aria-label="Refresh jobs" title="Refresh" onClick={reload}>
               <RefreshCw size={17} />
@@ -74,7 +82,18 @@ export function App() {
             <button onClick={reload}>Reconnect</button>
           </div>
         )}
-        {!data && !error && (
+        {setup && (
+          <Setup
+            config={setup}
+            offline={!!error}
+            created={() => {
+              setPage("hosts")
+              setNotice("Inventory created")
+              reload()
+            }}
+          />
+        )}
+        {!response && !error && (
           <div className="empty spin">
             <LoaderCircle />
             Connecting to coordinator…

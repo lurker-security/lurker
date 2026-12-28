@@ -34,7 +34,7 @@ test("an edit keeps its original revision and the server error stays visible", a
   const host = vi.spyOn(api, "host").mockRejectedValue(new Error("Refresh first"))
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByText("SSH hosts"))
+  await user.click(await screen.findByRole("button", { name: "SSH hosts" }))
   expect(((await screen.findByRole("button", { name: "Edit debian" })) as HTMLButtonElement).disabled).toBe(
     true,
   )
@@ -53,7 +53,7 @@ test("removal requires explicit confirmation and sends only the name", async () 
   const host = vi.spyOn(api, "host").mockResolvedValue([])
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByText("SSH hosts"))
+  await user.click(await screen.findByRole("button", { name: "SSH hosts" }))
   await user.click(await screen.findByRole("button", { name: "Remove ubuntu" }))
   await user.click(screen.getByText("Cancel"))
   expect(host).not.toHaveBeenCalled()

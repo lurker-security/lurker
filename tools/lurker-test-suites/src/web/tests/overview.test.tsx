@@ -70,3 +70,28 @@ test("all six themes are selectable and survive a reload", async () => {
   await screen.findByText("Live")
   expect(document.documentElement.dataset.theme).toBe("solarized-light")
 })
+
+test("first use creates a private site and continues directly to SSH hosts", async () => {
+  const config = "/tmp/fixture/conf/site.toml"
+  const overview = vi.spyOn(api, "overview").mockResolvedValue({ setup: config })
+  const save = vi
+    .spyOn(api, "setup")
+    .mockRejectedValueOnce(new Error("Workspace is shared"))
+    .mockResolvedValue({ config, output_root: "/lab" })
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByRole("heading", { name: "Set up the coordinator" })
+  expect(screen.queryByRole("navigation")).toBeNull()
+  expect(screen.getByText(config)).toBeTruthy()
+  const root = screen.getByLabelText("Coordinator workspace")
+  await user.type(root, "/lab")
+  await user.selectOptions(screen.getByLabelText("Parallel hosts"), "3")
+  const submit = screen.getByRole("button", { name: "Create inventory" })
+  await user.click(submit)
+  expect((await screen.findByRole("alert")).textContent).toContain("Workspace is shared")
+  overview.mockResolvedValue({ ...dashboard, hosts: [], jobs: [], builds: [] })
+  await user.click(submit)
+  expect(save).toHaveBeenLastCalledWith("/lab", 3)
+  await screen.findByRole("heading", { name: "SSH hosts" })
+  expect(screen.queryByText("Set up the coordinator")).toBeNull()
+})
