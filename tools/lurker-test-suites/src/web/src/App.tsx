@@ -4,6 +4,7 @@ import { api } from "./api"
 import { Theme } from "./Theme"
 import { HostEditor, Hosts, NoHosts } from "./Hosts"
 import type { HostChange } from "./Hosts"
+import { Runner } from "./Runner"
 import { Jobs } from "./Jobs"
 import { useResource } from "./useResource"
 import { plural } from "./model"
@@ -79,6 +80,17 @@ export function App() {
                   </span>
                 </div>
                 {!data.hosts.length && <NoHosts data={data} edit={setEditor} offline={!!error} />}
+                {data.hosts.length > 0 && (
+                  <Runner
+                    key={data.revision}
+                    data={data}
+                    offline={!!error}
+                    complete={(message) => {
+                      setNotice(message)
+                      reload()
+                    }}
+                  />
+                )}
                 {(data.jobs.length > 0 || data.hosts.length > 0) && <Jobs jobs={data.jobs} />}
               </>
             )}
