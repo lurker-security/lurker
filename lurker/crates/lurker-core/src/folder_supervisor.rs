@@ -4,6 +4,10 @@
 use super::*;
 use std::os::unix::process::ExitStatusExt;
 
+#[cfg(any(target_os = "openbsd", test))]
+#[path = "folder/openbsd/startup.rs"]
+pub(super) mod openbsd_startup;
+
 const OUTPUT_LIMIT: usize = 131072;
 const DIAGNOSTIC_LIMIT: usize = 8192;
 
@@ -210,10 +214,16 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     #[cfg(target_os = "openbsd")]
-    { openbsd::confine(&mut command, &dir, &session, initializing)?; }
+    if let Err(error) = openbsd::confine(&mut command, &dir, &session, initializing) {
+        openbsd_startup::before_launch(&dir, "prepare", None)?;
+        return Err(error);
+    }
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
+            #[cfg(target_os = "openbsd")]
+            openbsd_startup::before_launch(&dir, "spawn", error.raw_os_error())?;
+            #[cfg(not(target_os = "openbsd"))]
             write_record(&dir, "backend-result.json", &BackendResult { code: None, signal: None,
                 closed_ack: false, diagnostic: "Native backend could not be started.".into() })?;
             if let Some(file) = &held_fence { fence::guard_until_requested(&dir, &session, file)?; }
@@ -232,6 +242,8 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         }
         saved?;
     } else if held_fence.is_none() {
+        #[cfg(target_os = "openbsd")]
+        openbsd_startup::early_exit(&dir, &mut child, &password)?;
         #[cfg(target_os = "dragonfly")]
         {
             let status = dragonfly::abort_unmounted_start(&mut child)?;
@@ -290,6 +302,9 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
         (diagnostic(stdout, lease.bootstrap_token().as_bytes()).into_bytes(),
          diagnostic(stderr, lease.bootstrap_token().as_bytes()).into_bytes())
     } else { (stdout, stderr) };
+    #[cfg(target_os = "openbsd")]
+    let combined = openbsd_startup::capture(stderr, &password);
+    #[cfg(not(target_os = "openbsd"))]
     let combined = format!(
         "{}\n{}",
         diagnostic(stdout, &password),

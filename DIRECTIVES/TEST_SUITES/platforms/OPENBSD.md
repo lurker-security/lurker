@@ -51,3 +51,13 @@ To isolate the [FUSE limitation](../../../docs/usage.md#renaming-open-files-on-o
 compare the same rename on disposable plain exFAT and NTFS mounts with
 native FFSv1 and FFSv2 controls. Record the mount type and failing operation.
 Keep these controls separate from product results.
+
+## CryFS startup diagnostics
+
+Compare V02 on FFSv1 and FFSv2 with R02 on FFSv2 in both orders. Keep
+the same login account, confinement and integrity history. Verify normal
+mount and close, then check an intentional refusal with a disposable
+fixture. A failed mount remains a failure. The private terminal observer
+retains only the recognized OpenBSD stage, engine exit or signal and
+numeric errno when available. Verify that the public report omits paths,
+credentials and raw engine output.
