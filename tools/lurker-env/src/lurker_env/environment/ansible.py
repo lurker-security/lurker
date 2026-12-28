@@ -3,15 +3,18 @@
 import json
 import os
 import re
-from pathlib import Path
 import shlex
 import subprocess
+from pathlib import Path
 
+from lurker_env.common import console
 from lurker_env.common.assets import read_test_modules
+from lurker_env.common.control import Aborted
 from lurker_env.common.inventory import default_site_path
 from lurker_env.common.records import atomic_bytes, atomic_json
 from lurker_env.common.source import private_directory
 from lurker_env.common.transport.ssh import ssh_options
+
 from .profiles import group_vars
 
 
@@ -70,9 +73,14 @@ def install(site, host, roots, manifest, local):
                ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
                ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true",
                PYTHONUNBUFFERED="1", ANSIBLE_SSH_USETTY="false", ANSIBLE_NOCOWS="1", ANSIBLE_FORCE_COLOR="0")
+    control = console.gate()
+    if control:
+        env.update(ANSIBLE_CALLBACKS_ENABLED="lurker_control", LURKER_ENV_CONTROL=str(control.root))
     with log.open("a") as output:
         # Concurrent SSH clients can set the coordinator's shared stdin to nonblocking.
         result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)
+    if result.returncode == 99 and control and control.intent()["action"] == "abort":
+        raise Aborted("Ansible stopped between tasks. Completed changes are preserved.")
     if result.returncode:
         task = "Install host packages"
         problem = f"Ansible exited with {result.returncode}."
