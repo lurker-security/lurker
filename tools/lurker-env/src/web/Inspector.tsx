@@ -18,6 +18,7 @@ import { Log } from "./Log"
 import {
   actions,
   active,
+  address,
   kinds,
   platforms,
   retryable,
@@ -102,7 +103,7 @@ function Details({ client, job }: { client: Client; job: Job }) {
     ["Job ID", job.id],
     ["Attempt", String(job.attempt)],
     ["Platform", platforms[job.platform]],
-    ["SSH target", job.ssh],
+    ["SSH target", address(job)],
     ["Submitted", date(job.created_at)],
     ["Started", date(job.started_at)],
     ["Finished", date(job.finished_at)],

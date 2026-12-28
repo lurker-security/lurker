@@ -50,6 +50,8 @@ export type Job = {
   host: string
   platform: string
   ssh: string
+  user?: string
+  port?: number | null
   kind: Kind
   upgrade: boolean
   commit: string | null
@@ -98,7 +100,7 @@ export function actions(status: Status, canReconnect = false): Control[] {
   return []
 }
 
-export function address(host: Host) {
+export function address(host: Host | Job) {
   const ssh = host.port && host.ssh.includes(":") ? `[${host.ssh}]` : host.ssh
-  return (host.user && `${host.user}@`) + ssh + (host.port ? `:${host.port}` : "")
+  return (host.user ? `${host.user}@` : "") + ssh + (host.port ? `:${host.port}` : "")
 }

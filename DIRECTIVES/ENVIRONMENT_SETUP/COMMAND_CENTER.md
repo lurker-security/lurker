@@ -25,7 +25,9 @@ The home view lists the inventory and all managed attempts, newest runs
 first. It shows each host's status, current step and counts where available.
 Select a host, a subset or all available hosts, then choose a job. Each
 submission creates a separate operation and log per host with a common run
-ID. A failed host does not stop the other jobs.
+ID. Each attempt retains its SSH address, explicit login and port after
+inventory edits. The web search accepts an SSH target or a run ID to
+locate related jobs. A failed host does not stop the other jobs.
 
 | Job | Work |
 | --- | --- |

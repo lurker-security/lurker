@@ -11,7 +11,7 @@ afterEach(cleanup)
 function panel(status: Status, can_reconnect = false) {
   const client = fakeClient()
   const onChange = vi.fn()
-  const current = { ...job, status, can_reconnect }
+  const current = { ...job, status, can_reconnect, user: "builder", port: 2222 }
   const open = () =>
     render(
       <Inspector
@@ -61,6 +61,9 @@ test("log pages use returned byte offsets and show untrusted output as literal t
   expect(log.mock.calls[2][1]).toEqual({ after: 12 })
   await user.click(screen.getByText("Details"))
   expect(screen.getByText("Job ID").nextElementSibling?.textContent).toBe(job.id)
+  expect(screen.getByText("SSH target").nextElementSibling?.textContent).toBe(
+    "builder@host.test:2222",
+  )
 })
 
 test("shows pending checkpoint controls and API errors without optimistic state changes", async () => {

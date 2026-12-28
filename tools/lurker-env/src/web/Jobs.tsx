@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react"
 
-import { active, kinds, retryable, statuses, type Status, type Job } from "./model"
+import { active, address, kinds, retryable, statuses, type Status, type Job } from "./model"
 import { kindIcons } from "./Run"
 
 const statusIcons = {
@@ -112,9 +112,16 @@ export function Jobs({ jobs, canRun, run, selected, onSelect }: Props) {
   const term = query.trim().toLowerCase()
   const matches = term
     ? jobs.filter((job) =>
-        [job.host, job.kind, kinds[job.kind], job.status, job.id, job.platform, job.ssh].some(
-          (field) => field.toLowerCase().includes(term),
-        ),
+        [
+          job.host,
+          job.kind,
+          kinds[job.kind],
+          job.status,
+          job.id,
+          job.run_id,
+          job.platform,
+          address(job),
+        ].some((field) => field.toLowerCase().includes(term)),
       )
     : jobs
   const visible = matches.filter(filters[tab])

@@ -64,6 +64,9 @@ test("job history filters all attempts and opens the selected host", async () =>
   const failed = {
     ...job,
     id: "abc2",
+    run_id: "def2",
+    user: "tester",
+    port: 2204,
     status: "failed" as const,
     host: "build-02",
     current: 0,
@@ -81,4 +84,11 @@ test("job history filters all attempts and opens the selected host", async () =>
   expect(screen.getByText("No matching jobs")).toBeTruthy()
   await user.click(screen.getByText("Show all jobs"))
   expect(screen.getAllByRole("row")).toHaveLength(3)
+  const search = screen.getByLabelText("Search jobs")
+  for (const term of ["tester@host.test:2204", "def2"]) {
+    await user.clear(search)
+    await user.type(search, term)
+    expect(screen.getAllByRole("row")).toHaveLength(2)
+    expect(screen.getByText("build-02")).toBeTruthy()
+  }
 })
