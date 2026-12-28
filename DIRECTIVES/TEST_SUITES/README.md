@@ -1,6 +1,12 @@
 # Lurker Test Suites
 
-Run this command from the repository root on the coordinator. Use the ID of a published release.
+Use the [command center](COMMAND_CENTER.md) to manage SSH hosts, launch campaigns
+or individual matrix cells and review jobs in the CLI, terminal or browser.
+Follow the [operator guide](../../tools/lurker-test-suites/README.md) to prepare
+the project's Python environment and private site.
+
+For a synchronous qualification run, use this command from the repository root
+in the prepared environment. Supply the ID of a published release.
 
 ```bash
 ./tools/lurker-test-suites/lurker_test.py all --build BUILD_ID

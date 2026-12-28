@@ -1,0 +1,107 @@
+# Lurker Test Suites
+
+Use the CLI, terminal UI or local web app to run installed-package tests over SSH. All three clients share a host inventory, job history, logs and controls on one Unix coordinator. A detached run continues when you close the client.
+
+## Get started
+
+From the repository root, enter this project and install its locked Python dependencies. Use Git, OpenSSH, uv and Python 3.11 or newer. Dispatch uses the committed worker sources from your checkout.
+
+```sh
+cd tools/lurker-test-suites
+uv sync --locked
+```
+
+Choose **one** way to create the private inventory.
+
+- **Existing lab** — Copy the configured Build inventory once. Review the SSH aliases, coordinator root and per-host paths. Copy any local Test Suites exclusions into this project's `conf/test-exclusions.toml`. Further edits in the command center affect only its copy.
+- **New lab** — Create an empty inventory with `init` and add hosts from any client. The [example site](conf/site.toml.example) shows all eleven native targets.
+
+```sh
+# Existing lab, from tools/lurker-test-suites
+(umask 077 && cp -n ../conf/site.toml conf/site.toml)
+
+# Or start empty, using the coordinator directory where Build publishes packages
+uv run --locked python lurker_test.py init --output-root /srv/build/lurker/workspace
+```
+
+The default inventory is `conf/site.toml`. Pass `--config PATH` after a subcommand for another inventory. Keep it private and use the same file and output root across clients. Leave keys, passwords, ports and jump host settings in OpenSSH. Use distinct aliases for distinct prepared machines. Check each host key, noninteractive login and noninteractive sudo before running a job.
+
+You can configure hosts and browse cases without a published build. Before launching, check that `builds` lists the desired release with a package for each target. The coordinator looks in `<output_root>/packages` by default. The host path is the prepared workspace **on that SSH host**.
+
+```sh
+uv run --locked python lurker_test.py hosts add blue --target debian --ssh qa-debian --output-root /srv/build/lurker/workspace
+uv run --locked python lurker_test.py hosts
+uv run --locked python lurker_test.py builds
+uv run --locked python lurker_test.py tui
+```
+
+## Web app
+
+Build the browser assets with Node.js LTS and npm. Repeat the build after updating the client. The Python server serves the bundled files on loopback.
+
+```sh
+(cd src/web && npm ci && npm run build)
+uv run --locked python lurker_test.py web
+```
+
+Open the full **private URL** printed by the command in a browser on the coordinator. It grants control of the lab. Restarting the server generates a fresh token. The default port is 8765. Use `web --port 0` to choose a free port or Ctrl+C to stop serving the UI.
+
+Choose a build, campaign and one, several or all hosts on **Overview**. Review the selection before starting. For different cases on different hosts, open **Case matrix**, mark individual cells or groups of cells and review the selected hosts and counts. Open any job to see its log, progress, cases, report details and available controls. Manage the inventory under **SSH hosts**.
+
+Both interactive clients remember their own theme. Material, Monokai and Solarized each have light and dark versions.
+
+## Terminal shortcuts
+
+| Screen | Keys |
+| --- | --- |
+| Overview | Ctrl+R reviews a run, F2 opens the matrix, F3 opens hosts, F4 changes the theme, F5 refreshes, Enter opens the focused job, Q quits |
+| SSH hosts | A adds, E edits, D removes |
+| Matrix | / filters, arrows move, Space toggles a cell, R a row, C a column, A all visible cells, Ctrl+R reviews |
+| Job | L shows the log, C shows cases, Enter opens a case log, D shows details, P pauses or resumes, A aborts, R retries, G collects an interrupted round |
+| Dialogs | Esc goes back |
+
+## CLI
+
+The examples below use the project environment after `uv sync`. Replace `BUILD_ID`, `JOB_ID` and host names with values from your lab. Each `run` example is a separate submission. A host can have only one active job.
+
+```sh
+.venv/bin/python lurker_test.py campaigns
+.venv/bin/python lurker_test.py matrix --campaign commands
+.venv/bin/python lurker_test.py run --build BUILD_ID
+.venv/bin/python lurker_test.py run --build BUILD_ID --campaign files --host blue --host green
+.venv/bin/python lurker_test.py run --build BUILD_ID --campaign commands --host blue --case A01
+.venv/bin/python lurker_test.py run --build BUILD_ID --campaign commands --cell blue/A01 --cell green/S01
+```
+
+Omit `--host` to include every configured host, or use `--cell` to name exactly the selected hosts and cases. A procedure such as `A01` expands to its eligible variants. To run just one, use the full `variant` from `matrix`, for example `--cell blue/A01/none/none/none/none/login-user/cli/none/none/add-key`. A run returns job IDs immediately after submission. Query those IDs for outcomes.
+
+```sh
+.venv/bin/python lurker_test.py jobs
+.venv/bin/python lurker_test.py job JOB_ID
+.venv/bin/python lurker_test.py job JOB_ID --log
+.venv/bin/python lurker_test.py job JOB_ID --case-log FULL_CASE_KEY
+.venv/bin/python lurker_test.py pause JOB_ID
+.venv/bin/python lurker_test.py resume JOB_ID
+.venv/bin/python lurker_test.py abort --job JOB_ID
+.venv/bin/python lurker_test.py retry JOB_ID
+.venv/bin/python lurker_test.py collect --job JOB_ID
+```
+
+Pause and abort apply at safe case boundaries. Wait for acknowledgement. The original deadline still applies and package restoration runs when needed. Retry creates a new job for one host with the same eligible selection, recipes and package. Collect restarts coordination of the **original round** if its coordinator stopped. Check the related jobs before collecting.
+
+The synchronous `all` and `pilot` commands retain their eleven-target inventory contract and verdict exit codes. Their new runs also appear in the command center. See the [command center specification](../../DIRECTIVES/TEST_SUITES/COMMAND_CENTER.md) and [round procedure](../../DIRECTIVES/TEST_SUITES/ROUND.md) for report, recovery and qualification rules.
+
+## Project layout and checks
+
+- `src/lurker_test_suites` contains the shared service, CLI operations, terminal UI and HTTP server.
+- `src/lurker_lab` contains the planner, coordinator, native worker, reports and private support modules. The worker archive retains its Python import names.
+- `src/web` contains the React and TypeScript client, its dependency lock and browser component tests.
+- `conf` holds site settings, [campaigns](conf/campaigns.toml), themes, module rules, exclusions and the example CSV. `fixtures` and `templates` supply the worker and reports.
+
+Run these local checks from this directory. The center tests use temporary inventories and fixture packages. Some historical compatibility tests in the full `tests` tree also use sibling Build and Environment sources from the Lurker repository.
+
+```sh
+uv run --locked python -m pytest -q tests/center tests/test_project_layout.py
+uv run --locked python lurker_test.py inventory --csv --check
+(cd src/web && npm run check && npm test && npm run build)
+```

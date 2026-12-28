@@ -102,7 +102,12 @@ For source checks alone, run `./tools/build/lurker_build.py validate --repo . --
 
 ## Package tests
 
-Use the operation ID from Build. Start one command on the coordinator.
+Follow the [Test Suites operator guide](lurker-test-suites/README.md) to install
+its locked dependencies and configure the CLI, terminal UI or local web app.
+The [command center](../DIRECTIVES/TEST_SUITES/COMMAND_CENTER.md) supports
+one or more hosts, campaigns, individual cases, progress and job controls.
+
+For a synchronous round, use the operation ID from Build.
 It runs the enabled CLI cases on all 11 hosts and waits for their reports.
 The [module settings](lurker-test-suites/conf/test-modules.toml) keep experimental filesystem tests disabled.
 
