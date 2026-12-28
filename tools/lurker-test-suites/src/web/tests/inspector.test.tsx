@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { api } from "../src/api"
 import { App } from "../src/App"
+import { Inspector } from "../src/Inspector"
 import { dashboard, jobs } from "./fixtures"
 import type { Detail } from "../src/model"
 
@@ -113,4 +114,26 @@ test("interrupted collection names the entire round before restarting", async ()
   expect(control).not.toHaveBeenCalled()
   await user.click(panel.getByText("Confirm collection"))
   expect(control).toHaveBeenCalledWith(interrupted.id, "collect")
+})
+
+test("the case log displays the key once and reloads changed evidence on publication", async () => {
+  const item = failed.cases[0]!
+  const job = vi.spyOn(api, "job").mockResolvedValue(failed)
+  const log = vi
+    .spyOn(api, "log")
+    .mockResolvedValueOnce(item.key + "\nFirst trace")
+    .mockResolvedValue(item.key + "\nPublished trace")
+  const user = userEvent.setup()
+  const inspector = (refresh: number) => (
+    <Inspector id={failed.id} refresh={refresh} offline={false} close={vi.fn()} changed={vi.fn()} />
+  )
+  const view = render(inspector(1))
+  await user.click(await screen.findByRole("button", { name: /View log for/ }))
+  await screen.findByText("First trace")
+  expect(screen.getAllByText(item.key)).toHaveLength(1)
+  job.mockResolvedValue({ ...failed, cases: [{ ...item, log: "new-digest" }] })
+  view.rerender(inspector(2))
+  await screen.findByText("Published trace")
+  expect(log).toHaveBeenCalledTimes(2)
+  expect(screen.queryByText("First trace")).toBeNull()
 })

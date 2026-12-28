@@ -41,7 +41,7 @@ function confirmation(action: Action, job: Detail) {
   return "Stop this host after its current case and keep partial results?"
 }
 
-function LogOutput({ text }: { text: string }) {
+function LiveLog({ text }: { text: string }) {
   const element = useRef<HTMLPreElement>(null)
   const follow = useRef(true)
   useEffect(() => {
@@ -83,7 +83,9 @@ function CaseLog({ id, item, back }: { id: string; item: CaseResult; back: () =>
           {error}
         </p>
       ) : data !== undefined ? (
-        <LogOutput text={data} />
+        <pre className="log-output" tabIndex={0}>
+          {data.startsWith(item.key + "\n") ? data.slice(item.key.length + 1) : data}
+        </pre>
       ) : (
         <p>Loading log…</p>
       )}
@@ -93,7 +95,8 @@ function CaseLog({ id, item, back }: { id: string; item: CaseResult; back: () =>
 
 function Cases({ job }: { job: Detail }) {
   const [query, setQuery] = useState("")
-  const [selected, setSelected] = useState<CaseResult | null>(null)
+  const [selectedKey, setSelected] = useState<string | null>(null)
+  const selected = job.cases.find((item) => item.key === selectedKey)
   const [issues, setIssues] = useState(false)
   const cases = job.cases.filter(
     (item) =>
@@ -102,7 +105,8 @@ function Cases({ job }: { job: Detail }) {
         text.toLowerCase().includes(query.trim().toLowerCase()),
       ),
   )
-  if (selected) return <CaseLog id={job.id} item={selected} back={() => setSelected(null)} />
+  if (selected?.log && job.report)
+    return <CaseLog key={selected.log} id={job.id} item={selected} back={() => setSelected(null)} />
   return (
     <>
       <div className="toolbar">
@@ -130,7 +134,7 @@ function Cases({ job }: { job: Detail }) {
                 {item.log && job.report && (
                   <button
                     className="subtle"
-                    onClick={() => setSelected(item)}
+                    onClick={() => setSelected(item.key)}
                     aria-label={"View log for " + item.key}
                   >
                     <FileText size={14} />
@@ -341,7 +345,7 @@ export function Inspector({ id, close, refresh, offline, changed }: Props) {
             ))}
           {active === "Live log" &&
             (job.log.length ? (
-              <LogOutput text={job.log.join("\n")} />
+              <LiveLog text={job.log.join("\n")} />
             ) : (
               <p>
                 {finished(job)
