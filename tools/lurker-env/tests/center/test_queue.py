@@ -11,6 +11,18 @@ from conftest import wait_for
 from lurker_center.jobs import CHUNK, Center, operation_root
 
 
+def test_history_orders_by_submission_then_selected_host_order(workspace):
+    ticks = (f"2026-01-01T00:00:00.{tick:03d}+00:00" for tick in range(100))
+    with (
+        patch("lurker_center.jobs.now", side_effect=ticks),
+        patch("lurker_center.jobs.spawn", side_effect=OSError("cannot launch")),
+    ):
+        previous = workspace.submit("doctor", "all")
+        current = workspace.submit("doctor", ["second", "first"])
+    assert current[0]["created_at"] == current[1]["created_at"]
+    assert Center(workspace.path).snapshot()["jobs"] == current + previous
+
+
 def test_queued_and_running_controls_work_after_clients_reopen(workspace, tmp_path):
     (tmp_path / "hold").touch()
     (tmp_path / "offline").touch()

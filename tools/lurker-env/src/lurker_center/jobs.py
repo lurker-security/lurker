@@ -192,6 +192,7 @@ class Center(Workspace):
         private_directory(setup_base(site))
         base = private_directory(self.state(site))
         run_id = uuid.uuid4().hex
+        submitted_at = now()
         submitted = []
         for index, host in enumerate(selected):
             identifier = operation_id()
@@ -212,7 +213,7 @@ class Center(Workspace):
                 "commit": commit,
                 "status": "queued",
                 "detail": "Waiting for a slot",
-                "created_at": now(),
+                "created_at": submitted_at,
                 "started_at": None,
                 "finished_at": None,
                 "attempt": previous["attempt"] + 1 if previous else 1,
