@@ -172,3 +172,36 @@ exit 1
         with self.assertRaisesRegex(ValueError, "Invalid job action"):
             self.center.action("missing", "kill")
         self.assertFalse(self.base.exists())
+
+    def test_scriptable_cli_and_api_share_live_jobs(self):
+        import json
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import StringIO
+
+        from lurker_build.engine.cli import main
+
+        def run(*args, expected=0):
+            output, error = StringIO(), StringIO()
+            with redirect_stdout(output), redirect_stderr(error):
+                code = main([*args, "--config", str(self.config)])
+            self.assertEqual(code, expected, error.getvalue())
+            return output.getvalue().strip()
+
+        self.assertEqual(run("jobs"), "No jobs yet.")
+        operation = run("start", "--repo", str(self.repo), "--host", "fedora")
+        job = operation + ":fedora"
+        self.wait_for((self.temp / "contacts").exists)
+        self.assertIn(job, run("jobs"))
+        self.assertEqual(json.loads(run("jobs", "--json", "--host", "debian")), [])
+        self.assertEqual(run("pause", job), operation)
+        self.assertEqual(json.loads(run("jobs", "--json"))[0]["status"], "PAUSING")
+        run("hosts", "remove", "fedora", expected=64)
+        self.assertEqual(run("resume", job), operation)
+        self.assertEqual(run("abort", job), operation)
+        self.release()
+        self.assertIn("ABORTED", run("jobs"))
+        self.assertIn("Aborted", run("logs", job))
+        self.assertEqual(run("logs", "--list", job), "host.log")
+        self.assertNotEqual(run("retry-job", job, "--repo", str(self.repo)), operation)
+        self.release()
+        self.assertEqual(self.center.snapshot()["jobs"][0]["retry_of"], job)

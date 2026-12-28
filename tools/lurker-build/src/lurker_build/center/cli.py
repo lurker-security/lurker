@@ -2,12 +2,47 @@
 
 import argparse
 import json
+import sys
+from pathlib import Path
 
 from ..common.inventory import HOST_IDS, add_site_argument
 from . import hosts
+from .service import REPOSITORY, CommandCenter
 
 
 def add_commands(commands):
+    start = commands.add_parser("start", help="start a detached build or validation")
+    add_repo(start)
+    start.add_argument(
+        "--host", action="append", choices=HOST_IDS, help="repeat to select several (default: all)"
+    )
+    start.add_argument("--commit", default="HEAD", help="Git revision to freeze (default: HEAD)")
+    start.add_argument("--validate", action="store_true", help="run source checks only")
+
+    jobs = commands.add_parser("jobs", help="show active and retained jobs and their IDs")
+    jobs.add_argument("--host", choices=HOST_IDS)
+    jobs.add_argument("--json", action="store_true")
+    logs = commands.add_parser("logs", help="read a job's latest log page")
+    logs.add_argument("--file", default="host.log", help="read a named stage log")
+    logs.add_argument("--list", action="store_true", help="show available logs")
+    logs.add_argument("--before", type=int, help="read the page ending at this byte offset")
+    for command in (start, jobs, logs):
+        add_site_argument(command)
+        command.set_defaults(handle=job_command)
+    job_id(logs)
+    for action, help_text in (
+        ("pause", "pause a queued or running job"),
+        ("resume", "resume a paused job"),
+        ("abort", "abort one job and collect its result"),
+        ("retry-job", "rebuild only one unsuccessful job at its original commit"),
+    ):
+        command = commands.add_parser(action, help=help_text)
+        add_site_argument(command)
+        job_id(command)
+        if action == "retry-job":
+            add_repo(command)
+        command.set_defaults(handle=job_command)
+
     parser = commands.add_parser("hosts", help="list or manage SSH targets")
     actions = parser.add_subparsers(dest="action", required=True)
     for action in ("list", "add", "edit", "remove"):
@@ -42,6 +77,47 @@ def host_command(args):
             for k, v in vars(args).items()
             if k == "port" or (k in {"ssh", "output_root", "build_jobs"} and v is not None)
         }
-        site = hosts.edit(args.config, args.action, args.host, fields)
+        site = CommandCenter(args.config).edit(args.action, args.host, fields)
     print(json.dumps([hosts.describe(host) for host in site.hosts.values()], indent=2))
+    return 0
+
+
+def add_repo(command):
+    command.add_argument(
+        "--repo", type=Path, default=REPOSITORY, help="local Git repository (default: this checkout)"
+    )
+
+
+def job_id(command):
+    command.add_argument("job", metavar="JOB", help="operation:target ID shown by jobs")
+
+
+def job_command(args):
+    center = CommandCenter(args.config, getattr(args, "repo", REPOSITORY))
+    if args.command == "start":
+        print(center.start(args.host, args.commit, "validate" if args.validate else "build"))
+    elif args.command == "jobs":
+        snapshot = center.snapshot()
+        for warning in snapshot["warnings"]:
+            print(warning, file=sys.stderr)
+        jobs = [job for job in snapshot["jobs"] if not args.host or job["host"] == args.host]
+        if args.json:
+            print(json.dumps(jobs, indent=2))
+        elif not jobs:
+            print("No jobs yet.")
+        else:
+            for job in jobs:
+                count = f" {job['current']}/{job['total']}" if job["total"] else ""
+                detail = job["problem"] or job["detail"]
+                print(f"{job['id']}  {job['kind']} {job['commit'][:10]}  {job['status']}{count}  {detail}")
+    elif args.command == "logs":
+        page = center.logs(args.job, args.file, args.before)
+        if args.list:
+            print("\n".join(page["files"]))
+        else:
+            if page["start"]:
+                print(f"Earlier output available with --before {page['start']}", file=sys.stderr)
+            sys.stdout.write(page["text"])
+    else:
+        print(center.action(args.job, "retry" if args.command == "retry-job" else args.command))
     return 0
