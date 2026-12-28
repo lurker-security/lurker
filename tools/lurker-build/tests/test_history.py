@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from lurker_build.center import history, hosts
 from lurker_build.common import control
@@ -115,6 +116,33 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("changed", warnings[0])
         with self.assertRaises(ValueError):
             history.log_page(self.site, self.job)
+
+    def test_follow_drains_large_appends_once_and_stops_when_this_host_finishes(self):
+        log = self.folder / "host.log"
+        log.write_text("initial\n")
+        appended = "界" * history.LOG_PAGE + "\nfinished\n"
+
+        def finish(_):
+            with log.open("a") as stream:
+                stream.write(appended)
+            atomic_json(self.folder / "state.json", {"status": "PASS"})
+
+        with collection_lock(self.root), patch.object(history.time, "sleep", side_effect=finish) as delay:
+            pages = list(history.follow(self.site, self.job))
+            delay.assert_called_once()
+        self.assertGreater(len(pages), 2)
+        self.assertEqual("".join(page["text"] for page in pages), "initial\n" + appended)
+        self.assertTrue(all(len(page["text"].encode()) <= history.LOG_PAGE for page in pages))
+
+    def test_follow_waits_for_the_first_log_and_exits_if_the_coordinator_disappears(self):
+        log = self.folder / "host.log"
+        with patch.object(history.time, "sleep") as delay:
+            with collection_lock(self.root):
+                pages = history.follow(self.site, self.job)
+                self.assertEqual(next(pages)["text"], "")
+                log.write_text("token=private\n")
+            self.assertEqual([page["text"] for page in pages], ["token=[redacted]\n"])
+            delay.assert_called_once()
 
     def test_bounded_log_pages_and_path_checks(self):
         text = "abc" + "界" * history.LOG_PAGE

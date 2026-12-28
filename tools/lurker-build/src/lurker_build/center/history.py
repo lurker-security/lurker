@@ -1,8 +1,10 @@
 """Read the coordinator's durable records, including jobs started by the original CLI."""
 
+import codecs
 import os
 import re
 import stat
+import time
 
 from ..common import control
 from ..common.console import clean
@@ -191,22 +193,53 @@ def log_page(site, job, name="host.log", before=None):
         )
     if name not in files or (before is not None and (type(before) is not int or before < 0)):
         raise ValueError("Invalid log or offset")
-    result = {"files": files, "name": name, "start": 0, "size": 0, "text": ""}
     path = (folder if name == "host.log" else logs) / name
+    return _read_page(path, before=before) | {"files": files, "name": name}
+
+
+def follow(site, job):
+    """Start at the latest page, then drain appends even if one poll spans many pages."""
+    root, _, host = locate(site, job)
+    offset = None
+    while True:
+        folder = host_folder(root, host)
+        # Check before reading so a final append cannot be lost on coordinator exit.
+        running = collecting(root) and optional(folder / "state.json").get("status") not in FINISHED
+        page = _read_page(folder / "host.log", offset=offset)
+        if offset is None or page["text"]:
+            yield page
+        offset = page["end"]
+        if offset < page["size"]:
+            continue
+        if not running:
+            return
+        time.sleep(0.5)
+
+
+def _read_page(path, *, before=None, offset=None):
     try:
         descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
-        return result
+        return {"start": 0, "end": 0, "size": 0, "text": ""}
     with os.fdopen(descriptor, "rb") as stream:
         info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode):
             raise ValueError("Invalid log file")
-        end = info.st_size if before is None else min(info.st_size, before)
-        start = max(0, end - LOG_PAGE)
+        size = info.st_size
+        if offset is None:
+            end = size if before is None else min(size, before)
+            start = max(0, end - LOG_PAGE)
+        else:
+            start = offset if offset <= size else 0
+            end = min(size, start + LOG_PAGE)
         stream.seek(start)
         data = stream.read(end - start)
+    if offset is None and start:
         # Leave a partial UTF-8 character for the previous page.
-        if start:
-            while data and data[0] & 0xC0 == 0x80 and len(data) > LOG_PAGE - 3:
-                data, start = data[1:], start + 1
-    return result | {"start": start, "size": info.st_size, "text": clean(data.decode("utf-8", "replace"))}
+        while data and data[0] & 0xC0 == 0x80 and len(data) > LOG_PAGE - 3:
+            data, start = data[1:], start + 1
+    decoder = codecs.getincrementaldecoder("utf-8")("replace")
+    text = decoder.decode(data, final=offset is None or end == size)
+    # A forward page can stop mid-character. Reread those bytes with the next chunk.
+    end -= len(decoder.getstate()[0])
+    return {"start": start, "end": end, "size": size, "text": clean(text)}

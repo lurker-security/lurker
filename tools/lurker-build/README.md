@@ -114,10 +114,12 @@ example. Wait for outstanding work on a target before starting another job there
 `start` prints the operation ID once the coordinator takes ownership. Each
 target has its own `OPERATION_ID:TARGET` job ID. Replace `JOB` with that full
 ID from `jobs`. Use `logs JOB --file NAME` for a listed stage log. The CLI
-prints an earlier-page byte offset when there is more output.
+prints an earlier-page byte offset when there is more output. Follow a live
+host log with `--follow` or `-f`. Ctrl+C stops following and leaves the job running.
 
 ```sh
 ./tools/lurker-build/lurker_build.py logs JOB
+./tools/lurker-build/lurker_build.py logs JOB --follow
 ./tools/lurker-build/lurker_build.py logs JOB --list
 ./tools/lurker-build/lurker_build.py pause JOB
 ./tools/lurker-build/lurker_build.py resume JOB

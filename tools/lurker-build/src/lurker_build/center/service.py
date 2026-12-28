@@ -51,6 +51,9 @@ class CommandCenter:
     def logs(self, job, name="host.log", before=None):
         return history.log_page(hosts.inventory(self.config), job, name, before)
 
+    def follow(self, job):
+        return history.follow(hosts.inventory(self.config), job)
+
     def start(self, names=None, revision="HEAD", kind="build", *, expected=None):
         if not isinstance(revision, str) or not revision.isprintable() or not 1 <= len(revision) <= 256:
             raise ValueError("Enter a Git revision")

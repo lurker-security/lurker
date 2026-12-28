@@ -57,10 +57,12 @@ The web and terminal dashboards refresh every two seconds while visible.
 The coordinator polls running SSH workers at five-second intervals in normal
 operation, wakes for changed requests and backs off on transport loss.
 It streams bounded, cleaned output to each host log. The inspector follows
-the tail, reads older pages and selects individual stage logs. A page contains
-at most 64 KiB of input. Each file must be a regular host log or a named
-stage log inside the assignment. The log reader strips terminal escapes
-and masks recognized credential fields.
+the tail, reads older pages and selects individual stage logs. The CLI
+`logs JOB --follow` streams the latest host log page and new output until the
+job finishes or the coordinator stops. Interrupting the reader leaves the
+coordinator running. A page contains at most 64 KiB of input. Each file
+must be a regular host log or a named stage log inside the assignment. The
+log reader strips terminal escapes and masks recognized credential fields.
 
 ## Job controls
 

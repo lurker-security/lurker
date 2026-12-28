@@ -35,8 +35,10 @@ def add_commands(commands):
     jobs.add_argument("--json", action="store_true")
     logs = commands.add_parser("logs", help="read a job's latest log page")
     logs.add_argument("--file", default="host.log", help="read a named stage log")
-    logs.add_argument("--list", action="store_true", help="show available logs")
-    logs.add_argument("--before", type=int, help="read the page ending at this byte offset")
+    mode = logs.add_mutually_exclusive_group()
+    mode.add_argument("-f", "--follow", action="store_true", help="follow host.log while this job runs")
+    mode.add_argument("--list", action="store_true", help="show available logs")
+    mode.add_argument("--before", type=int, help="read the page ending at this byte offset")
     for command in (start, jobs, logs):
         add_site_argument(command)
         command.set_defaults(handle=job_command)
@@ -122,13 +124,19 @@ def job_command(args):
                 detail = job["problem"] or job["detail"]
                 print(f"{job['id']}  {job['kind']} {job['commit'][:10]}  {job['status']}{count}  {detail}")
     elif args.command == "logs":
-        page = center.logs(args.job, args.file, args.before)
-        if args.list:
-            print("\n".join(page["files"]))
-        else:
-            if page["start"]:
-                print(f"Earlier output available with --before {page['start']}", file=sys.stderr)
-            sys.stdout.write(page["text"])
+        if args.follow and args.file != "host.log":
+            raise ValueError("Only host.log has live updates")
+        pages = center.follow(args.job) if args.follow else [center.logs(args.job, args.file, args.before)]
+        try:
+            for index, page in enumerate(pages):
+                if args.list:
+                    print("\n".join(page["files"]))
+                    break
+                if not index and page["start"]:
+                    print(f"Earlier output available with --before {page['start']}", file=sys.stderr)
+                print(page["text"], end="", flush=True)
+        except KeyboardInterrupt:
+            return 130
     else:
         print(center.action(args.job, "retry" if args.command == "retry-job" else args.command))
     return 0

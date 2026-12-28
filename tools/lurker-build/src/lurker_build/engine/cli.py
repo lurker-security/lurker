@@ -1,4 +1,4 @@
-"""Independent native release publication and offline Build report replay."""
+"""Lurker Build manages native builds over SSH. Open the command center with tui or web."""
 
 import argparse
 from contextlib import ExitStack
@@ -27,7 +27,8 @@ class Parser(argparse.ArgumentParser):
 
 def main(argv=None):
     parser = Parser(prog=sys.argv[0], description=__doc__,
-                    epilog="Each release has 45 minutes from dispatch. Exit codes are 0 for success, "
+                    epilog="Use start to detach, jobs to find job IDs and logs --follow JOB to watch one host. "
+                           "Each release has 45 minutes from dispatch. Foreground exit codes are 0 for success, "
                            "1 for a failed build or check, 2 for incomplete work and 64 for invalid input.")
     commands = parser.add_subparsers(dest="command", required=True)
     build = commands.add_parser("all", help="build one native release per target")
