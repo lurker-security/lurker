@@ -199,6 +199,7 @@ class Run:
                         "reason",
                         "first_step",
                         "detail",
+                        "diagnosis",
                         "duration_ms",
                         "cleanup",
                     )
@@ -217,14 +218,20 @@ class Run:
                 ),
                 None,
             )
+            local = self.launch / target
+            state = optional(local / "state.json", 1024 * 1024) or {}
+            retained = (local / "owner.json").exists() and state.get("lock_retained") is not False
             finished[name] = {
+                "recovery_required": retained and summary["cleanup"] != "clean",
                 "status": _status(summary, rows),
                 "counts": summary["counts"],
                 "completed": completed,
                 "cleanup": summary["cleanup"],
                 "started": summary.get("started"),
                 "ended": summary.get("ended") or result["cutoff"],
-                "message": (issue["detail"] or issue["first_step"] or issue["reason"]) if issue else "",
+                "message": (issue["diagnosis"] or issue["detail"] or issue["first_step"] or issue["reason"])
+                if issue
+                else "",
             }
         atomic_json(self.directory / "finished.json", {"revision": result["revision"], "jobs": finished})
         (self.directory / "error.json").unlink(missing_ok=True)

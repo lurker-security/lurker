@@ -1,0 +1,133 @@
+import os
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from lurker_lab.common.records import atomic_json, read_json
+from lurker_test_suites.center import Center
+from lurker_test_suites.history import Run
+from release_fixture import BUILD
+
+
+@pytest.fixture
+def center(lab, version, monkeypatch):
+    leases = []
+
+    def reserve(site, run):
+        leases.append(run.acquire())
+
+    monkeypatch.setattr("lurker_test_suites.center.spawn", reserve)
+    monkeypatch.setattr("lurker_lab.suites.qa_planner.tools_identity", lambda owner: version)
+    yield Center(lab.path)
+    for descriptor in leases:
+        os.close(descriptor)
+
+
+def test_overview_includes_only_release_publications_and_preserves_host_edits(center, lab):
+    parent = lab.roots["package_root"]
+    (parent / "build-not-final").mkdir()
+    (parent / BUILD.replace("bb", "cc")).symlink_to(parent / BUILD)
+    before = center.overview()
+    assert before["jobs"] == []
+    assert before["builds"] == [{"id": BUILD, "targets": ["debian", "ubuntu"]}]
+    assert len(before["targets"]) == 11
+    assert before["campaigns"]["default"]["groups"] == ["cli"]
+    center.update_host("edit", "debian", {"ssh": "new-name"}, before["revision"])
+    assert Center(lab.path).overview()["hosts"][0]["ssh"] == "new-name"
+    with pytest.raises(ValueError, match="Refresh"):
+        center.update_host("remove", "ubuntu", {}, before["revision"])
+    with pytest.raises(ValueError, match="Refresh"):
+        center.submit(BUILD, expected=before["revision"])
+    with pytest.raises(ValueError, match="Refresh"):
+        center.matrix(expected=before["revision"])
+
+
+def test_partial_and_asymmetric_dispatch_and_controls(center, lab):
+    choices = {"debian": ["S01"], "ubuntu": ["E01"]}
+    jobs = center.submit(BUILD, matrix=choices)
+    assert [j["host"] for j in jobs] == ["debian", "ubuntu"]
+    assert jobs[0]["round"] == jobs[1]["round"]
+    run = Run(lab, jobs[0]["round"])
+    assert {k.split("/")[0] for k in run.request["jobs"]["ubuntu"]["selected"]} == {"E01"}
+    assert jobs[0]["planned"] == 3
+    fresh = Center(lab.path)
+    assert fresh.overview()["jobs"] == jobs
+    first = jobs[0]["id"]
+    assert fresh.control(first, "pause")[0]["actions"] == ["resume", "abort"]
+    assert center.detail(first)["status"] == "pausing"
+    assert center.control(first, "resume")[0]["status"] == "queued"
+    assert fresh.control(first, "abort")[0]["status"] == "aborting"
+    assert fresh.detail(jobs[1]["id"])["status"] == "queued"
+    assert read_json(run.launch / "debian/control.json")["generation"] == 3
+    for action in ("abort", "resume", "collect", "retry"):
+        with pytest.raises(ValueError, match="Cannot"):
+            center.control(first, action)
+    with pytest.raises(ValueError, match="active"):
+        center.update_host("remove", "ubuntu", {})
+    with pytest.raises(ValueError, match="active"):
+        center.submit(BUILD, hosts=["ubuntu"])
+
+
+def test_duplicate_native_targets_are_isolated(center, lab):
+    center.update_host("add", "mirror", {"target": "debian", "ssh": "mirror", "output_root": "/lab"})
+    jobs = center.submit(BUILD, "commands")
+    assert len({j["round"] for j in jobs}) == 2
+    assert {j["host"] for j in jobs} == {"mirror", "debian", "ubuntu"}
+    assert all(j["campaign"] == "commands" and j["selected"] > 1 for j in jobs)
+    mirror = next(j for j in jobs if j["host"] == "mirror")
+    assert Run(lab, mirror["round"]).request["jobs"]["mirror"]["ssh"] == "mirror"
+
+
+def test_failed_retry_preserves_one_hosts_exact_assignments_and_original_history(center, run):
+    finished = {"revision": 1, "jobs": {"debian": {"status": "failed"}, "ubuntu": {"status": "passed"}}}
+    atomic_json(run.directory / "finished.json", finished)
+    for host in ("debian", "ubuntu"):
+        atomic_json(run.directory / f"{host}-cases.json", [])
+    failed = run.id + ".debian"
+    with pytest.raises(ValueError, match="Cannot retry"):
+        center.control(run.id + ".ubuntu", "retry")
+    original = run.request
+    changed = run.request
+    changed["jobs"]["debian"]["package"] = "0" * 64
+    atomic_json(run.directory / "run.json", changed)
+    with pytest.raises(ValueError, match="package"):
+        center.control(failed, "retry")
+    atomic_json(run.directory / "run.json", original)
+    previous = center.detail(failed)
+    [retry] = center.control(failed, "retry")
+    assert retry["id"] != failed and retry["retry_of"] == failed
+    assert retry["build"] == previous["build"] and retry["host"] == previous["host"]
+    assert Run(center.site(), retry["round"]).request["jobs"] == {"debian": original["jobs"]["debian"]}
+    assert center.detail(failed) == previous
+    assert len(center.overview()["jobs"]) == 3
+
+
+def test_restart_uses_existing_archive_and_rejects_colliding_submissions(center, run):
+    assert center.control(run.id + ".debian", "collect")[0]["status"] == "queued"
+    assert {j["status"] for j in center.overview()["jobs"]} == {"queued"}
+    with pytest.raises(ValueError, match="Cannot"):
+        center.control(run.id + ".ubuntu", "collect")
+
+
+def test_concurrent_clients_submit_only_once(center):
+    def submit():
+        try:
+            return center.submit(BUILD, "commands", ["debian"])[0]["status"]
+        except ValueError as error:
+            assert "active" in str(error)
+            return "rejected"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [pool.submit(submit) for _ in range(2)]
+    assert sorted(f.result() for f in results) == ["queued", "rejected"]
+
+
+def test_reject_invalid_build_and_never_expand_empty_selections(center, lab):
+    for kwargs in ({"hosts": []}, {"matrix": {}}, {"hosts": ["debian"], "matrix": {"debian": []}}):
+        with pytest.raises(ValueError):
+            center.submit(BUILD, **kwargs)
+    with pytest.raises(ValueError):
+        center.submit("../" + BUILD)
+    (lab.roots["package_root"] / BUILD / "debian/fixture.deb").write_text("different")
+    with pytest.raises(ValueError, match="differs"):
+        center.submit(BUILD)
+    assert center.overview()["jobs"] == []
