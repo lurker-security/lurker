@@ -1,6 +1,6 @@
 ---
 # Replace ansible_host with an SSH alias, hostname or address.
-# Add ansible_user or ansible_port as needed. Use the installed system Python.
+# Replace ansible_user with the SSH login. Add ansible_port if needed.
 lurker:
   vars:
     ansible_connection: ssh
@@ -11,50 +11,62 @@ lurker:
       hosts:
         archlinux-01:
           ansible_host: archlinux.example.org
+          ansible_user: operator
     debian:
       hosts:
         debian-01:
           ansible_host: debian.example.org
+          ansible_user: operator
     ubuntu:
       hosts:
         ubuntu-01:
           ansible_host: ubuntu.example.org
+          ansible_user: operator
     fedora:
       hosts:
         fedora-01:
           ansible_host: fedora.example.org
+          ansible_user: operator
     opensuse:
       hosts:
         opensuse-01:
           ansible_host: opensuse.example.org
+          ansible_user: operator
     gentoo:
       hosts:
         gentoo-01:
           ansible_host: gentoo.example.org
+          ansible_user: operator
     freebsd:
       hosts:
         freebsd-01:
           ansible_host: freebsd.example.org
+          ansible_user: operator
           ansible_python_interpreter: /usr/local/bin/python3.15
     netbsd:
       hosts:
         netbsd-01:
           ansible_host: netbsd.example.org
+          ansible_user: operator
           ansible_python_interpreter: /usr/pkg/bin/python3.14
     openbsd:
       hosts:
         openbsd-01:
           ansible_host: openbsd.example.org
+          ansible_user: operator
           ansible_python_interpreter: /usr/local/bin/python3.14
     dragonflybsd:
       hosts:
         dragonflybsd-01:
           ansible_host: dragonflybsd.example.org
+          ansible_user: operator
           ansible_python_interpreter: /usr/local/bin/python3.14
     macos:
       vars:
-        lurker_output_root: /opt/srv/build/lurker/workspace
+        # Use /opt/srv/build/lurker/workspace if the Mac uses /opt/srv.
+        lurker_output_root: /srv/build/lurker/workspace
       hosts:
         macos-01:
           ansible_host: macos.example.org
+          ansible_user: operator
           ansible_python_interpreter: auto
