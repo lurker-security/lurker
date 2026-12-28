@@ -60,6 +60,9 @@ The optional `--config` goes between `hosts` and its subcommand.
 ./tools/lurker-env/lurker_env.py hosts remove builder
 ```
 
+Use `hosts edit builder --user "" --clear-port` to return to OpenSSH's
+configured login and port. Either setting can be cleared independently.
+
 The first addition creates a private site file when none exists. By default
 it uses a directory in the login account's state directory for coordinator
 output. Each edit validates the full inventory and replaces the TOML file

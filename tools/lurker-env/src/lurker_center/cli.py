@@ -75,7 +75,12 @@ def register(commands):
             parser.add_argument("--platform", choices=HOST_IDS, help="defaults to the host ID")
             parser.add_argument("--ssh", required=action == "add", help="OpenSSH alias, hostname or address")
             parser.add_argument("--user", help="login, or an empty string to use SSH defaults")
-            parser.add_argument("--port", type=int, help="SSH port number")
+            port = parser.add_mutually_exclusive_group()
+            port.add_argument("--port", type=int, help="SSH port number")
+            if action == "edit":
+                port.add_argument(
+                    "--clear-port", dest="port", action="store_const", const="", help="use the OpenSSH port"
+                )
             parser.add_argument("--output-root", help="remote workspace directory")
             parser.add_argument("--build-jobs", type=int, help="native build concurrency")
 

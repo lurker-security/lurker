@@ -23,7 +23,12 @@ def test_command_line_manages_empty_site_without_ssh_or_sample_targets(tmp_path,
     assert invoke("edit", "builder", "--user", "developer")[0]["user"] == "developer"
     assert invoke("list")[0]["ssh"] == "other"
     assert invoke("edit", "builder", "--ssh", "alice@dev")[0]["user"] == "alice"
-    assert invoke("edit", "builder", "--user", "")[0]["ssh"] == "dev"
+    (default,) = invoke("edit", "builder", "--user", "", "--clear-port")
+    assert default["ssh"] == "dev" and not default["user"] and default["port"] is None
+    assert not {"port", "user"} & tomllib.loads(path.read_text())["hosts"]["builder"].keys()
+    with pytest.raises(SystemExit) as error:
+        invoke("edit", "builder", "--port", "23", "--clear-port")
+    assert error.value.code == 64
     assert invoke("remove", "builder") == []
     assert invoke("list") == []
 
