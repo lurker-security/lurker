@@ -8,10 +8,10 @@ import type { Status } from "./model"
 beforeAll(mockDialogs)
 afterEach(cleanup)
 
-function panel(status: Status) {
+function panel(status: Status, can_reconnect = false) {
   const client = fakeClient()
   const onChange = vi.fn()
-  const current = { ...job, status }
+  const current = { ...job, status, can_reconnect }
   const open = () =>
     render(
       <Inspector
@@ -72,4 +72,12 @@ test("shows pending checkpoint controls and API errors without optimistic state 
   await user.click(screen.getByText("Resume"))
   expect((await screen.findByRole("alert")).textContent).toBe("Already finished")
   expect(screen.getByText("Pausing")).toBeTruthy()
+})
+
+test("a lost worker reconnects to the same attempt before a retry is available", async () => {
+  const { client, open } = panel("interrupted", true)
+  open()
+  expect(screen.queryByText("Retry")).toBeNull()
+  await userEvent.click(screen.getByRole("button", { name: "Reconnect" }))
+  expect(client.control).toHaveBeenCalledWith(job.id, "reconnect")
 })

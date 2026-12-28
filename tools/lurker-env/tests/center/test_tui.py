@@ -113,3 +113,27 @@ def test_terminal_run_control_retry_and_refresh_from_a_second_client(workspace, 
             assert not app.jobs.show_horizontal_scrollbar
 
     asyncio.run(exercise())
+
+
+def test_unknown_worker_offers_reconnect_without_replaying_a_failed_setup(workspace):
+    with patch("lurker_center.jobs.spawn", side_effect=OSError("fixture")):
+        (job,) = workspace.submit("setup", ["first"])
+    state = workspace.snapshot()
+    state["jobs"][0].update(can_reconnect=True, lock_retained=True, status="interrupted")
+
+    async def exercise():
+        with (
+            patch.object(workspace, "snapshot", return_value=state),
+            patch.object(workspace, "control", return_value=job) as control,
+        ):
+            app = CommandCenter(workspace)
+            async with app.run_test() as pilot:
+                assert str(app.query_one("#retry", Button).label) == "Reconnect"
+                await pilot.press("y")
+                assert isinstance(app.screen, Confirm)
+                assert app.screen.submit_label == "Reconnect"
+                await pilot.click("#submit")
+                await pilot.pause()
+                control.assert_called_once_with(job["id"], "reconnect")
+
+    asyncio.run(exercise())

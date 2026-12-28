@@ -47,7 +47,9 @@ def job_details(job):
         lines.append("Source       " + job["commit"])
     if job["kind"] != "doctor":
         lines.append("Upgrade      " + ("Yes" if job["upgrade"] else "No"))
-    if job["lock_retained"]:
+    if job.get("can_reconnect"):
+        lines.append("\nPress Y to reconnect to the original worker and restore its controls.")
+    elif job["lock_retained"] and job["status"] in TERMINAL:
         lines.append("\nA host lock may remain. Check the operation before retrying.")
     if job["status"] in {"pausing", "resuming", "aborting"}:
         lines.append("\nWaiting for the current step to reach a safe checkpoint.")

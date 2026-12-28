@@ -42,7 +42,7 @@ export const statuses = {
 } as const
 export type Kind = keyof typeof kinds
 export type Status = keyof typeof statuses
-export type Control = "pause" | "resume" | "retry" | "abort"
+export type Control = "pause" | "resume" | "retry" | "abort" | "reconnect"
 
 export type Job = {
   id: string
@@ -63,6 +63,7 @@ export type Job = {
   current: number | null
   total: number | null
   lock_retained: boolean
+  can_reconnect?: boolean
   code?: number
 }
 
@@ -80,8 +81,8 @@ export const retryable = (status: Status) => ["failed", "blocked", "interrupted"
 export const active = (status: Status) =>
   !retryable(status) && status !== "succeeded" && status !== "aborted"
 
-export function actions(status: Status): Control[] {
-  if (retryable(status)) return ["retry"]
+export function actions(status: Status, canReconnect = false): Control[] {
+  if (retryable(status)) return [canReconnect ? "reconnect" : "retry"]
   if (status === "paused" || status === "pausing") return ["resume", "abort"]
   if (status === "running" || status === "queued" || status === "resuming")
     return ["pause", "abort"]

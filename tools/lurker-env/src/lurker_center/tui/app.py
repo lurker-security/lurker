@@ -25,7 +25,7 @@ R           Choose and run a job on checked hosts
 F           Filter jobs by status
 I           View job details and full diagnosis
 P           Pause or resume the highlighted job
-B Y         Abort or retry the highlighted job
+B Y         Abort or retry / reconnect a job
 [ ]         View earlier or later log output
 U L         Follow latest output or expand the log
 T           Choose a theme
@@ -174,6 +174,7 @@ class CommandCenter(App):
                 label += " · Check lock"
         else:
             label = "Job log"
+        self.query_one("#retry", Button).label = "Reconnect" if job and job.get("can_reconnect") else "Retry"
         self.query_one("#inspector").border_title = label
         self.query_one("#pause", Button).label = "Resume" if status in {"paused", "pausing"} else "Pause"
         for key, enabled in {
@@ -307,6 +308,9 @@ class CommandCenter(App):
     def action_retry(self):
         job = self.jobs.current_job
         if job and job["status"] in RETRYABLE:
+            if job.get("can_reconnect"):
+                self.confirm_job(job, "reconnect", "Check the original worker and restore its controls.")
+                return
             message = "Start a new attempt with the original settings. Keep the previous log."
             if job["upgrade"]:
                 message += "\nThis includes a system package upgrade."

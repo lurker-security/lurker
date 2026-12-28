@@ -5,6 +5,7 @@ import {
   Pause,
   Play,
   RotateCw,
+  Unplug,
   Square,
   SquareTerminal,
   X,
@@ -14,7 +15,7 @@ import type { Client } from "./api"
 import { Dialog, Notice } from "./Dialog"
 import { Badge } from "./Jobs"
 import { Log } from "./Log"
-import { actions, kinds, platforms, type Control, type Job } from "./model"
+import { actions, active, kinds, platforms, type Control, type Job } from "./model"
 
 type Props = {
   client: Client
@@ -25,8 +26,14 @@ type Props = {
   toggleExpanded: () => void
 }
 
-const icons = { pause: Pause, resume: Play, retry: RotateCw, abort: Square }
-const labels = { pause: "Pause", resume: "Resume", retry: "Retry", abort: "Abort" }
+const icons = { pause: Pause, resume: Play, retry: RotateCw, abort: Square, reconnect: Unplug }
+const labels = {
+  pause: "Pause",
+  resume: "Resume",
+  retry: "Retry",
+  abort: "Abort",
+  reconnect: "Reconnect",
+}
 
 function Details({ job }: { job: Job }) {
   const date = (stamp: string | null) => (stamp ? new Date(stamp).toLocaleString() : "—")
@@ -93,7 +100,7 @@ export function Inspector({ client, job, onClose, onChange, expanded, toggleExpa
         </h2>
         <Badge status={job.status} />
         <div className="controls">
-          {actions(job.status).map((action) => {
+          {actions(job.status, job.can_reconnect).map((action) => {
             const Icon = icons[action]
             return (
               <button
@@ -124,8 +131,15 @@ export function Inspector({ client, job, onClose, onChange, expanded, toggleExpa
           Waiting for the next safe checkpoint. The current step may take several minutes.
         </p>
       )}
-      {job.lock_retained && (
-        <p className="note">A host lock may remain. Check operation {job.id} before retrying.</p>
+      {job.can_reconnect ? (
+        <p className="note">
+          Contact lost. Reconnect to check the original worker and restore its controls.
+        </p>
+      ) : (
+        job.lock_retained &&
+        !active(job.status) && (
+          <p className="note">A host lock may remain. Check operation {job.id} before retrying.</p>
+        )
       )}
       {error && !confirm && <Notice>{error}</Notice>}
       <div className="inspector-tabs tabs">
