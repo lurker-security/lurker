@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 
 import tomlkit
 from lurker_lab.common.inventory import HOST_IDS, Site, parse_site
+from lurker_lab.common.layout import prepare_layout
 from lurker_lab.common.records import atomic_bytes, bounded_regular_file, sync_directory
 from lurker_lab.common.source import private_directory
 from lurker_lab.suites.planning.qualification_scope import PLATFORMS
@@ -16,8 +17,13 @@ from lurker_lab.suites.planning.qualification_scope import PLATFORMS
 def initialize(path: Path, output: Path, parallel: int = 11) -> Site:
     """Explicitly create an empty site. Never overwrite a hand-maintained inventory."""
     path = path.absolute()
+    if path.is_symlink() or path.exists():
+        raise FileExistsError(f"Inventory already exists at {path}.")
+    if path.name.endswith(".example"):
+        raise ValueError("Choose a private inventory path.")
     data = {"output_root": str(output.resolve()), "parallel_hosts": parallel, "hosts": {}}
     site = parse_site(path, data, package_qa=True, managed=True)
+    prepare_layout(site.roots, "test_root")
     if not path.parent.exists():
         private_directory(path.parent)
     with open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o600)) as stream:

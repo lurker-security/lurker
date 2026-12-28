@@ -129,3 +129,55 @@ def test_web_cli_uses_a_stable_origin_and_custom_ports(lab):
         assert serve.call_args.args[1] == 8765
         assert main(["web", "--config", str(lab.path), "--port", "0"]) == 0
         assert serve.call_args.args[1] == 0
+
+
+def test_fresh_server_initializes_a_private_site_only_on_explicit_authenticated_request(tmp_path):
+    config = tmp_path / "conf/site.toml"
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("Ready")
+    center = Center(config)
+    with Server(center, directory=dist) as server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        thread.start()
+        try:
+            assert request(server, "/api/overview") == (200, {"setup": str(config)})
+            data = {"output_root": str(tmp_path / "lab"), "parallel_hosts": 3}
+            assert request(server, "/api/setup", data, auth=False)[0] == 401
+            for change in (
+                {"parallel_hosts": 0},
+                {"parallel_hosts": True},
+                {"output_root": ""},
+                {"output_root": "relative"},
+                {"config": "/tmp/ignored"},
+            ):
+                assert request(server, "/api/setup", data | change)[0] == 400
+            assert not config.exists() and not (tmp_path / "lab").exists()
+            assert request(server, "/api/setup", data)[0] == 200
+            original = config.read_bytes()
+            assert config.stat().st_mode & 0o777 == 0o600
+            assert (tmp_path / "lab/test").is_dir()
+            dashboard = request(server, "/api/overview")[1]
+            assert dashboard["hosts"] == [] and dashboard["parallel_hosts"] == 3
+            assert request(server, "/api/setup", data | {"parallel_hosts": 1})[0] == 409
+            assert config.read_bytes() == original
+        finally:
+            server.shutdown()
+            thread.join(5)
+
+
+def test_first_use_rejects_an_unsafe_workspace_and_never_replaces_a_bad_site(tmp_path):
+    config = tmp_path / "site.toml"
+    center = Center(config)
+    workspace = tmp_path / "shared"
+    workspace.mkdir()
+    workspace.chmod(0o755)
+    with pytest.raises(ValueError, match="private"):
+        center.setup(str(workspace), 2)
+    assert center.needs_setup() and not config.exists()
+    config.write_text("not a valid site")
+    assert not center.needs_setup()
+    with pytest.raises(FileExistsError):
+        center.setup(str(tmp_path / "replacement"), 2)
+    assert config.read_text() == "not a valid site"
+    assert not (tmp_path / "replacement").exists()

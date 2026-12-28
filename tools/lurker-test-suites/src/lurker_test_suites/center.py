@@ -20,7 +20,7 @@ from lurker_lab.suites.retention import recovered
 from .catalog import Catalog, campaigns, partitions
 from .driver import checked_plan, execution_site, spawn
 from .history import FINISHED, ROUND, Run, optional, registry
-from .site import edit_host, read_site, round_site
+from .site import edit_host, initialize, read_site, round_site
 from .site import hosts as host_info
 
 
@@ -125,6 +125,21 @@ def submission(site):
 class Center:
     def __init__(self, config: Path):
         self.config = Path(config).absolute()
+
+    def needs_setup(self):
+        try:
+            self.config.lstat()
+        except FileNotFoundError:
+            return True
+        return False
+
+    def setup(self, output_root, parallel_hosts):
+        if not isinstance(output_root, str) or not output_root or len(output_root) > 4096:
+            raise ValueError("Choose the coordinator workspace.")
+        if not output_root.startswith(("/", "~/")):
+            raise ValueError("Enter an absolute path on the coordinator.")
+        site = initialize(self.config, Path(output_root).expanduser(), parallel_hosts)
+        return {"config": str(site.path), "output_root": str(site.output_root)}
 
     def site(self):
         site = read_site(self.config)

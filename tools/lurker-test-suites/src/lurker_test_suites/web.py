@@ -34,6 +34,8 @@ def route(center, method, path, params):
     if method == "GET":
         if path == "/api/overview":
             fields(params)
+            if center.needs_setup():
+                return {"setup": str(center.config)}
             return center.overview()
         if path == "/api/matrix":
             return center.matrix(*fields(params, "campaign", "revision"))
@@ -42,6 +44,8 @@ def route(center, method, path, params):
         if path == "/api/log":
             return center.case_log(*fields(params, "id", "key"))
     if method == "POST":
+        if path == "/api/setup":
+            return center.setup(*fields(params, "output_root", "parallel_hosts"))
         if path == "/api/host":
             return center.update_host(*fields(params, "action", "name", "fields", "revision"))
         if path == "/api/run":
@@ -162,7 +166,8 @@ class Server(ThreadingHTTPServer):
             raise ValueError("Build the browser client first. In src/web run npm ci and npm run build.")
         if not 0 <= port <= 65535:
             raise ValueError("Port must be between 0 and 65535.")
-        center.site()
+        if not center.needs_setup():
+            center.site()
         super().__init__(("127.0.0.1", port), Handler)
         token = secrets.token_urlsafe(32)
         self.center = center
