@@ -12,7 +12,7 @@
     lab_tools: "{{ lab_workspace }}/tools"
     ansible_remote_tmp: "{{ lab_tmp }}/ansible"
     upgrade_packages: "{{ upgrade | default(false) | bool }}"
-    lurker_desktop_tests: "{{ (lookup('file', playbook_dir + '/../../conf/test-modules.toml') | community.general.from_toml).desktop }}"
+    lurker_desktop_tests: "{{ (lookup('file', playbook_dir + '/../../conf/test-modules.toml') | lurker_from_toml).desktop }}"
     setup_inputs: "{{ lookup('file', playbook_dir + '/../lurker_env/common/dependencies/setup.json') | from_json }}"
     target_profile: "{{ lookup('file', playbook_dir + '/../lurker_env/environment/profiles/' + platform + '.json') | from_json }}"
     package_minimums: "{{ target_profile.get('package_minimums', {}) }}"
