@@ -1,0 +1,13 @@
+--- a/cmd/zpool/zpool_main.c
++++ b/cmd/zpool/zpool_main.c
+@@ -13815,0 +13816,2 @@
++int lurker_zpool_main(int, char **);
++
+@@ -13817 +13819 @@
+-main(int argc, char **argv)
++lurker_zpool_main(int argc, char **argv)
+--- a/cmd/zpool/Makefile.am
++++ b/cmd/zpool/Makefile.am
+@@ -29 +29 @@
+-zpool_SOURCES += %D%/os/macos/zpool_vdev_os.c
++zpool_SOURCES += %D%/os/macos/zpool_vdev_os.c %D%/lurker_create.c

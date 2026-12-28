@@ -123,9 +123,7 @@ pub(crate) fn missing_prerequisite(method: VolumeType, target: SourceKind, fs: C
         Kind::NativeGuardianBtrfs | Kind::NativeGuardianXfs => guardian::available()
             .err()
             .map(|error| error.message),
-        Kind::Zfs => zfs::check_tools()
-            .err()
-            .map(|_| "Requires OpenZFS tools".into()),
+        Kind::Zfs => zfs::check_tools().err().map(|e| e.message),
         Kind::Ntfs => {
             if formatter(Kind::Ntfs).is_err() {
                 return Some("Missing mkntfs".into());
@@ -970,6 +968,8 @@ struct Session {
     native_device: Option<PathBuf>,
     #[serde(default)]
     zfs_pool: Option<zfs::PoolIdentity>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    zfs_create: Option<zfs::CreateIntent>,
     #[serde(default)]
     vm_protocol: Option<u32>,
     #[serde(default)]
@@ -1411,13 +1411,37 @@ fn format_zfs_image(source: &Path, image: OpenImage) -> AppResult<()> {
         Some(image.device.clone()),
         image.apple,
     )?;
-    // Recovery ownership is durable before zpool can change the authenticated device.
     validate_image(&session)?;
-    let (device, identity) = zfs::create(&image.device, &image.path)?;
-    session.native_device = Some(device.clone());
-    session.zfs_pool = Some(identity.clone());
+    let intent = match zfs::CreateIntent::prepare(&image.device, &image.path) {
+        Ok(intent) => intent,
+        Err(error) => {
+            // Preparation was read-only. No creator has been authorized to run.
+            validate_image(&session)?;
+            close_session_crypto(&session)?;
+            fs::remove_dir_all(&path)
+                .and_then(|_| fs::remove_dir(&target))
+                .map_err(|e| AppError::io("Remove unused ZFS session", e))?;
+            return Err(error);
+        }
+    };
+    session.zfs_create = Some(intent.clone());
+    // Publish the intended name and verified whole attachment before launch.
     save(&path, &session)?;
-    let result = zfs::initialize(&device, &identity, &target);
+    validate_image(&session)?;
+    if let Err(error) = intent.launch(&image.device, &image.path) {
+        // zpool can fail after writing labels or importing the new pool.
+        return match close_session(&path, &mut session) {
+            Ok(()) => Err(error),
+            Err(cleanup) => Err(AppError::new(format!(
+                "{error}. ZFS recovery retained the session. {cleanup}"
+            ))),
+        };
+    }
+    resolve_created_pool(&path, &mut session)?;
+    let device = session.native_device.as_ref().unwrap();
+    let identity = session.zfs_pool.as_ref().unwrap();
+    zfs::export(device, identity)?;
+    let result = zfs::initialize(device, identity, &target);
     remember_zfs_mount(&path, &mut session)?;
     result?;
     close_session(&path, &mut session)?;
@@ -1461,6 +1485,23 @@ fn try_mount_zfs(
         ));
     }
     Ok(true)
+}
+
+fn resolve_created_pool(path: &Path, session: &mut Session) -> AppResult<()> {
+    validate_image(session)?;
+    let parent = session.native_device.as_deref().ok_or_else(|| {
+        AppError::new("Missing native ZFS device. Preserving the encrypted session.")
+    })?;
+    let intent = session.zfs_create.as_ref().ok_or_else(|| {
+        AppError::new("Missing ZFS create intent. Preserving the unidentified encrypted device.")
+    })?;
+    let (leaf, pool) = intent.resolve(parent, &session.image)?;
+    validate_image(session)?;
+    session.native_device = Some(leaf);
+    session.zfs_pool = Some(pool);
+    session.zfs_create = None;
+    // Subsequent export and close require both GUIDs and the exact leaf.
+    save(path, session)
 }
 
 fn close_session(path: &Path, session: &mut Session) -> AppResult<()> {
@@ -1523,18 +1564,12 @@ fn close_session(path: &Path, session: &mut Session) -> AppResult<()> {
             .map_err(|error| AppError::io("Remove closed Btrfs session", error));
     }
     if session.kind == Kind::Zfs {
-        let device = session.native_device.clone().ok_or_else(|| {
-            AppError::new("Missing native ZFS device; preserving the encrypted session.")
-        })?;
         if session.zfs_pool.is_none() {
-            let (leaf, pool) = zfs::resolve_device(&device, &session.image)?.ok_or_else(|| {
-                AppError::new(
-                    "Cannot identify the ZFS pool for recovery; preserving its encrypted device.",
-                )
-            })?;
-            session.native_device = Some(leaf);
-            session.zfs_pool = Some(pool);
-            save(path, session)?;
+            resolve_created_pool(path, session)?;
+        } else if session.zfs_create.is_some() || session.native_device.is_none() {
+            return Err(AppError::new(
+                "Conflicting ZFS session state. Preserving the encrypted device.",
+            ));
         }
         validate_image(session)?;
         // Import/mount may have completed before startup journaled the mount.
@@ -1670,6 +1705,7 @@ fn reserve_session(
         mount_dev: None,
         native_device,
         zfs_pool: None,
+        zfs_create: None,
         vm_protocol: (kind == Kind::Btrfs).then_some(vm_filesystem::PROTOCOL),
         vm_closed: false,
         guardian: None,

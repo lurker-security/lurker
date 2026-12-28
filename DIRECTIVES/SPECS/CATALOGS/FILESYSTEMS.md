@@ -47,7 +47,8 @@ The embedded XFS driver cannot mount metadata directories.
 ### macOS
 
 APFS, exFAT and FAT32 use system facilities. NTFS writes require the
-TT NTFS Native FSKit extension. OpenZFS uses its native driver and tools.
+TT NTFS Native FSKit extension. OpenZFS uses its native driver and tools. New pools
+also require the signed [create utility](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md#creating-openzfs-pools).
 See [Apple image prerequisites](../../ENVIRONMENT_SETUP/native/macos/apple-filesystems.md).
 Apple Encryption uses APFS for devices. The desktop shows only **APFS (Encrypted)** for this target and omits `--filesystem`.
 

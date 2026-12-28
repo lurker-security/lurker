@@ -7,7 +7,9 @@ import re
 import stat
 from uuid import uuid4
 
-from lurker_lab.common.records import json_bytes, reject_constant, unique_object
+from lurker_lab.common.dependencies import inputs
+from lurker_lab.common.macos_openzfs import CAPABILITY, PREFIX, VERSIONS, check_linkage, signature_requirement
+from lurker_lab.common.records import json_bytes, read_json, reject_constant, unique_object
 from lurker_lab.suites.bundles import load_json
 from lurker_lab.suites.linux.linux_zfs_identity import decode_zfs_pool
 from .macos_backing import exact_transport
@@ -178,6 +180,30 @@ def administrator_zfs_directory_source():
             + 'prepare_zfs_data_directory(load_json(raw))\n')
 
 
+def verified_zpool_creator(lifecycle, zpool):
+    """Independently verify the creator before the case can allocate storage."""
+    release = PREFIX / 'release.json'
+    program = PREFIX / 'zpool-create'
+    if administrator_file(release)[0] != str(release) or release.stat().st_size > 4096:
+        raise ValueError('unexpected administrator OpenZFS receipt path or size')
+    receipt = read_json(release)
+    if (not isinstance(receipt, dict) or set(receipt) != {'source', 'team', 'sha256'}
+            or receipt['source'] != inputs('macos-openzfs')['sha256']
+            or not isinstance(receipt['sha256'], str) or not re.fullmatch('[a-f0-9]{64}', receipt['sha256'])):
+        raise ValueError('unexpected OpenZFS creator receipt')
+    tool = administrator_file(program, receipt['sha256'])
+    info = program.lstat()
+    if tool[0] != str(program) or info.st_nlink != 1 or info.st_mode & 0o6000:
+        raise ValueError('unsafe OpenZFS creator installation')
+    check_linkage(program)
+    requirement = signature_requirement(receipt['team'])
+    lifecycle.native('zfs-creator-signature', ['/usr/bin/codesign', '--verify', '--strict', requirement, str(program)])
+    if (lifecycle.native('zfs-creator-check', [str(program), '--check']) != CAPABILITY
+            or lifecycle.native('zfs-native-versions', [administrator_file(*zpool)[0], '--version']) != VERSIONS):
+        raise ValueError('OpenZFS creator, host tools and driver must match')
+    return administrator_file(*tool)
+
+
 class MacPlainZFSImage:
     def __init__(self, lifecycle, parent):
         self.lifecycle = lifecycle
@@ -238,6 +264,7 @@ class MacPlainZFSImage:
             self.tools = {name: administrator_file(path) for name, path in {
                 'zfs': '/usr/local/zfs/bin/zfs', 'zpool': '/usr/local/zfs/bin/zpool', 'zdb': '/usr/local/zfs/bin/zdb',
                 'mount_zfs': mount}.items()}
+            self.tools['creator'] = verified_zpool_creator(lifecycle, self.tools['zpool'])
             # macOS allows the login user to execute system sudo without reading it.
             lifecycle.sudo = str(trusted_path(lifecycle.sudo))
             self.admin = administrator_python()
@@ -259,7 +286,8 @@ class MacPlainZFSImage:
             self.source_identity = (info.st_dev, info.st_ino)
         self.verify_source()
         self.mountpoint.mkdir(mode=0o700)
-        self.zfs('zfs-backing-format', 'zpool', 'create', '-m', 'legacy', '-o', 'cachefile=none', self.pool, str(self.source))
+        device, inode = self.source_identity
+        self.zfs('zfs-backing-format', 'creator', '--file', self.pool, str(self.source), f'{device}:{inode}:0')
         self.pool_identity = self.inspect_pool('zfs-backing-formatted', mounted=False)
         self.zfs('zfs-backing-mount', 'mount_zfs', '-o', 'rw', self.pool, str(self.mountpoint))
         mount = self.mounted('zfs-backing-ready')
