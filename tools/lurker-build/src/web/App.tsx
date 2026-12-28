@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LayoutDashboard, Server, RefreshCw } from "lucide-react";
-import { type Api } from "./api";
+import { message, type Api } from "./api";
 import { ThemePicker, ErrorNotice } from "./ui";
 import { Hosts, HostForm } from "./Hosts";
 import { Overview } from "./Overview";
@@ -10,6 +10,7 @@ import { useCenter } from "./useCenter";
 export function App({ api }: { api: Api }) {
   const { data, error, refreshing, refresh } = useCenter(api);
   const [inventory, setInventory] = useState(false);
+  const [themeError, setThemeError] = useState("");
   const [jobId, setJobId] = useState("");
   const job = data?.jobs.find((item) => item.id === jobId);
   const setup = data && !data.hosts.length && !data.jobs.length;
@@ -52,12 +53,25 @@ export function App({ api }: { api: Api }) {
             >
               <RefreshCw className={refreshing ? "spin" : ""} size={16} />
             </button>
-            <ThemePicker />
+            <ThemePicker
+              saved={data?.web_theme}
+              onSave={async (theme) => {
+                setThemeError("");
+                try {
+                  await api.theme(theme);
+                } catch (error) {
+                  setThemeError(
+                    "Could not save the web theme. " + message(error),
+                  );
+                }
+              }}
+            />
           </div>
         </div>
       </header>
       <main className="wrap">
         {error && <ErrorNotice>{error}</ErrorNotice>}
+        {themeError && <ErrorNotice>{themeError}</ErrorNotice>}
         {data?.warnings.map((warning) => (
           <ErrorNotice key={warning}>{warning}</ErrorNotice>
         ))}

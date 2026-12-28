@@ -20,6 +20,7 @@ export function snapshot(): Snapshot {
     jobs: [],
     warnings: [],
     config_version: "v1",
+    web_theme: "material-dark",
     parallel_hosts: 2,
     keep_builds: 5,
   };
@@ -28,6 +29,7 @@ export function snapshot(): Snapshot {
 export function client(data: Snapshot): Api {
   return {
     state: vi.fn(async () => data),
+    theme: vi.fn(async (theme: string) => ({ web_theme: theme })),
     edit: vi.fn(async () => ({ config_version: "v2" })),
     start: vi.fn(async () => ({ operation: "build-123" })),
     act: vi.fn(async () => ({ operation: "build-123" })),

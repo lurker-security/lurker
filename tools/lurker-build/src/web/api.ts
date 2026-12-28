@@ -47,6 +47,7 @@ export interface Snapshot {
   jobs: Job[];
   warnings: string[];
   config_version: string;
+  web_theme: string;
   parallel_hosts: number;
   keep_builds: number;
 }
@@ -99,6 +100,8 @@ export function apiClient() {
   return {
     state: (signal?: AbortSignal) =>
       request<Snapshot>("state", undefined, signal),
+    theme: (theme: string) =>
+      request<{ web_theme: string }>("theme", { theme }),
     edit: (
       action: "add" | "edit" | "remove",
       host: string,

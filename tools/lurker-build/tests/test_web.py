@@ -73,6 +73,19 @@ class WebTests(unittest.TestCase):
         self.request("/api/action", expected=404)
         self.assertFalse(self.center.config.exists())
 
+    def test_web_theme_persists_across_ports_without_changing_the_inventory_or_terminal(self):
+        self.assertEqual(self.request("/api/state")["web_theme"], "material-dark")
+        self.request("/api/theme", {"theme": "solarized-light"})
+        self.request("/api/theme", {"theme": "unknown"}, expected=400)
+        self.request("/api/theme", {"theme": "material-dark", "path": "site.toml"}, expected=400)
+        self.assertFalse(self.center.config.exists())
+        self.assertFalse((self.center.config.parent / ".lurker-build-theme").exists())
+        with WebServer(self.center, dist=self.server.dist) as other:
+            self.assertNotEqual(other.server_port, self.server.server_port)
+            self.assertEqual(other.preference.read_text().strip(), "solarized-light")
+            self.assertEqual(other.preference.stat().st_mode & 0o077, 0)
+        self.assertEqual(self.request("/api/state")["web_theme"], "solarized-light")
+
     def test_real_inventory_roundtrip_and_stale_submissions(self):
         state = self.request("/api/state")
         self.assertEqual(state["hosts"], [])

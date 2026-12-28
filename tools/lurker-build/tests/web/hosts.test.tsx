@@ -65,13 +65,15 @@ test("removal requires explicit confirmation", async () => {
 
 test("every palette updates document colors and the saved preference", async () => {
   const user = userEvent.setup();
-  render(<ThemePicker />);
+  const save = vi.fn(async () => {});
+  render(<ThemePicker saved="solarized-light" onSave={save} />);
+  expect(document.documentElement.dataset.theme).toBe("solarized-light");
   for (const [id, palette] of Object.entries(palettes)) {
     await user.click(screen.getByRole("button", { name: /^Theme,/ }));
     await user.click(screen.getByRole("button", { name: palette.name }));
     expect(document.documentElement.style.getPropertyValue("--accent")).toBe(
       palette.accent,
     );
-    expect(window.localStorage.getItem("lurker-build-theme")).toBe(id);
+    expect(save).toHaveBeenLastCalledWith(id);
   }
 });

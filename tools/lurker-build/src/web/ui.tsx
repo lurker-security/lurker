@@ -58,11 +58,17 @@ export function Platform({ id, size = 20 }: { id: string; size?: number }) {
 type Theme = keyof typeof palettes;
 const themeKeys = Object.keys(palettes) as Theme[];
 
-export function ThemePicker() {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem("lurker-build-theme");
-    return themeKeys.find((k) => k === saved) ?? "material-dark";
-  });
+export function ThemePicker({
+  saved,
+  onSave,
+}: {
+  saved?: string;
+  onSave: (theme: Theme) => Promise<void>;
+}) {
+  const [selection, setSelection] = useState<Theme>();
+  const theme =
+    selection ?? themeKeys.find((k) => k === saved) ?? "material-dark";
+  const saves = useRef(Promise.resolve());
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -75,7 +81,6 @@ export function ThemePicker() {
       if (typeof value === "string" && value.startsWith("#"))
         root.style.setProperty("--" + key, value);
     }
-    localStorage.setItem("lurker-build-theme", theme);
   }, [theme]);
   useEffect(() => {
     if (!open) return;
@@ -119,7 +124,9 @@ export function ThemePicker() {
               key={id}
               aria-pressed={theme === id}
               onClick={() => {
-                setTheme(id);
+                setSelection(id);
+                // Preserve the last choice even if several changes are made in quick succession.
+                saves.current = saves.current.then(() => onSave(id));
                 setOpen(false);
                 button.current?.focus();
               }}

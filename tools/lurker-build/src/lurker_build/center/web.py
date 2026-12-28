@@ -9,6 +9,7 @@ from pathlib import Path
 
 from ..common.console import clean
 from ..common.records import bounded_regular_file, load_json
+from . import preferences
 
 DIST = Path(__file__).resolve().parents[3] / "dist"
 MAX_REQUEST = 16384
@@ -39,6 +40,7 @@ class WebServer(ThreadingHTTPServer):
                 "and npm --prefix tools/lurker-build run build."
             )
         self.center = center
+        self.preference = center.config.parent / ".lurker-build-web-theme"
         self.dist = dist.resolve()
         self.token = secrets.token_urlsafe(32)
         super().__init__(("127.0.0.1", port), Handler)
@@ -97,8 +99,17 @@ class Handler(BaseHTTPRequestHandler):
             if not auth.isascii() or not secrets.compare_digest(auth, "Bearer " + self.server.token):
                 return self.reply(401, {"error": "Open the session link printed by lurker_build.py web."})
             if not post and self.path == "/api/state":
-                return self.reply(200, self.server.center.snapshot())
-            if not post or self.path not in ("/api/hosts", "/api/start", "/api/action", "/api/logs"):
+                return self.reply(
+                    200,
+                    self.server.center.snapshot() | {"web_theme": preferences.saved(self.server.preference)},
+                )
+            if not post or self.path not in (
+                "/api/hosts",
+                "/api/start",
+                "/api/action",
+                "/api/logs",
+                "/api/theme",
+            ):
                 return self.reply(404, {"error": "Unknown endpoint"})
             if origin != [self.server.origin] or self.headers.get_content_type() != "application/json":
                 return self.reply(403, {"error": "Expected a same-origin JSON request"})
@@ -118,6 +129,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def api(self, data):
         center = self.server.center
+        if self.path == "/api/theme" and data.keys() == {"theme"}:
+            preferences.save(self.server.preference, data["theme"])
+            return {"web_theme": data["theme"]}
         if self.path == "/api/logs" and "job" in data and data.keys() <= {"job", "name", "before"}:
             return center.logs(**data)
         if self.path == "/api/action" and data.keys() == {"job", "action"}:

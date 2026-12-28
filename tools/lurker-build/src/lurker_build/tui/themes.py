@@ -1,14 +1,10 @@
-"""Use the web client's exact palettes, keeping terminal preferences local."""
-
-import json
-from importlib.resources import files
+"""Translate the shared command center palettes into Textual themes."""
 
 from textual.theme import Theme
 
-from ..common.records import atomic_bytes, bounded_regular_file
+from ..center.preferences import DEFAULT, PALETTES, save, saved
 
-PALETTES = json.loads(files("lurker_build.center").joinpath("themes.json").read_text())
-DEFAULT = "material-dark"
+__all__ = ["DEFAULT", "PALETTES", "register", "save", "saved"]
 
 
 def register(app):
@@ -40,19 +36,3 @@ def register(app):
                 },
             )
         )
-
-
-def saved(path):
-    try:
-        name = bounded_regular_file(path, 64).decode().strip()
-        if name in PALETTES:
-            return name
-    except (OSError, ValueError):
-        pass
-    return DEFAULT
-
-
-def save(path, name):
-    if name not in PALETTES or path.is_symlink():
-        raise ValueError("Invalid terminal theme or preference file")
-    atomic_bytes(path, (name + "\n").encode())
