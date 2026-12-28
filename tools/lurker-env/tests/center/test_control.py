@@ -90,3 +90,58 @@ def test_coordinator_relays_controls_and_requires_matching_acknowledgement(tmp_p
     log = (tmp_path / "setup/process.log").read_text()
     assert "Unrelated preflight" not in log and "LOG FILES" not in log
     assert "SETUP ABORTED" in log and "Checking versions" in log
+
+
+def test_observation_only_requires_the_original_request_and_cannot_dispatch(workspace, tmp_path):
+    from lurker_env.common import console
+    from lurker_env.common.transport.ssh import SSH, RemoteError, identify
+    from lurker_env.environment.cli import run_host
+
+    site = workspace.site()
+    host = site.hosts["first"]
+    identity = identify(SSH(host))
+    manifest = {"operation": "abc", "tokens": {"first": "token"}, "tools": {"sha256": "zip"}}
+    directory = tmp_path / "operation"
+    with (
+        console.operation(directory, "Setup", [host.id], control=Gate(tmp_path)) as output,
+        patch("lurker_env.environment.cli.observe_worker") as observe,
+        patch("lurker_env.environment.cli.HostLogs"),
+        patch("lurker_env.environment.cli.transfer_file") as transfer,
+        patch("lurker_env.environment.cli.remote_job") as launch,
+        patch("lurker_env.environment.cli.ansible.install") as install,
+    ):
+
+        def reconnect():
+            return run_host(site, host, identity, None, directory, manifest, observe_only=True)
+
+        assert reconnect()["status"] == "blocked"
+        observe.assert_not_called()
+        request = {
+            "managed": True,
+            "action": "apply",
+            "operation": "abc",
+            "token": "other",
+            "tools_sha256": "zip",
+            "host": {"id": host.id},
+            "python": "fixture",
+            "identity": identity.record(),
+        }
+        path = directory / "hosts" / host.id / "request.json"
+        atomic_json(path, request)
+        assert "does not match" in reconnect()["reason"]
+        observe.assert_not_called()
+        atomic_json(path, request | {"token": "token"})
+        observe.side_effect = [
+            RemoteError("offline"),
+            {"status": "absent"},
+            {"status": "terminal", "result": {"status": "failed", "lock_retained": True}},
+        ]
+        assert reconnect()["can_reconnect"]
+        absent = reconnect()
+        assert "No worker claim" in absent["reason"] and not absent.get("can_reconnect")
+        final = reconnect()
+        assert final["status"] == "failed" and not final.get("can_reconnect")
+        output.record(host.id, final)
+        transfer.assert_not_called()
+        launch.assert_not_called()
+        install.assert_not_called()

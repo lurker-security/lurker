@@ -161,7 +161,7 @@ def observe_worker(transport, request, job_root):
             time.sleep(delay)
 
 
-def run_host(site, host, identity, profile, directory, manifest):
+def run_host(site, host, identity, profile, directory, manifest, *, observe_only=False):
     transport = SSH(host)
     local = private_directory(directory / "hosts" / host.id)
     request_file = local / "request.json"
@@ -169,9 +169,17 @@ def run_host(site, host, identity, profile, directory, manifest):
     job_root = str(setup_directory(roots, manifest["operation"]))
     acquiring = None
     logs = None
+    state = {}
     try:
-        if request_file.exists():
+        if observe_only or request_file.exists():
             request = read_json(request_file)
+            if request.get("managed") and not console.gate():
+                raise ValueError("Use the command center to reconnect to a managed worker")
+            if observe_only and (not request.get("managed") or request["action"] != "apply"
+                    or request["operation"] != manifest["operation"] or request["host"]["id"] != host.id
+                    or request["token"] != manifest["tokens"][host.id]
+                    or request["tools_sha256"] != manifest["tools"]["sha256"]):
+                raise ValueError("Original managed setup request does not match this operation")
             if request["identity"] != identity.record():
                 raise ValueError("host identity changed since the setup operation started")
         else:
@@ -244,7 +252,7 @@ def run_host(site, host, identity, profile, directory, manifest):
             console.active().progress(host.id, "Preparing host and checking requirements")
             logs = HostLogs(console.active(), host.id, transport, request["python"], job_root)
         state = observe_worker(transport, request, job_root)
-        if state["status"] == "absent":
+        if state["status"] == "absent" and not observe_only:
             # A worker has not taken the lock yet. Stop before handing over ownership.
             if request.get("managed") and console.gate():
                 try:
@@ -278,7 +286,9 @@ def run_host(site, host, identity, profile, directory, manifest):
                 atomic_json(local / "receipt.json", receipt)
             record = dict(result, remote_root=job_root)
         else:
-            record = {"status": "blocked", "reason": state.get("reason", "worker has no terminal receipt"),
+            reason = ("No worker claim found. Reconnection cannot start a new worker."
+                      if state["status"] == "absent" else "worker has no terminal receipt")
+            record = {"status": "blocked", "reason": state.get("reason", reason),
                       "remote_root": job_root, "lock_retained": True}
     except RemoteCommandError as error:
         retained = True
@@ -297,6 +307,12 @@ def run_host(site, host, identity, profile, directory, manifest):
     except (OSError, ValueError, RuntimeError) as error:
         record = {"status": "blocked", "reason": str(error), "remote_root": job_root, "lock_retained": True}
     if logs:
+        # A transport failure can leave an active or paused native worker.
+        # A terminal failure instead requires normal recovery of the retained lock.
+        if (request.get("managed") and record.get("lock_retained")
+                and state.get("status") not in ("terminal", "stopped")
+                and not (observe_only and state.get("status") == "absent")):
+            record["can_reconnect"] = True
         logs.sync(final=True)
     atomic_json(local / "result.json", record)
     if not console.active():
@@ -330,6 +346,8 @@ def run(args, site, selected, identities, errors, *, shared=None):
             raise ValueError("invalid setup operation ID")
         directory = setup_base(site) / args.resume
         manifest = read_json(directory / "manifest.json")
+        if manifest.get("managed"):
+            raise ValueError("Use the command center to reconnect to a managed worker")
         if args.action == "apply" and args.upgrade and not manifest["upgrade"]:
             raise ValueError("cannot add --upgrade to a resumed installation")
         if manifest["inventory_sha256"] != site.sha256 or manifest["action"] != args.action or manifest["hosts"] != [host.id for host in selected]:
@@ -343,6 +361,8 @@ def run(args, site, selected, identities, errors, *, shared=None):
         manifest = {"schema": 1, "operation": identifier, "action": args.action, "inventory_sha256": site.sha256,
                     "hosts": [host.id for host in selected], "tokens": {host.id: uuid.uuid4().hex for host in selected},
                     "tools_commit": version["commit"], "tools_identity": version}
+        if shared:
+            manifest["managed"] = True
         if args.action != "ansible":
             manifest["tools"] = package_tools(directory / "tools.zip", version)
         if args.action in ("apply", "ansible"):
