@@ -58,11 +58,14 @@ patches for three reasons.
 - Make a small, isolated integration fix, such as replacing an obsolete
   tool or library with a supported equivalent that preserves behavior.
 
-**We own our integrations and every patch we ship.** Upstream maintainers
-know their engines and drivers best. They retain responsibility for core
-functionality, correctness, security and stability. If a driver falsely
-reports a successful flush, we report the defect upstream and restrict
-unsafe writes until we can verify a fix.
+**We own our integrations and every patch we ship.** We assume upstream
+will never accept our changes. We carry a patch only if we are willing
+to maintain and test it across releases.
+
+Upstream maintainers know their engines and drivers best. They retain
+responsibility for core functionality, correctness, security and stability.
+When we leave their code unchanged, we document the limitation and restrict
+any operation we cannot support safely.
 
 ## Product Model
 
