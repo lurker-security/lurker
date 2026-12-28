@@ -95,6 +95,7 @@ class Inspector(Popup):
         self.identifier = identifier
         self.job = None
         self.view = None
+        self.visible_page = None
         self.pending = False
         self.reading = False
 
@@ -238,8 +239,14 @@ class Inspector(Popup):
         self.query_one("#case-summary").display = page == "cases"
         if page == "cases":
             self.describe()
-        if explicit or self.view is None:
+        if (
+            explicit
+            or self.visible_page is None
+            or self.focused is None
+            or self.focused.id == self.visible_page
+        ):
             self.query_one("#" + page).focus()
+        self.visible_page = page
 
     def selected(self):
         if not self.job:

@@ -52,7 +52,7 @@ def busy(job):
 
 
 def status_text(job, palette):
-    status = job["status"]
+    status = job.get("host_status", job["status"])
     if status == "passed":
         color = "success"
     elif status == "failed":
@@ -63,7 +63,10 @@ def status_text(job, palette):
         color = "muted"
     else:
         color = "accent"
-    return Text("● " + status.capitalize(), style=palette[color])
+    line = Text("● " + status.capitalize(), style=palette[color])
+    if job.get("host_status"):
+        line.append(" · round " + job["status"], style=palette["muted"])
+    return line
 
 
 class Table(DataTable):

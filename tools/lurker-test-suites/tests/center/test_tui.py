@@ -246,3 +246,32 @@ def test_terminal_reviews_case_output_then_opens_new_retry(lab, run):
                 assert app.screen.job["id"] == "retry.debian"
 
     asyncio.run(check())
+
+
+def test_terminal_marks_a_verified_host_and_preserves_focus_on_live_updates(lab, run):
+    from lurker_test_suites.tui.widgets import status_text
+    from textual.widgets import Button
+
+    async def check():
+        center = Center(lab.path)
+        app = Console(center)
+        row = center.detail(run.id + ".debian") | {
+            "status": "collecting",
+            "host_status": "passed",
+            "actions": [],
+        }
+        with patch.object(center, "detail", return_value=row) as detail:
+            async with app.run_test(size=(80, 24)) as pilot:
+                await pilot.press("enter")
+                inspector = app.screen
+                assert "Passed · round collecting" in status_text(inspector.job, THEMES[app.palette]).plain
+                cancel = inspector.query_one("#cancel", Button)
+                cancel.focus()
+                await pilot.pause()
+                detail.return_value = row | {"updated": "2026-12-28T12:00:00Z"}
+                await inspector.sync()
+                await pilot.pause()
+                assert inspector.focused is cancel
+                assert not inspector.query_one("#retry").display
+
+    asyncio.run(check())
