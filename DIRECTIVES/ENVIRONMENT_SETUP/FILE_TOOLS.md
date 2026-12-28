@@ -1,6 +1,6 @@
 # Single-file encryption toolchains
 
-Lurker embeds age. The [interoperability probe](../../tools/common/src/lurker_lab/common/checks/age_probe.py)
+Lurker embeds age. The [interoperability probe](../../tools/lurker-env/src/lurker_env/common/checks/age_probe.py)
 needs the separate `age` and `age-keygen` commands.
 
 For GnuPG and CMS, use the target's [supported stable tools](../SPECS/DEVELOPMENT.md#encryption-sources)
