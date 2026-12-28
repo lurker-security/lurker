@@ -68,21 +68,15 @@ def test_named_hosts_partition_by_native_target(catalog):
     assert partitions(site, ["box", "debian", "macos"]) == [["box", "macos"], ["debian"]]
 
 
-def test_asymmetric_matrix_is_frozen_as_one_pilot(tmp_path, catalog):
+def test_asymmetric_matrix_is_frozen_as_one_pilot(tmp_path, catalog, version):
     site = replace(catalog.site, output_root=tmp_path / "output")
     names = ["debian", "macos"]
     release(site.roots["package_root"], names)
     choices = catalog.select("default", names, {"debian": ["E01"], "macos": ["S01"]})
-    import lurker_lab
-    from lurker_lab.common.records import sha256_file
-    from lurker_lab.common.source import local_files
-
-    inventory = {name: sha256_file(path) for name, path in local_files(Path(lurker_lab.__file__).parent)}
-    identity = {"schema": 1, "commit": "a" * 40, "tree": "b" * 40, "files": inventory}
     site = round_site(site, names)
     with pytest.raises(ValueError, match="eleven"):
-        prepare_qa(site, BUILD, version=identity)
-    archive = prepare_qa(site, BUILD, version=identity, **catalog.plan("default", choices, complete=False))
+        prepare_qa(site, BUILD, version=version)
+    archive = prepare_qa(site, BUILD, version=version, **catalog.plan("default", choices, complete=False))
     plan = verify_archive(archive)["plan"]
     assert plan["hosts"] == names
     assert {r["host"] + "/" + r["id"] for r in plan["plan"]} == {

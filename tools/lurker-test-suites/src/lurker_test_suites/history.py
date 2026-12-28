@@ -1,0 +1,337 @@
+"""Durable run metadata and per-host views over the coordinator's evidence.
+
+The center indexes observations. Only a published report can supply a verdict.
+Worker credentials, claims, private evidence and raw commands stay in the archive.
+"""
+
+import fcntl
+import os
+import re
+import stat
+from hashlib import sha256
+from pathlib import Path
+
+from lurker_lab.common.commands import utc_now, utc_text
+from lurker_lab.common.layout import qa_base
+from lurker_lab.common.records import (
+    atomic_json,
+    bounded_regular_file,
+    json_bytes,
+    load_json,
+    read_json,
+)
+from lurker_lab.common.source import private_directory
+from lurker_lab.suites.bundles import regular_bytes
+from lurker_lab.suites.planning.groups import OPERATIONS
+from lurker_lab.suites.planning.qualification_scope import PLATFORMS
+
+ROUND = re.compile(r"(pilot|round)-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}")
+FINISHED = {"passed", "failed", "incomplete", "aborted"}
+LOG_LIMIT = 128 * 1024
+
+
+def timestamp():
+    return utc_text(utc_now())
+
+
+def printable(value):
+    """Never replay terminal escape sequences or ANSI control codes in clients."""
+    return "".join(c if c.isprintable() or c in "\t\n" else "�" for c in str(value))
+
+
+def optional(path, limit=32768):
+    try:
+        return load_json(bounded_regular_file(path, limit))
+    except FileNotFoundError:
+        return None
+
+
+def archive(site, identifier):
+    match = ROUND.fullmatch(identifier)
+    if not match:
+        raise ValueError("Invalid round ID.")
+    return qa_base(site) / (match[1] + "s") / identifier
+
+
+def registry(site):
+    return qa_base(site) / "center"
+
+
+def log_tail(path, host):
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return []
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("Unsafe coordinator log.")
+        stream.seek(max(info.st_size - LOG_LIMIT, 0))
+        lines = stream.read(LOG_LIMIT).decode("utf-8", "replace").splitlines()
+    return [printable(line) for line in lines if line.startswith(host + " ")][-250:]
+
+
+def _status(summary, cases):
+    if summary["verdict"] == "FAIL" or any(row["status"] == "FAIL" for row in cases):
+        return "failed"
+    if any(row["reason"] == "round-aborted" for row in cases):
+        return "aborted"
+    if summary["verdict"] == "PASS":
+        return "passed"
+    return "incomplete"
+
+
+class Run:
+    def __init__(self, site, identifier):
+        self.root = archive(site, identifier)
+        self.directory = registry(site) / identifier
+        self.launch = self.root / "launch"
+        self.id = identifier
+
+    @property
+    def request(self):
+        value = load_json(bounded_regular_file(self.directory / "run.json", 8 * 1024 * 1024))
+        if value["round"] != self.id or value["schema"] != 1:
+            raise ValueError("Inconsistent command center record.")
+        return value
+
+    def register(self, site, names, campaign, label, selected, retry_of=None):
+        """Publish the immutable request only after the planner freezes all inputs."""
+        plan = read_json(self.root / "round.json")
+        packages = read_json(self.root / "packages.json")
+        inventory = read_json(self.root / "inventory.json")
+        if plan["round"] != self.id or sorted(site.hosts[name].id for name in names) != plan["hosts"]:
+            raise ValueError("Frozen hosts differ from the requested run.")
+        jobs = {}
+        for name in names:
+            host = site.hosts[name]
+            rows = [row for row in plan["plan"] if row["host"] == host.id]
+            recipes = {row["key"].split("/", 1)[1]: row["recipe_sha256"] for row in rows}
+            if not set(selected[name]) <= recipes.keys() or host.ssh != inventory["hosts"][host.id]["ssh"]:
+                raise ValueError("Host or selection changed before dispatch.")
+            jobs[name] = {
+                "target": host.id,
+                "ssh": host.ssh,
+                "planned": len(rows),
+                "selected": selected[name],
+                "package": packages[host.id].get("sha256"),
+                "recipes": {key: recipes[key] for key in selected[name]},
+            }
+        record = {
+            "schema": 1,
+            "round": self.id,
+            "campaign": campaign,
+            "label": label,
+            "build": inventory["build"],
+            "jobs": jobs,
+            "created": plan["created"],
+            "deadline": plan["deadline"],
+            "suite_commit": plan["suite_commit"],
+            "plan_sha256": sha256(json_bytes(plan)).hexdigest(),
+            "retry_of": retry_of,
+        }
+        private_directory(self.directory)
+        if (self.directory / "run.json").exists():
+            raise ValueError("Round already registered.")
+        atomic_json(private_directory(self.launch) / "center.json", {"round": self.id, "schema": 1})
+        atomic_json(self.directory / "run.json", record)
+        return record
+
+    def acquire(self):
+        """Pass the locked descriptor to the child. Process exit always releases the lease."""
+        fd = os.open(self.directory / "driver.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            info = os.fstat(fd)
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_nlink != 1
+                or info.st_uid != os.getuid()
+                or info.st_mode & 0o077
+            ):
+                raise ValueError("Unsafe driver lease.")
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BaseException:
+            os.close(fd)
+            raise
+
+    def running(self):
+        try:
+            descriptor = self.acquire()
+        except BlockingIOError:
+            return True
+        os.close(descriptor)
+        return False
+
+    def fail(self, error):
+        atomic_json(self.directory / "error.json", {"time": timestamp(), "message": printable(error)[:1024]})
+
+    def finish(self, result):
+        """Retain small host summaries even when normal retention retires a large report."""
+        request = self.request
+        if (
+            result["round"] != self.id
+            or result["plan_sha256"] != request["plan_sha256"]
+            or result["scope"] != "round"
+            or type(result["revision"]) is not int
+        ):
+            raise ValueError("Report is for a different run.")
+        report = self.root / "reports" / str(result["revision"]) / "report"
+        manifest = load_json(regular_bytes(report, "manifest.json"))
+        files = {item["path"]: item["sha256"] for item in manifest["files"]}
+        summaries = {row["host"]: row for row in result["hosts"]}
+        finished = {}
+        for name, job in request["jobs"].items():
+            target = job["target"]
+            summary = summaries[target]
+            rows = [row for row in result["operations"] + result["cases"] if row["host"] == target]
+            if len(rows) != job["planned"]:
+                raise ValueError("The report omits planned assignments.")
+            cases = []
+            for row in rows:
+                item = {
+                    key: row.get(key)
+                    for key in (
+                        "key",
+                        "id",
+                        "title",
+                        "status",
+                        "reason",
+                        "first_step",
+                        "detail",
+                        "duration_ms",
+                        "cleanup",
+                    )
+                }
+                item["operation"] = row["id"] in OPERATIONS
+                item["log"] = files[row["log"]] if row.get("log") else None
+                cases.append(item)
+            atomic_json(self.directory / f"{target}-cases.json", cases)
+            completed = sum(row["status"] not in {"NOT RUN", "RUNNING", "ERROR"} for row in rows)
+            issue = next(
+                (
+                    row
+                    for status in ("FAIL", "ERROR", "BLOCKED", "NOT RUN")
+                    for row in cases
+                    if row["status"] == status
+                ),
+                None,
+            )
+            finished[name] = {
+                "status": _status(summary, rows),
+                "counts": summary["counts"],
+                "completed": completed,
+                "cleanup": summary["cleanup"],
+                "started": summary.get("started"),
+                "ended": summary.get("ended") or result["cutoff"],
+                "message": (issue["detail"] or issue["first_step"] or issue["reason"]) if issue else "",
+            }
+        atomic_json(self.directory / "finished.json", {"revision": result["revision"], "jobs": finished})
+        (self.directory / "error.json").unlink(missing_ok=True)
+
+    def _live(self, job, active, error):
+        target = job["target"]
+        local = self.launch / target
+        control = optional(local / "control.json") or {}
+        progress = optional(local / "progress.json") or {}
+        state = optional(local / "state.json", 1024 * 1024) or {}
+        if progress and (
+            progress.get("host") != target
+            or progress.get("round") != self.id
+            or progress.get("planned") != job["planned"]
+        ):
+            raise ValueError("The progress record belongs to another job.")
+        info = {
+            "completed": progress.get("completed", 0),
+            "current": progress.get("current_key"),
+            "updated": progress.get("updated"),
+            "last_key": progress.get("last_key"),
+            "last_status": progress.get("last_status"),
+            "message": state.get("reason", ""),
+        }
+        if not active:
+            return info | {
+                "status": "interrupted",
+                "message": (error or {}).get("message", "Coordinator stopped. Resume collection."),
+            }
+        if (
+            state.get("status") in {"terminal", "blocked", "unavailable", "stopped", "aborted"}
+            or (self.root / "collection" / (target + ".json")).exists()
+        ):
+            status = "collecting"
+        elif control.get("action") == "abort" or (self.launch / "abort.json").exists():
+            status = "aborting"
+        elif control.get("action") == "pause":
+            acknowledged = (
+                progress.get("paused") == control["generation"] or optional(local / "held.json") == control
+            )
+            status = "paused" if acknowledged else "pausing"
+        elif progress.get("paused"):
+            status = "resuming"
+        elif progress or (local / "launch-intent.json").exists():
+            status = "running"
+        else:
+            status = "preparing" if (local / "owner.json").exists() else "queued"
+        return info | {"status": status}
+
+    def jobs(self):
+        request = self.request
+        finished = optional(self.directory / "finished.json", 1024 * 1024)
+        error = optional(self.directory / "error.json")
+        active = not finished and self.running()
+        result = []
+        for name, job in request["jobs"].items():
+            row = {
+                key: request[key]
+                for key in (
+                    "round",
+                    "build",
+                    "campaign",
+                    "label",
+                    "created",
+                    "deadline",
+                    "retry_of",
+                    "suite_commit",
+                )
+            }
+            row.update(
+                id=f"{self.id}.{name}",
+                host=name,
+                target=job["target"],
+                ssh=job["ssh"],
+                platform=PLATFORMS[job["target"]],
+                planned=job["planned"],
+                selected=len(job["selected"]),
+                package=job["package"],
+            )
+            if finished:
+                row.update(finished["jobs"][name])
+                report = self.root / "reports" / str(finished["revision"]) / "report"
+                if (report / "index.html").is_file():
+                    row["report"] = str(report / "index.html")
+            else:
+                row.update(self._live(job, active, error))
+            result.append(row)
+        return result
+
+    def detail(self, name):
+        job = next((j for j in self.jobs() if j["host"] == name), None)
+        if not job:
+            raise ValueError("Unknown job.")
+        target = job["target"]
+        cases = []
+        if job["status"] in FINISHED:
+            cases = read_json(self.directory / f"{target}-cases.json")
+        return job | {"log": log_tail(self.directory / "coordinator.log", target), "cases": cases}
+
+    def case_log(self, name, key):
+        job = self.detail(name)
+        item = next((c for c in job["cases"] if c["key"] == key), None)
+        if not item or not item["log"] or "report" not in job:
+            raise ValueError("This case has no retained log.")
+        stem = sha256(key.encode()).hexdigest()
+        data = regular_bytes(Path(job["report"]).parent, f"hosts/{job['target']}/logs/{stem}.txt")
+        if sha256(data).hexdigest() != item["log"] or not data.startswith((key + "\n").encode()):
+            raise ValueError("The case log differs from the verified report.")
+        prefix = "[Earlier output truncated]\n" if len(data) > LOG_LIMIT else ""
+        return prefix + printable(data[-LOG_LIMIT:].decode("utf-8", "replace"))
