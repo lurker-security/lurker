@@ -80,3 +80,38 @@ def test_cli_control_and_inspect(lab, run, capsys):
         assert call("job", first)["actions"] == []
     finally:
         os.close(lease)
+
+
+def test_round_operations_use_frozen_targets_for_named_and_partial_inventories(lab, version, capsys):
+    from lurker_lab.suites.qa_planner import prepare_qa
+    from lurker_test_suites.catalog import Catalog
+    from lurker_test_suites.history import Run
+    from lurker_test_suites.site import edit_host, round_site
+
+    site = edit_host(lab, "remove", "debian", {})
+    site = edit_host(site, "add", "blue", {"ssh": "qa-blue", "target": "debian", "output_root": "/lab"})
+    catalog = Catalog(site)
+    selected = catalog.select("default", ["blue"], {"blue": ["S01"]})
+    root = prepare_qa(
+        round_site(site, ["blue"]),
+        BUILD,
+        version=version,
+        **catalog.plan("default", selected, complete=False),
+    )
+    run = Run(site, root.name)
+    run.register(site, ["blue"], "default", "Default", selected)
+    options = ["--config", str(site.path), "--round", root.name]
+    with patch("lurker_lab.suites.cli.recover_host", return_value={"recovered": True}) as recover:
+        assert main(["recover", *options, "--host", "blue"]) == 0
+        assert recover.call_args.args == (root, round_site(site, ["blue"]), "debian")
+        assert main(["recover", *options, "--host", "ubuntu"]) == 64
+        recover.assert_called_once()
+    with patch("lurker_lab.suites.coordinator.SSH", side_effect=AssertionError("unexpected SSH")):
+        assert main(["abort", *options]) == 2
+        assert main(["collect", *options, "--no-wait"]) == 2
+    assert run.detail("blue")["status"] == "aborted"
+    edit_host(site, "edit", "blue", {"ssh": "replaced"})
+    with patch("lurker_lab.suites.cli.collect_round") as collect:
+        assert main(["collect", *options]) == 64
+        collect.assert_not_called()
+    assert "original host" in capsys.readouterr().err

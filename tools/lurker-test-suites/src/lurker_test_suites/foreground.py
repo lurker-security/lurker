@@ -10,7 +10,7 @@ from lurker_lab.common.transport.collection_lock import collection_lock
 from lurker_lab.suites.planning.groups import OPERATIONS
 
 from .center import history, require_idle
-from .driver import append_log, capacity
+from .driver import append_log, capacity, checked_plan, execution_site
 from .history import ROUND, Run, registry
 
 
@@ -68,3 +68,19 @@ def update_report(site, root, result):
         run = Run(site, root.name)
         if (run.directory / "run.json").is_file() and not run.running():
             run.finish(result)
+
+
+def archive_site(site, root, name=None):
+    """Translate a managed inventory only through the registered, frozen assignment."""
+    if ROUND.fullmatch(root.name):
+        run = Run(site, root.name)
+        if (run.directory / "run.json").exists():
+            if root != run.root:
+                raise ValueError("The archive is in the wrong directory.")
+            checked_plan(run)
+            site = execution_site(site, run)
+            if name is not None and name in run.request["jobs"]:
+                name = run.request["jobs"][name]["target"]
+    if name is not None and (name not in site.hosts or name not in read_json(root / "round.json")["hosts"]):
+        raise ValueError("Choose a host assigned to this round.")
+    return site, name

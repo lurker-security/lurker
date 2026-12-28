@@ -30,7 +30,8 @@ class ReportCommandTests(unittest.TestCase):
             with (self.subTest(command=args[0]), redirect_stderr(io.StringIO()),
                   patch("lurker_lab.suites.cli.load_site", side_effect=ValueError("missing site")) as load):
                 self.assertEqual(main(args), 64)
-                load.assert_called_once_with(Path(__file__).resolve().parents[1] / "conf/site.toml", package_qa=True)
+                options = {"managed": True} if args[0] == "abort" else {}
+                load.assert_called_once_with(Path(__file__).resolve().parents[1] / "conf/site.toml", package_qa=True, **options)
 
     def test_offline_command_selects_recorded_revision_and_returns_fixed_verdict(self):
         for verdict, expected_exit in (("PASS", 0), ("FAIL", 1), ("INCOMPLETE", 2)):

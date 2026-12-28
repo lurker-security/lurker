@@ -109,7 +109,7 @@ def main(argv=None):
     recover = commands.add_parser("recover", help="restore a verified installation or a refused test prompt")
     add_site_argument(recover)
     recover.add_argument("--round", required=True)
-    recover.add_argument("--host", choices=("macos", "gentoo", "freebsd", *BSD_HOSTS, *PROMPT_HOSTS), required=True)
+    recover.add_argument("--host", required=True, help="assigned host ID or native package target")
     args = parser.parse_args(argv)
     try:
         if getattr(args, "center", False) or getattr(args, "job_id", None) is not None:
@@ -153,8 +153,10 @@ def main(argv=None):
             result = replay_snapshot(directory, args.revision, args.host or "round")
             sys.stdout.write(json_bytes(result).decode())
             return exit_code(result["verdict"])
-        site = (load_site(args.config, package_qa=True) if args.action in {"all", "pilot", "abort", "collect", "recover"}
-                else load_site(args.config))
+        if args.action in {"all", "pilot"}:
+            site = load_site(args.config, package_qa=True)
+        else:
+            site = load_site(args.config, package_qa=True, managed=True)
         if args.action == "prepare-reader-seeds":
             prepare_layout(site.roots)
             sys.stdout.write(json_bytes(prepare_reader_seeds(args.bundle, site.fixture_cache)).decode())
@@ -169,8 +171,10 @@ def main(argv=None):
             available = [path for path in roots if path.is_dir() and not path.is_symlink()]
             if len(available) != 1:
                 raise ValueError("round archive is missing or ambiguous")
+            from lurker_test_suites.foreground import archive_site, update_report
+            site, target = archive_site(site, available[0], getattr(args, "host", None))
             if args.action == "recover":
-                result = recover_host(available[0], site, args.host)
+                result = recover_host(available[0], site, target)
                 sys.stdout.write(json_bytes(result).decode())
                 return 0
             if args.action == "abort":
@@ -178,7 +182,6 @@ def main(argv=None):
                 result = abort_round(available[0], site)
             else:
                 result = collect_round(available[0], site, wait=not args.no_wait, resume_only=True)
-            from lurker_test_suites.foreground import update_report
             update_report(site, available[0], result)
             print("qualification_report=" + str(available[0] / "reports" / str(result["revision"]) / result.get("report", "index.html")), flush=True)
         summary = {name: result[name] for name in ("round", "revision", "verdict", "counts")}

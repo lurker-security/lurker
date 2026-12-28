@@ -38,7 +38,7 @@ The detached coordinator owns an exclusive process lease. Independent submission
 | Retry | Starts a new pilot for one unsuccessful job. The original host, alias, package digest and selected recipe digests must still match. The prior job and its results remain visible. |
 | Collect | Resumes coordination of an interrupted archive after validating its identity and hosts. |
 
-Pause and abort do not kill a running case, skip restoration or extend the deadline. An unresolved native lock can prevent retry and host changes. Follow the [recovery procedure](ROUND.md) before reusing that host.
+Pause and abort do not kill a running case, skip restoration or extend the deadline. An unresolved native lock can prevent retry and host changes. Follow the [recovery procedure](ROUND.md) before reusing that host. For a registered round, `recover --round ROUND_ID --host HOST_ID` accepts the assigned host label or its native target. The coordinator checks the original host mapping before collection, abort or recovery.
 
 The job view shows host progress, the current and last reported cases, and a bounded tail of coordinator messages for that host. Published results add per-case status, diagnostics, cleanup and the local report path. The service checks individual case log content against its recorded digest and key and filters terminal control characters. Small summaries survive normal archive retention. Access to a case log requires the retained report.
 
