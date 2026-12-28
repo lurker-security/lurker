@@ -12,6 +12,7 @@ from lurker_build.common.inventory import Host, ordered_hosts
 from lurker_build.common.records import atomic_json, read_json
 from lurker_build.common.source import private_directory
 from lurker_build.common.transport.ssh import SSH
+from lurker_build.common.validation import seconds_left
 from .dispatch import dispatch, notice
 from .stage import RELEASE_SECONDS, redact
 from .verify import verify_host
@@ -104,8 +105,12 @@ def coordinate(root, plan, site, *, collecting=False):
             folder = root / "hosts" / name
             current = assignment(folder, plan, collecting)
 
+            pending_control = control.Control(folder)
+
             def aborted():
-                return (control.read(folder) or {}).get("action") == "abort"
+                # The first identity probe has finished. Until dispatch there
+                # is no remote child, so this coordinator owns the pause.
+                return pending_control.checkpoint(lambda: seconds_left(current["deadline"])) == "abort"
 
             identity, problem = resolve(name, until=current.get("collect_until", current["deadline"]),
                                         cancelled=None if collecting else aborted)

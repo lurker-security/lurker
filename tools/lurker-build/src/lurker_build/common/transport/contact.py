@@ -61,10 +61,10 @@ def contacts(pool, hosts, deadline, transport):
         def retry():
             if cancelled and cancelled():
                 return True, replies[name]
-            if first:
-                raise first.pop()
-            response = probe(name, cutoff if until else None)
+            response = first.pop() if first else probe(name, cutoff if until else None)
             if isinstance(response, RemoteError) and not isinstance(response, RemoteCommandError):
+                if output:
+                    output.progress(name, "SSH unavailable. Waiting to retry.", status="CHECKING")
                 raise response
             return True, response
 

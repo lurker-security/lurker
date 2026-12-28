@@ -81,6 +81,32 @@ class CoordinatorTests(unittest.TestCase):
             self.assertNotIn(key, started)
             self.assertEqual(records[key]["status"], "BLOCKED")
 
+    def test_offline_target_acknowledges_pause_and_resume_during_ssh_retry_delay(self):
+        from lurker_build.common import control
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example")
+        folder = root / "hosts/debian"
+        plan = dict(operation="build-test", deadline="2099-01-01T00:00:00Z",
+                    hosts={"debian": asdict(site.hosts["debian"])})
+        waits, acknowledgements = [], []
+
+        def delay(seconds):
+            waits.append(seconds)
+            previous = control.read(folder, control.ACK)
+            acknowledgements.append(previous and previous["action"])
+            action = {1: "pause", 2: "resume"}.get(len(waits), "abort")
+            control.deliver(folder, {"sequence": len(waits), "action": action})
+
+        with (patch.object(coordinator, "SSH", side_effect=RemoteError("offline")) as ssh,
+              patch.object(coordinator.time, "sleep", side_effect=delay),
+              patch.object(coordinator, "dispatch") as launch):
+            result = coordinator.coordinate(root, plan, site)
+        self.assertEqual(waits, [0.5, 0.25, 0.5])
+        self.assertEqual(acknowledgements, [None, "pause", "resume"])
+        self.assertEqual(result["debian"]["status"], "ABORTED")
+        ssh.assert_called_once()
+        launch.assert_not_called()
+
     def test_paused_queue_leaves_slot_free_and_aborted_queue_is_never_dispatched(self):
         from lurker_build.common import control
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
