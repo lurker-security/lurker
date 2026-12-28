@@ -6,6 +6,7 @@ from pathlib import Path
 
 from lurker_env.common.inventory import HOST_IDS, add_site_argument
 
+from .checks import describe_issues
 from .jobs import DEFAULT_REPO, KINDS, Center
 from .workspace import EDITABLE, TERMINAL, Workspace
 
@@ -113,6 +114,8 @@ def jobs(args):
         rows = center.submit(args.kind, "all" if args.all else args.host, upgrade=args.upgrade)
     elif args.action == "status":
         rows = find_job(center, args.job)
+        if args.job:
+            rows[0]["issues"] = center.issues(args.job)
     elif args.action == "logs":
         offset = None
         while True:
@@ -135,9 +138,14 @@ def jobs(args):
         for job in rows:
             detail = job["detail"].splitlines()
             if job.get("can_reconnect"):
-                detail = [f"Worker state unknown. Use reconnect {job['id']}"]
+                detail = [f"Worker state unknown. Use reconnect {job['id']}", *detail]
             print(
                 f"{job['id']:<26} {job['host']:<16} {job['kind']:<10} {job['status']:<14} "
                 f"{detail[0] if detail else ''}"
             )
+            if "issues" in job:
+                for line in detail[1:]:
+                    print(line)
+                if job["issues"]:
+                    print("\n" + describe_issues(job["issues"]))
     return 0

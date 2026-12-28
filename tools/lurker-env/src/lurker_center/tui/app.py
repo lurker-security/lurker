@@ -10,6 +10,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, DataTable, Footer, SelectionList, Static
 
+from ..checks import describe_issues
 from ..jobs import KINDS, RETRYABLE, Center
 from ..workspace import TERMINAL
 from .appearance import PALETTES, preferred, save_theme, themes
@@ -284,10 +285,20 @@ class CommandCenter(App):
         self.jobs.next_filter()
         self.render_site()
 
-    def action_details(self):
+    async def action_details(self):
         job = self.jobs.current_job
-        if job:
-            self.push_screen(Info("Job details", job_details(job)))
+        if not job:
+            return
+        body = job_details(job)
+        if job["status"] in RETRYABLE:
+            try:
+                issues = await asyncio.to_thread(self.center.issues, job["id"])
+            except (OSError, ValueError, KeyError) as error:
+                body += f"\n\nCould not read the checklist. {error}"
+            else:
+                if issues:
+                    body += f"\n\nChecks needing attention ({len(issues)})\n" + describe_issues(issues)
+        self.push_screen(Info("Job details", body))
 
     async def action_pause(self):
         job = self.jobs.current_job

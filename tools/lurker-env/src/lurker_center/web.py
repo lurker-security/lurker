@@ -112,6 +112,9 @@ def application(center, token, dist=DIST):
         row = await asyncio.to_thread(center.control, request.match_info["job"], request.match_info["action"])
         return web.json_response(row)
 
+    async def issues(request):
+        return web.json_response(await asyncio.to_thread(center.issues, request.match_info["job"]))
+
     async def logs(request):
         if len(request.query) > 1 or request.query.keys() - {"before", "after"}:
             raise ValueError("Invalid log query")
@@ -126,6 +129,7 @@ def application(center, token, dist=DIST):
     app.router.add_post("/api/jobs", submit)
     app.router.add_post("/api/jobs/{job}/{action:pause|resume|retry|abort|reconnect}", control)
     app.router.add_get("/api/jobs/{job}/logs", logs)
+    app.router.add_get("/api/jobs/{job}/issues", issues)
     return app
 
 

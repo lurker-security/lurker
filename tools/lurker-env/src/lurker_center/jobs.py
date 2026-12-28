@@ -20,6 +20,7 @@ from lurker_env.common.records import atomic_json, json_bytes, read_json
 from lurker_env.common.source import git, private_directory
 from lurker_env.environment.cli import operation_id
 
+from .checks import unmet_checks
 from .workspace import TERMINAL, Workspace, host_record
 
 KINDS = {"doctor": "Doctor", "ansible": "Ansible", "setup": "Environment setup"}
@@ -300,6 +301,16 @@ class Center(Workspace):
         gate = Gate(directory)
         gate.send(action, gate.intent()["sequence"] + 1)
         job["status"] = status
+
+    def issues(self, identifier):
+        """Keep detailed diagnoses out of the queue and read only the requested report."""
+        site = self.site()
+        job = self.jobs(site).get(identifier)
+        if job is None:
+            raise ValueError("Unknown job")
+        if job["status"] not in RETRYABLE:
+            return []
+        return unmet_checks(operation_root(site, job) / "results.json", job["host"])
 
     def logs(self, identifier, *, before=None, after=None):
         """Return a bounded, pageable slice of this job's own log."""

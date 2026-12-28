@@ -98,6 +98,10 @@ def test_api_shares_controls_and_logs_with_detached_workers(workspace, tmp_path)
             assert (await control(second, "resume"))["status"] == "queued"
             assert (await control(second, "abort"))["status"] == "aborted"
             await asyncio.to_thread(wait_for, workspace, first["id"], "blocked")
+            issues = f"/api/jobs/{first['id']}/issues"
+            assert (await browser.get(issues)).status == 401
+            assert await (await browser.get(issues, headers=AUTH)).json() == []
+            assert (await browser.get("/api/jobs/unknown/issues", headers=AUTH)).status == 400
             logs = f"/api/jobs/{first['id']}/logs"
             page = await (await browser.get(logs, headers=AUTH)).json()
             assert "fixture offline" in page["text"]
