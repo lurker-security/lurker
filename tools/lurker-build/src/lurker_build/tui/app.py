@@ -123,7 +123,8 @@ class BuildApp(App):
             self.offline = True
             self.alert(error)
             self.home.query_one("#counts", Static).update("Disconnected")
-            self.home.query_one("#run", Button).disabled = True
+            for action in ("run", "single", "add", "edit", "remove"):
+                self.home.query_one("#" + action, Button).disabled = True
             return
         if self.offline or self.data != data:
             self.offline = False
@@ -142,7 +143,9 @@ class BuildApp(App):
         data = self.data
         active = sum(j["active"] for j in data["jobs"])
         issues = sum(not j["active"] and j["status"] != "PASS" for j in data["jobs"])
-        self.home.query_one("#counts", Static).update(f"Live   {active} active   {issues} issues")
+        self.home.query_one("#counts", Static).update(
+            "Disconnected" if self.offline else f"Live   {active} active   {issues} issues"
+        )
         wide = self.size.width >= 115 and self.size.height >= 34
         self.home.query_one("#inventory").set_class(wide, "wide")
         hosts = self.home.query_one("#host-table", DataTable)
@@ -161,7 +164,9 @@ class BuildApp(App):
             button = self.home.query_one("#" + name, Button)
             button.label = f"{name.title()} {count}"
             button.set_class(name == self.filter_name, "chosen")
-        self.home.query_one("#add", Button).disabled = len(data["hosts"]) == len(data["targets"])
+        self.home.query_one("#add", Button).disabled = self.offline or len(data["hosts"]) == len(
+            data["targets"]
+        )
         self.home.query_one("#inspect", Button).disabled = not jobs.row_count
         self.update_selection()
 
@@ -196,7 +201,7 @@ class BuildApp(App):
         host = self.current("host")
         live = host and any(j["active"] and j["host"] == host["id"] for j in self.data["jobs"])
         for name in ("edit", "remove"):
-            self.home.query_one("#" + name, Button).disabled = not host or bool(live)
+            self.home.query_one("#" + name, Button).disabled = self.offline or not host or bool(live)
         self.home.query_one("#single", Button).disabled = (
             not host or host["busy"] or self.offline or self.launching
         )
@@ -287,7 +292,7 @@ class BuildApp(App):
         await self.action_reload()
 
     def action_add(self):
-        if self.data and len(self.data["hosts"]) < len(self.data["targets"]):
+        if self.data and not self.home.query_one("#add", Button).disabled:
             self.push_screen(HostEditor(self.center, self.data), self.host_edited)
 
     def action_edit(self):

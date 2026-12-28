@@ -49,6 +49,26 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.center.snapshot()["hosts"], [])
             self.assertFalse(self.app.home.query_one("#host-table").display)
 
+    async def test_inventory_read_failure_disables_launch_and_edit_until_refresh(self):
+        self.add()
+        content = self.config.read_bytes()
+        async with self.app.run_test() as pilot:
+            self.config.write_text("broken inventory")
+            await self.app.action_reload()
+            await pilot.press("h", "down", "shift+b", "b", "e", "a", "delete")
+            await pilot.pause()
+            self.assertIs(self.app.screen, self.app.home)
+            self.center.start.assert_not_called()
+            self.app.rebuild()
+            for action in ("run", "single", "add", "edit", "remove"):
+                self.assertTrue(self.app.home.query_one("#" + action, Button).disabled)
+            self.config.write_bytes(content)
+            await self.app.action_reload()
+            await pilot.press("shift+b")
+            await pilot.pause()
+            self.center.start.assert_called_once()
+            self.assertFalse(self.app.home.query_one("#edit", Button).disabled)
+
     async def test_all_selected_and_specific_host_launch(self):
         self.add()
         version = self.center.snapshot()["config_version"]
