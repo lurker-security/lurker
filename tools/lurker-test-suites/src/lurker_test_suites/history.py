@@ -29,6 +29,7 @@ from lurker_lab.suites.schema import digest
 ROUND = re.compile(r"(pilot|round)-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}")
 FINISHED = {"passed", "failed", "incomplete", "aborted"}
 LOG_LIMIT = 128 * 1024
+LOG_SCAN_LIMIT = 8 * 1024 * 1024
 
 
 def timestamp():
@@ -58,6 +59,21 @@ def registry(site):
     return qa_base(site) / "center"
 
 
+def _recent_lines(stream, end):
+    """Read backwards so a busy peer cannot crowd out a quieter host's messages."""
+    start = max(0, end - LOG_SCAN_LIMIT)
+    partial = b""
+    while end > start:
+        offset = max(start, end - 65536)
+        stream.seek(offset)
+        lines = (stream.read(end - offset) + partial).split(b"\n")
+        if offset:
+            # The first fragment might start in another host's message.
+            partial = lines.pop(0)[: LOG_LIMIT + 1]
+        yield from reversed(lines)
+        end = offset
+
+
 def log_tail(path, host):
     try:
         descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -67,9 +83,21 @@ def log_tail(path, host):
         info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
             raise ValueError("Unsafe coordinator log.")
-        stream.seek(max(info.st_size - LOG_LIMIT, 0))
-        lines = stream.read(LOG_LIMIT).decode("utf-8", "replace").splitlines()
-    return [printable(line) for line in lines if line.startswith(host + " ")][-250:]
+        prefix = (host + " ").encode()
+        lines = []
+        remaining = LOG_LIMIT
+        for line in _recent_lines(stream, info.st_size):
+            if not line.startswith(prefix):
+                continue
+            if len(line) > remaining:
+                if not lines:
+                    lines.append(printable(line[:remaining].decode("utf-8", "replace")) + "…")
+                break
+            lines.append(printable(line.decode("utf-8", "replace")))
+            remaining -= len(line) + 1
+            if len(lines) == 250 or remaining <= 0:
+                break
+    return lines[::-1]
 
 
 def _status(summary, cases):
