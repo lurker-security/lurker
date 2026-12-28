@@ -46,3 +46,61 @@ def test_concurrent_identity_checks_share_only_fresh_results_for_the_same_invent
     RunInputs(root, "new").probe(site.hosts["first"], SameMachine)
     RunInputs(tmp_path / "other", site.sha256).probe(site.hosts["first"], SameMachine)
     assert calls.count("first") == 4
+
+
+def test_setup_bundles_once_per_run_and_checks_each_link(tmp_path):
+    import errno
+
+    import pytest
+
+    from lurker_env.common.source import bundle_source, git
+
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    git(
+        repo,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@invalid",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "pinned",
+    )
+    commit = git(repo, "rev-parse", "HEAD")
+    inputs = RunInputs(tmp_path / "batch", "revision")
+    paths = [tmp_path / f"{name}.bundle" for name in ("a", "b", "c")]
+    with patch("lurker_center.batch.bundle_source", wraps=bundle_source) as build:
+        with ThreadPoolExecutor() as pool:
+            results = list(pool.map(lambda path: inputs.bundle(repo, commit, path), paths[:2]))
+        assert paths[0].samefile(paths[1])
+        with patch("lurker_center.batch.os.link", side_effect=OSError(errno.EXDEV, "cross-device link")):
+            record = inputs.bundle(repo, commit, paths[2])
+        assert record == results[0] == results[1]
+        assert not paths[2].samefile(paths[0])
+        assert git(repo, "bundle", "list-heads", str(paths[2])).startswith(commit)
+        build.assert_called_once()
+    paths[1].write_bytes(b"unexpected replacement")
+    with pytest.raises(ValueError, match="source changed"):
+        inputs.bundle(repo, commit, tmp_path / "latest.bundle")
+
+
+def test_blocked_setup_never_packages_or_hides_the_host_error(workspace, tmp_path):
+    from lurker_center.jobs import operation_root
+    from lurker_center.runner import perform
+    from lurker_env.common.records import read_json
+
+    (tmp_path / "offline").touch()
+    with patch("lurker_center.jobs.spawn", side_effect=OSError("simulate launch")):
+        (attempt,) = workspace.submit("setup", ["second"])
+    site = workspace.site()
+    directory = workspace.state(site) / attempt["id"]
+    job = workspace.jobs(site)[attempt["id"]]
+    with patch("lurker_center.batch.bundle_source") as build:
+        state, detail, _ = perform(site, job, directory)
+        assert state == "blocked" and "fixture offline" in detail
+        build.assert_not_called()
+    root = operation_root(site, job)
+    assert not (root / "source.bundle").exists()
+    assert read_json(root / "results.json")["hosts"]["second"]["status"] == "blocked"

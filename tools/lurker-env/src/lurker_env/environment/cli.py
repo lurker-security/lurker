@@ -304,7 +304,7 @@ def run_host(site, host, identity, profile, directory, manifest):
     return record
 
 
-def run(args, site, selected, identities, errors):
+def run(args, site, selected, identities, errors, *, shared=None):
     private_directory(site.output_root)
     prepare_layout(site.roots)
     profiles = {}
@@ -316,6 +316,15 @@ def run(args, site, selected, identities, errors):
             check_release(profiles[host.id], identities[host.id])
         except ValueError as error:
             errors[host.id] = str(error)
+    if shared and all(host.id in errors for host in selected):
+        # A blocked managed attempt has no remote work to resume. In particular,
+        # do not package source or hide an SSH failure behind a bundling error.
+        output = console.active()
+        results = {host.id: {"status": "blocked", "reason": errors[host.id]} for host in selected}
+        for name, result in results.items():
+            output.record(name, result)
+        atomic_json(output.root / "results.json", {"schema": 1, "operation": args.output_operation, "hosts": results})
+        return 2
     if getattr(args, "resume", None):
         if not all(character.isalnum() or character == "-" for character in args.resume):
             raise ValueError("invalid setup operation ID")
@@ -343,7 +352,8 @@ def run(args, site, selected, identities, errors):
             if console.active():
                 for host in selected:
                     console.active().progress(host.id, "Bundling product source")
-            manifest["source"] = bundle_source(args.repo, args.commit, directory / "source.bundle")
+            bundle = shared.bundle if shared else bundle_source
+            manifest["source"] = bundle(args.repo, args.commit, directory / "source.bundle")
         atomic_json(directory / "manifest.json", manifest)
     if console.active():
         console.active().stage("Prepare hosts", 0, len(selected))
@@ -426,7 +436,7 @@ def execute(args, site, selected, *, shared=None):
     if args.action in ("doctor", "inspect"):
         return inspect(site, selected, identities, errors, command=args.action,
                        as_json=args.action == "inspect" or args.json)
-    return run(args, site, selected, identities, errors)
+    return run(args, site, selected, identities, errors, shared=shared)
 
 
 def main(argv=None):
