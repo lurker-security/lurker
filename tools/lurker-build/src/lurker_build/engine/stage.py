@@ -98,7 +98,13 @@ class Stage:
         remaining = self.seconds_left()
         release = self.prefix in {"b04", "b05"}
         command = self.work / slug(label)
-        if release:
+        if not release:
+            with suppress(OSError):
+                index = ("b01", "b02", "b03", "r05").index(self.prefix) if self.prefix in {"b01", "b02", "b03", "r05"} else 0
+                atomic_json(self.result_root.parent / "progress.json", {
+                    "stage": self.prefix, "command": label, "detail": f"{self.prefix.upper()} · {label}",
+                    "current": index, "total": 4})
+        else:
             with suppress(OSError):
                 atomic_json(self.result_root.parent / "progress.json", {
                     "stage": self.prefix, "command": label,

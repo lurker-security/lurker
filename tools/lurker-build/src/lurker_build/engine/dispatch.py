@@ -1,6 +1,7 @@
 """Dispatch one native Build and resume the same worker after SSH loss."""
 
 from contextlib import suppress
+import json
 from pathlib import Path
 import re
 import secrets
@@ -8,7 +9,7 @@ import sys
 import time
 
 from lurker_build.common.dependencies import check_release
-from lurker_build.common import console
+from lurker_build.common import console, control
 from lurker_build.common.log_collection import HostLogs
 from lurker_build.common.layout import build_directory
 from lurker_build.common.retention import attempt as try_cleanup, discard_scratch
@@ -100,8 +101,18 @@ def dispatch(root, plan, host, identity):
         state.update(values)
         atomic_json(progress, state)
 
+    local = control.Control(folder)
+    requested = None
+
+    def gate():
+        if local.checkpoint(timeout) == "abort":
+            raise BuildStopped("ABORTED", "Aborted before worker launch")
+
     def attempt():
-        nonlocal logs
+        nonlocal logs, requested
+        requested = control.read(folder)
+        if not state["intent"] and not state["lock"] and "collect_until" not in plan:
+            gate()
         if "collect_until" in plan and not state["intent"] and not state.get("digest"):
             raise ValueError("collection cannot launch a Build")
         save(attempts=state["attempts"] + 1)
@@ -134,7 +145,10 @@ def dispatch(root, plan, host, identity):
                               str(job), *args, state["digest"], MODULE, timeout=min(60, timeout()))
 
         if state["intent"]:
-            observed = remote("observe-claim")
+            if requested and requested != control.read(folder, control.ACK):
+                observed = remote("control", json.dumps(requested))
+            else:
+                observed = remote("observe-claim")
         elif "collect_until" in plan:
             # The request digest precedes lock acquisition. Launch intent precedes any worker.
             lock = HostLock(transport, identity, request["token"], plan["operation"])
@@ -168,9 +182,11 @@ def dispatch(root, plan, host, identity):
                 for path, expected in ((root / "tools.zip", request["tools_path"]),
                                        (root / "source.bundle", request["bundle"]),
                                        (request_path, remote_request)):
+                    gate()
                     timeout()
                     if transfer_file(transport, python, path, str(work)) != expected:
                         raise ValueError("unexpected Build input path")
+                gate()
                 timeout()
             except Exception:
                 lock.release()
@@ -181,10 +197,14 @@ def dispatch(root, plan, host, identity):
         status = observed["status"]
         save(observation=status, last_contact=utc_text(utc_now()))
         if status in ("running", "process-check-pending"):
+            if observed.get("ack") and observed["ack"] == requested:
+                if requested != control.read(folder, control.ACK):
+                    atomic_json(folder / control.ACK, requested)
+                    report("Worker " + ("paused" if requested["action"] == "pause" else "resumed"))
             if logs:
                 logs.sync()
             progress = observed.get("progress")
-            if isinstance(progress, dict) and progress.get("stage") in ("b04", "b05") and re.fullmatch(
+            if isinstance(progress, dict) and progress.get("stage") in ("b01", "b02", "b03", "b04", "b05", "r05") and re.fullmatch(
                     r"[a-z0-9-]{1,80}", str(progress.get("command", ""))):
                 stage, command = progress["stage"], progress["command"]
                 log = progress.get("log")
@@ -235,7 +255,8 @@ def dispatch(root, plan, host, identity):
             raise
 
     try:
-        return poll(observe, deadline, now=time.monotonic, sleep=time.sleep)
+        return poll(observe, deadline, now=time.monotonic, sleep=time.sleep,
+                    changed=lambda: control.read(folder) != requested)
     except Exception as error:
         problem = redact(str(error)).replace(host.ssh, "[host]")
         if receipt.exists():

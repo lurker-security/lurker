@@ -3,7 +3,7 @@
 from .ssh import RemoteCommandError, RemoteError
 
 
-def poll(attempt, deadline, *, now, sleep):
+def poll(attempt, deadline, *, now, sleep, changed=None):
     """Observe the same job until verified completion or its monotonic deadline.
 
     The caller bounds each attempt by the remaining time and returns (done, value).
@@ -29,12 +29,19 @@ def poll(attempt, deadline, *, now, sleep):
                 return value
             last_contact = now()
             retry_delay = 30
-            delay = 60
+            delay = 5
 
         remaining = deadline - now()
         if remaining <= 0:
             break
-        sleep(min(delay, remaining))
+        duration = min(delay, remaining)
+        if changed is None:
+            sleep(duration)
+        else:
+            while duration > 0 and not changed():
+                step = min(duration, 0.5)
+                sleep(step)
+                duration -= step
 
     raise TimeoutError(
         f"SSH polling deadline {deadline} reached, attempts={attempts}, "

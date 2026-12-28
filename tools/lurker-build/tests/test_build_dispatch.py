@@ -1,4 +1,5 @@
 from dataclasses import asdict
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -7,6 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from lurker_build.engine import coordinator, dispatch
+from lurker_build.common import control
 from lurker_build.common.records import read_json
 from lurker_build.common.inventory import Host
 from lurker_build.common.transport.ssh import Identity, RemoteCommandError, RemoteError, RemoteTimeout, SSH
@@ -125,7 +127,7 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual([call.args[4] for call in self.remote.call_args_list],
                          ["launch", "observe-claim", "observe-claim"])
         self.lock.acquire.assert_called_once()
-        self.assertEqual([call.args[0] for call in self.sleep.call_args_list], [30, 60])
+        self.assertEqual(sum(call.args[0] for call in self.sleep.call_args_list), 90)
 
     def test_restart_after_uncertain_launch(self):
         self.remote.side_effect = [KeyboardInterrupt(), {"status": "absent"}, self.terminal]
@@ -151,4 +153,42 @@ class DispatchTests(unittest.TestCase):
             result = self.invoke()
         self.assertEqual(result["status"], "BLOCKED")
         self.assertIn("setup-original", result["problem"])
+        self.remote.assert_not_called()
+
+    def test_operator_request_survives_lost_reply_and_cannot_relaunch(self):
+        folder = self.root / "hosts/debian"
+        pause = {"sequence": 1, "action": "pause"}
+        resume = {"sequence": 2, "action": "resume"}
+        actions = []
+
+        def respond(*args, **kwargs):
+            action = args[4]
+            actions.append(action)
+            if len(actions) == 1:
+                control.deliver(folder, pause)
+                return {"status": "running"}
+            if len(actions) == 2:
+                self.assertEqual(json.loads(args[6]), pause)
+                raise RemoteError("lost after delivery")
+            if len(actions) == 3:
+                self.assertEqual(json.loads(args[6]), pause)
+                control.deliver(folder, resume)
+                return {"status": "running", "ack": pause}
+            if len(actions) == 4:
+                self.assertEqual(json.loads(args[6]), resume)
+                return {"status": "running", "ack": resume}
+            return self.terminal
+
+        self.remote.side_effect = respond
+        self.assertEqual(self.invoke(), self.result)
+        self.assertEqual(actions, ["launch", "control", "control", "control", "observe-claim"])
+        self.assertEqual(control.read(folder, control.ACK), resume)
+        self.assertEqual(sum(call.args[0] for call in self.sleep.call_args_list), 35)
+        self.lock.acquire.assert_called_once()
+
+    def test_abort_before_transfer_releases_owned_lock_without_launch(self):
+        folder = self.root / "hosts/debian"
+        self.lock.acquire.side_effect = lambda: control.deliver(folder, {"sequence": 1, "action": "abort"})
+        self.assertEqual(self.invoke()["status"], "ABORTED")
+        self.lock.release.assert_called_once()
         self.remote.assert_not_called()

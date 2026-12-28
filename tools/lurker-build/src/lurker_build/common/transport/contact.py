@@ -69,7 +69,7 @@ def contacts(pool, hosts, deadline, transport):
             return True, response
 
         cutoff = end if until is None else time.monotonic() + (timestamp(until) - utc_now()).total_seconds()
-        recovered = poll(retry, cutoff, now=time.monotonic, sleep=time.sleep)
+        recovered = poll(retry, cutoff, now=time.monotonic, sleep=time.sleep, changed=cancelled)
         with lock:
             replies[name] = recovered
             valid, errors = inspect_hosts(hosts.values(), Recorded)

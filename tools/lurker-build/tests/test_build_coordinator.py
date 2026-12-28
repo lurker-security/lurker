@@ -74,9 +74,42 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(records["debian"]["status"], "FAIL")
         self.assertEqual(records["netbsd"]["status"], "ERROR")
         self.assertEqual(records["freebsd"]["status"], "PASS")
-        sleep.assert_called_once_with(30)
+        self.assertEqual(sum(call.args[0] for call in sleep.call_args_list), 30)
         self.assertGreater(connections["freebsd"].deadline, 0)
         self.assertEqual(len(started), 8)
         for key in ("ubuntu", "gentoo"):
             self.assertNotIn(key, started)
             self.assertEqual(records[key]["status"], "BLOCKED")
+
+    def test_paused_queue_leaves_slot_free_and_aborted_queue_is_never_dispatched(self):
+        from lurker_build.common import control
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        site = load_site(Path(__file__).resolve().parents[1] / "conf/site.toml.example")
+        site = SimpleNamespace(hosts=site.hosts, parallel_hosts=1)
+        names = ["debian", "ubuntu", "fedora"]
+        folders = {name: root / "hosts" / name for name in names}
+        plan = dict(operation="build-test", deadline="2099-01-01T00:00:00Z",
+                    hosts={key: asdict(site.hosts[key]) for key in names})
+        control.deliver(folders["debian"], {"sequence": 1, "action": "pause"})
+        control.deliver(folders["ubuntu"], {"sequence": 1, "action": "abort"})
+        order = []
+
+        def start(root, plan, host, identity):
+            order.append(host.id)
+            if host.id == "fedora":
+                self.assertEqual(control.read(folders["debian"], control.ACK)["action"], "pause")
+                control.deliver(folders["debian"], {"sequence": 2, "action": "resume"})
+            return dict(status="PASS")
+
+        resolve = lambda *a, **kw: (None, None)
+        with patch.object(coordinator, "contacts", return_value=(names, resolve)), \
+                patch.object(coordinator, "dispatch", side_effect=start):
+            records = coordinator.coordinate(root, plan, site)
+        self.assertEqual(order, ["fedora", "debian"])
+        self.assertEqual(records["ubuntu"]["status"], "ABORTED")
+        with patch.object(coordinator, "contacts", return_value=(["debian", "fedora"], resolve)), \
+                patch.object(coordinator, "dispatch") as dispatch:
+            recovered = coordinator.coordinate(root, plan, site, collecting=True)
+        self.assertEqual(recovered["ubuntu"]["status"], "ABORTED")
+        self.assertEqual(recovered["debian"]["status"], "ERROR")
+        dispatch.assert_not_called()

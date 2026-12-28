@@ -14,7 +14,7 @@ import threading
 import time
 import traceback
 
-from .records import atomic_bytes
+from .records import atomic_bytes, atomic_json
 from .source import private_directory
 
 
@@ -148,6 +148,8 @@ class Output:
                 return
             self.rows[host].update(values)
             self.detail(host, f"{status.upper()}  {detail}")
+            atomic_json(self.root / "hosts" / host / "state.json",
+                        values | {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds")})
             if not self.tty and not self.json_mode:
                 label = LABELS.get(host, host.title())
                 self._write(f"  {label:<15} {status.upper():<11} {cause(detail)}\n")

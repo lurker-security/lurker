@@ -62,7 +62,7 @@ class HostLogs:
         self.warning = None
 
     def sync(self, *, final=False):
-        if not final and time.monotonic() - self.last < 60:
+        if not final and time.monotonic() - self.last < 5:
             return
         self.last = time.monotonic()
         deadline = time.monotonic() + (30 if final else 5)

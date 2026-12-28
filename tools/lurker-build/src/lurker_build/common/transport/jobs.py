@@ -7,6 +7,7 @@ from pathlib import Path
 import platform
 import subprocess
 
+from lurker_build.common import control
 from lurker_build.common.layout import prepare_layout, tool_environment_paths
 from lurker_build.common.linux_process_birth import linux_process_boot, linux_process_stat
 from lurker_build.common.records import atomic_bytes, atomic_json, bounded_regular_file, load_json, read_json, reject_constant, sha256_file, unique_object
@@ -87,7 +88,7 @@ def start_worker(root):
     return record
 
 
-def observe_claim(root, request_digest, tools_digest, module):
+def observe_claim(root, request_digest, tools_digest, module, request=None):
     root = Path(root)
     if root.exists():
         private_directory(root)
@@ -95,7 +96,12 @@ def observe_claim(root, request_digest, tools_digest, module):
         if (claim["request_sha256"], claim["tools_sha256"], claim["module"]) != (
                 request_digest, tools_digest, module):
             raise ValueError("worker observation differs from launch claim")
-    return observe_job(root)
+    state = observe_job(root)
+    if state["status"] == "running":
+        if request is not None:
+            control.deliver(root, request)
+        state["ack"] = control.read(root, control.ACK)
+    return state
 
 
 def observe_job(root):
@@ -139,6 +145,7 @@ from lurker_build.common.transport.jobs import launch_job,observe_job,observe_cl
 action,root=sys.argv[3:5]
 if action=='launch':
     result=launch_job(root,sys.argv[5],sys.argv[6],tools,sys.argv[2],sys.argv[7])
+elif action=='control': result=observe_claim(root,sys.argv[6],sys.argv[2],sys.argv[7],json.loads(sys.argv[5]))
 elif action=='observe-claim': result=observe_claim(root,sys.argv[5],sys.argv[2],sys.argv[6])
 elif action=='observe': result=observe_job(root)
 else: raise ValueError('invalid job operation')

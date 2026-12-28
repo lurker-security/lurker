@@ -3,9 +3,10 @@
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import timedelta
 from pathlib import Path
+import time
 
 from lurker_build.common.commands import utc_now, utc_text
-from lurker_build.common import console
+from lurker_build.common import console, control
 from lurker_build.common.transport.contact import contacts
 from lurker_build.common.inventory import Host, ordered_hosts
 from lurker_build.common.records import atomic_json, read_json
@@ -17,7 +18,7 @@ from .verify import verify_host
 
 
 def assignment(folder, plan, collecting):
-    if not plan.get("output"):
+    if not collecting and not plan.get("output"):
         return plan
     clock = private_directory(folder) / "deadline.json"
     if collecting:
@@ -80,9 +81,9 @@ def coordinate(root, plan, site, *, collecting=False):
         path = folder / "collected.json"
         origin = plan.get("reused", {}).get(name)
         progress = folder / "progress.json"
-        if collecting and output is not None and not origin and not path.exists() and progress.exists():
+        if collecting and not origin and not path.exists() and progress.exists():
             state = read_json(progress)
-            if not state["intent"] and not state.get("lock") and state.get("blocked", {}).get("status") == "BLOCKED":
+            if not state["intent"] and not state.get("lock") and state.get("blocked", {}).get("status") in {"BLOCKED", "ABORTED"}:
                 accept(name, state["blocked"])
                 continue
         if origin and not path.exists():
@@ -100,8 +101,16 @@ def coordinate(root, plan, site, *, collecting=False):
     def run(name):
         host = hosts[name]
         try:
-            current = assignment(root / "hosts" / name, plan, collecting)
-            identity, problem = resolve(name, until=current.get("collect_until", current["deadline"]))
+            folder = root / "hosts" / name
+            current = assignment(folder, plan, collecting)
+
+            def aborted():
+                return (control.read(folder) or {}).get("action") == "abort"
+
+            identity, problem = resolve(name, until=current.get("collect_until", current["deadline"]),
+                                        cancelled=None if collecting else aborted)
+            if not collecting and aborted():
+                return cancelled(name)
             if problem:
                 return dict(host=name, operation=plan["operation"], status="BLOCKED", stages=[], package=None,
                             problem=redact(problem).replace(host.ssh, "[host]"))
@@ -110,29 +119,54 @@ def coordinate(root, plan, site, *, collecting=False):
             return dict(host=name, operation=plan["operation"], status="ERROR", stages=[], package=None,
                         problem=redact(str(error)).replace(host.ssh, "[host]"))
 
+    def cancelled(name):
+        return dict(host=name, operation=plan["operation"], status="ABORTED", stages=[], package=None,
+                    problem="Aborted before worker launch")
+
+    def finish(name, item):
+        accept(name, item)
+        if results[name]["status"] in {"BLOCKED", "ABORTED"}:
+            progress = root / "hosts" / name / "progress.json"
+            state = read_json(progress) if progress.exists() else dict(intent=False, lock=False, attempts=0)
+            if state.get("lock"):
+                results[name]["lock_retained"] = True
+            elif not state["intent"]:
+                atomic_json(progress, state | {"blocked": results[name]})
+        if name in packages:
+            checkpoint()
+
     with ThreadPoolExecutor(max_workers=site.parallel_hosts) as pool:
         selected = {key: hosts[key] for key in pending}
         order, resolve = contacts(pool, selected, plan["deadline"], SSH)
         if console.active():
             console.active().stage("Build packages", len(results), len(hosts))
-        jobs = {pool.submit(run, name): name for name in order}
-        while jobs:
-            done, _ = wait(jobs, timeout=120, return_when=FIRST_COMPLETED)
-            if not done:
-                notice("Build", f"{len(results)}/{len(hosts)} finished, waiting for {', '.join(jobs.values())}")
-                continue
-            future = done.pop()
-            name = jobs.pop(future)
-            accept(name, future.result())
-            if output is not None and results[name]["status"] == "BLOCKED":
-                progress = root / "hosts" / name / "progress.json"
-                state = read_json(progress) if progress.exists() else dict(intent=False, lock=False, attempts=0)
-                if state.get("lock"):
-                    results[name]["lock_retained"] = True
-                elif not state["intent"]:
-                    atomic_json(progress, state | {"blocked": results[name]})
-            if name in packages:
-                checkpoint()
+            for name in order:
+                console.active().progress(name, "Waiting for a worker", status="QUEUED")
+        jobs = {}
+        queue = list(order)
+        reminder = time.monotonic() + 120
+        while queue or jobs:
+            for name in queue.copy():
+                action = None if collecting else control.Control(root / "hosts" / name).update()
+                if action == "pause":
+                    continue  # Paused targets consume neither a worker slot nor a dispatch deadline.
+                if action == "abort":
+                    finish(name, cancelled(name))
+                elif len(jobs) < site.parallel_hosts:
+                    jobs[pool.submit(run, name)] = name
+                else:
+                    continue
+                queue.remove(name)
+            if jobs:
+                done, _ = wait(jobs, timeout=0.5 if queue else 120, return_when=FIRST_COMPLETED)
+                for future in done:
+                    finish(jobs.pop(future), future.result())
+            elif queue:
+                time.sleep(0.25)
+            if time.monotonic() >= reminder and (queue or jobs):
+                names = ", ".join([*jobs.values(), *queue])
+                notice("Build", f"{len(results)}/{len(hosts)} finished, waiting for {names}")
+                reminder = time.monotonic() + 120
     for name in pending:
         receipt = root / "hosts" / name / "terminal.json"
         if receipt.exists() and results[name]["status"] in ("ERROR", "BLOCKED"):
