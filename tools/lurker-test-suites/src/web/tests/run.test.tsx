@@ -3,12 +3,12 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { App } from "../src/App"
 import { api } from "../src/api"
-import { build, dashboard, jobs } from "./fixtures"
+import { build, dashboard, hosts, jobs } from "./fixtures"
 
 afterEach(cleanup)
 
 test("submit a reviewed campaign on all available hosts", async () => {
-  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, jobs: [] })
+  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, hosts, jobs: [] })
   const run = vi.spyOn(api, "run").mockResolvedValue(jobs)
   const user = userEvent.setup()
   render(<App />)
@@ -30,7 +30,7 @@ test("submit a reviewed campaign on all available hosts", async () => {
 })
 
 test("empty selection cannot expand to all hosts", async () => {
-  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, jobs: [] })
+  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, hosts, jobs: [] })
   const run = vi.spyOn(api, "run").mockResolvedValue([])
   const user = userEvent.setup()
   render(<App />)

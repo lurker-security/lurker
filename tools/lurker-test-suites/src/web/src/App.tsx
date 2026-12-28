@@ -102,7 +102,7 @@ export function App() {
         {data && (
           <>
             {page === "hosts" ? (
-              <Hosts data={data} edit={setEditor} offline={!!error} />
+              <Hosts data={data} edit={setEditor} offline={!!error} inspect={inspect} />
             ) : (
               <>
                 <div className="title">

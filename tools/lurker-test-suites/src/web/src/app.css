@@ -643,6 +643,13 @@ progress::-moz-progress-bar {
 .first-host button svg {
   color: inherit;
 }
+.availability button {
+  padding: 0;
+  gap: 4px;
+}
+.availability button:hover {
+  text-decoration: underline;
+}
 .host-actions {
   width: 100px;
 }

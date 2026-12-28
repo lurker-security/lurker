@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { api } from "../src/api"
 import { App } from "../src/App"
-import { dashboard, jobs } from "./fixtures"
+import { dashboard, hosts, jobs } from "./fixtures"
 
 afterEach(cleanup)
 
@@ -21,7 +21,7 @@ const rows = [
 ]
 
 async function openMatrix() {
-  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, jobs: [] })
+  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, hosts, jobs: [] })
   vi.spyOn(api, "matrix").mockResolvedValue(rows)
   const run = vi.spyOn(api, "run").mockResolvedValue(jobs)
   const user = userEvent.setup()

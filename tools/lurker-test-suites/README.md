@@ -54,7 +54,7 @@ uv run --locked python lurker_test.py web
 
 Open the full **private URL** printed by the command in a browser on the coordinator. It grants control of the lab. Restarting the server generates a fresh token. The default port is 8765. Use `web --port 0` to choose a free port or Ctrl+C to stop serving the UI.
 
-Choose a build, campaign and one, several or all hosts on **Overview**. Review the selection before starting. For different cases on different hosts, open **Case matrix**, mark individual cells or groups of cells and review the selected hosts and counts. Open any job to see its log, progress, cases, report details and available controls. Manage the inventory under **SSH hosts**.
+Choose a build, campaign and one, several or all hosts on **Overview**. Review the selection before starting. For different cases on different hosts, open **Case matrix**, mark individual cells or groups of cells and review the selected hosts and counts. Open any job to see its log, progress, cases, report details and available controls. Manage the inventory under **SSH hosts**. Select **Reserved** to open the job using that host.
 
 Both interactive clients remember their own theme. Material, Monokai and Solarized each have light and dark versions.
 

@@ -5,9 +5,10 @@ export type Host = {
   platform: string
   output_root: string
   test_in_home: boolean
+  reserved_by: string | null
 }
 
-export type HostFields = Omit<Host, "id" | "platform">
+export type HostFields = Omit<Host, "id" | "platform" | "reserved_by">
 export type Build = { id: string; targets: string[] }
 export type Campaign = { label: string; groups: string[] }
 export type Cell = { group: string; excluded: string }
@@ -83,7 +84,6 @@ export type Selection = {
 }
 
 export const finished = (job: Job) => ["passed", "failed", "incomplete", "aborted"].includes(job.status)
-export const busy = (job: Job) => !finished(job) || job.recovery_required
 export function group(job: Job) {
   if (job.status === "passed") return "passed"
   if (finished(job) || job.status === "interrupted") return "attention"

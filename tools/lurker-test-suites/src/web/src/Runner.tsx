@@ -3,20 +3,15 @@ import { ChevronDown, Info, Play, Server } from "lucide-react"
 import { api } from "./api"
 import { CaseMatrix, selections, variantName } from "./Matrix"
 import { Dialog } from "./Dialog"
-import { busy, buildName, explain, plural } from "./model"
+import { buildName, explain, plural } from "./model"
 import type { Build, Host, Overview, Selection } from "./model"
 
 type Choice = Host & { reason: string }
 
 function choices(data: Overview, build?: Build): Choice[] {
-  const active = new Set(data.jobs.filter(busy).map((job) => job.host))
   return data.hosts.map((host) => ({
     ...host,
-    reason: active.has(host.id)
-      ? "Reserved"
-      : build && !build.targets.includes(host.target)
-        ? "No package"
-        : "",
+    reason: host.reserved_by ? "Reserved" : build && !build.targets.includes(host.target) ? "No package" : "",
   }))
 }
 

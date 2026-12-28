@@ -1,8 +1,8 @@
 import { useState } from "react"
-import { Pencil, Plus, Server, ServerCog, Trash2 } from "lucide-react"
+import { ArrowUpRight, Pencil, Plus, Server, ServerCog, Trash2 } from "lucide-react"
 import { api } from "./api"
 import { Dialog } from "./Dialog"
-import { busy, explain, plural } from "./model"
+import { explain, plural } from "./model"
 import type { Host, Overview } from "./model"
 
 export type HostChange = { action: "add" | "edit" | "remove"; host?: Host; revision: string }
@@ -34,9 +34,8 @@ export function NoHosts(props: Props) {
   )
 }
 
-export function Hosts(props: Props) {
+export function Hosts(props: Props & { inspect: (id: string) => void }) {
   const { data, edit, offline } = props
-  const active = new Set(data.jobs.filter(busy).map((job) => job.host))
   return (
     <>
       <div className="title">
@@ -60,7 +59,8 @@ export function Hosts(props: Props) {
               </thead>
               <tbody>
                 {data.hosts.map((host) => {
-                  const locked = active.has(host.id)
+                  const reservation = host.reserved_by
+                  const locked = !!reservation
                   return (
                     <tr key={host.id}>
                       <td>
@@ -78,7 +78,17 @@ export function Hosts(props: Props) {
                         {host.test_in_home && <small>Test in login home</small>}
                       </td>
                       <td className="availability">
-                        <span className={locked ? "warning" : "muted"}>{locked ? "Reserved" : "Idle"}</span>
+                        {reservation ? (
+                          <button
+                            className="warning"
+                            aria-label={"View job on " + host.id}
+                            onClick={() => props.inspect(reservation)}
+                          >
+                            Reserved <ArrowUpRight size={15} />
+                          </button>
+                        ) : (
+                          <span className="muted">Idle</span>
+                        )}
                       </td>
                       <td className="host-actions">
                         <div>

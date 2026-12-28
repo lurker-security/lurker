@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { api } from "../src/api"
 import { App } from "../src/App"
-import { dashboard } from "./fixtures"
+import { dashboard, jobs } from "./fixtures"
 
 afterEach(cleanup)
 
@@ -60,4 +60,20 @@ test("removal requires explicit confirmation and sends only the name", async () 
   await user.click(screen.getByRole("button", { name: "Remove ubuntu" }))
   await user.click(screen.getByText("Remove host"))
   expect(host).toHaveBeenCalledWith("remove", "ubuntu", {}, "abc")
+})
+
+test("the reserved SSH alias links to its job even with a different inventory name", async () => {
+  const running = { ...jobs[0]!, host: "blue", id: jobs[0]!.round + ".blue", cases: [], log: [] }
+  vi.spyOn(api, "overview").mockResolvedValue({
+    ...dashboard,
+    jobs: [running],
+    hosts: [{ ...dashboard.hosts[0]!, reserved_by: running.id }],
+  })
+  const job = vi.spyOn(api, "job").mockResolvedValue(running)
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(await screen.findByRole("button", { name: "SSH hosts" }))
+  await user.click(await screen.findByRole("button", { name: "View job on debian" }))
+  await screen.findByRole("dialog")
+  expect(job).toHaveBeenCalledWith(running.id, expect.any(AbortSignal))
 })

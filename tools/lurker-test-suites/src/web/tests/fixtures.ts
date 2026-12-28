@@ -9,6 +9,7 @@ export const hosts = ["debian", "ubuntu"].map((id) => ({
   ssh: "qa-" + id,
   output_root: "/lab",
   test_in_home: false,
+  reserved_by: null,
 }))
 export const jobs: Job[] = hosts.map((host, index) => ({
   ...host,
@@ -32,7 +33,7 @@ export const jobs: Job[] = hosts.map((host, index) => ({
 }))
 export const dashboard: Overview = {
   revision: "abc",
-  hosts,
+  hosts: hosts.map((h, i) => ({ ...h, reserved_by: i === 0 ? jobs[0]!.id : null })),
   jobs,
   targets: { debian: "Debian", ubuntu: "Ubuntu", macos: "macOS" },
   campaigns: {
