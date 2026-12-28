@@ -21,12 +21,27 @@ PATCH = ROOT / "lurker/native/netbsd/fuse-access.patch"
 PATCH_SHA256 = FUSE["patches"][PATCH.name]
 RELAY_PATCH = PATCH.with_name("perfuse-private.patch")
 RELAY_PATCH_SHA256 = FUSE["patches"][RELAY_PATCH.name]
+CRYFS_PATCH = PATCH.with_name("cryfs-sync.patch")
+PATCHES = (PATCH, RELAY_PATCH, CRYFS_PATCH)
 SOURCE_SHA256 = FUSE["sources"]
 PATCHED_SHA256 = FUSE["patched"]
-FEATURES = {"libpuffs.so.2": "puffs_access_abi_version",
-            "libperfuse.so.0": "perfuse_access_cache_version",
-            "librefuse.so.2": "refuse_access_policy_version"}
-VERSIONS = {"puffs_access_abi_version": 1, "perfuse_access_cache_version": 1, "refuse_access_policy_version": 2}
+FEATURES = {"libpuffs.so.2": ("puffs_access_abi_version",),
+            "libperfuse.so.0": ("perfuse_access_cache_version",),
+            "librefuse.so.2": ("refuse_access_policy_version", "refuse_cryfs_sync_version")}
+VERSIONS = {"puffs_access_abi_version": 1, "perfuse_access_cache_version": 1,
+            "refuse_access_policy_version": 2, "refuse_cryfs_sync_version": 1}
+PROBE = """
+import ctypes, json, sys
+result = {}
+for name, symbols in json.loads(sys.argv[2]).items():
+    library = ctypes.CDLL(sys.argv[1] + '/' + name)
+    for symbol in symbols:
+        function = getattr(library, symbol)
+        function.argtypes = []
+        function.restype = ctypes.c_uint
+        result[symbol] = function()
+print(json.dumps(result))
+"""
 LIBRARIES = [
     ("puffs", "libpuffs.so.2", "puffs.c callcontext.c creds.c dispatcher.c flush.c framebuf.c null.c opdump.c paths.c pnode.c requests.c subr.c suspend.c".split(), ["-lpthread", "-lutil"]),
     ("perfuse", "libperfuse.so.0", "perfuse.c ops.c subr.c debug.c".split(), ["-lpuffs"]),
@@ -69,6 +84,21 @@ def acquire(cache, sources):
     return source
 
 
+def check_cryfs_sync(root, files, compiled, dependencies, objects, log):
+    # Recompile refuse.c inside the control to exercise its static callbacks.
+    # Use the same objects and private puffs library as the shipped provider.
+    control = PATCH.with_name("cryfs-sync-control.c")
+    others = [obj for name, obj in zip(files, compiled) if name != "refuse.c"]
+    run(["/usr/bin/cc", "-O2", "-D_KERNTYPES", "-D_REENTRANT", "-I" + str(root),
+         "-I" + str(root.parent / "libpuffs"), str(control), *others,
+         "-L" + str(objects), *dependencies, "-o", str(objects / "cryfs")], log)
+    os.link(objects / "cryfs", objects / "mount.exfat-fuse")
+    env = os.environ.copy()
+    env["LD_LIBRARY_PATH"] = str(objects)
+    for program in ("cryfs", "mount.exfat-fuse"):
+        run([str(objects / program), program], log, env=env)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True, type=Path)
@@ -76,7 +106,7 @@ def main():
     parser.add_argument("--private", action="store_true", required=True, help="Build only private package providers")
     args = parser.parse_args()
     sources = SOURCE_SHA256 | FUSE["relay_sources"]
-    patched = PATCHED_SHA256 | FUSE["relay_patched"]
+    patched = PATCHED_SHA256 | FUSE["relay_patched"] | FUSE["cryfs_patched"]
     if (platform.system(), platform.release(), platform.machine()) != ("NetBSD", NETBSD["release"], NETBSD["architecture"]):
         parser.error(f"private FUSE providers target NetBSD {NETBSD['release']} {NETBSD['architecture']}")
     output = args.output.absolute()
@@ -86,7 +116,7 @@ def main():
     metadata = parent.stat()
     if parent.resolve() != parent or metadata.st_uid != os.geteuid() or metadata.st_mode & 0o022:
         parser.error("output parent must be real, owned by the builder and not group/world writable")
-    for patch in (PATCH, RELAY_PATCH):
+    for patch in PATCHES:
         if patch.is_symlink() or digest(patch) != FUSE["patches"][patch.name]:
             parser.error("NetBSD provider patch checksum differs: " + patch.name)
     if digest("/usr/include/puffs.h") != SOURCE_SHA256["lib/libpuffs/puffs.h"]:
@@ -104,9 +134,13 @@ def main():
             if digest(target) != expected:
                 raise ValueError("copied native source checksum differs: " + name)
         log = work / "build.log"
-        for patch in (PATCH, RELAY_PATCH):
+        for patch in PATCHES:
             run(["/usr/pkg/bin/gpatch", "--batch", "--forward", "--fuzz=0", "-p1", "-i", str(patch)],
                 log, cwd=build_source)
+            if patch == PATCH:
+                for name, expected in PATCHED_SHA256.items():
+                    if digest(build_source / name) != expected:
+                        raise ValueError("native access patch output differs: " + name)
         for name, expected in patched.items():
             if digest(build_source / name) != expected:
                 raise ValueError("patched native source checksum differs: " + name)
@@ -125,6 +159,8 @@ def main():
                  "-o", str(objects / soname), *compiled, "-L" + str(objects), *dependencies], log)
             if library == "puffs":
                 (objects / "libpuffs.so").symlink_to(soname)
+            if library == "refuse":
+                check_cryfs_sync(root, files, compiled, dependencies, objects, log)
         published = work / "published"
         published.mkdir(mode=0o755)
         for name in FEATURES:
@@ -137,20 +173,23 @@ def main():
         (published / "perfused").chmod(0o755)
         # A separate native process ensures its dependencies load from this exact
         # build, independently of libraries already mapped by the builder.
-        probe = ("import ctypes,json; p=" + repr(str(published)) + "; names=" + repr(FEATURES) + "; versions=" + repr(VERSIONS)
-                 + "; r={}\nfor name,symbol in names.items():\n lib=ctypes.CDLL(p+'/'+name); fn=getattr(lib,symbol); fn.restype=ctypes.c_uint; fn.argtypes=[]; r[symbol]=fn(); assert r[symbol]==versions[symbol]\nprint(json.dumps(r))")
         environment = os.environ.copy()
         environment["LD_LIBRARY_PATH"] = str(published)
-        features = json.loads(subprocess.check_output([sys.executable, "-c", probe],
-                                                       env=environment, text=True, timeout=30))
+        features = json.loads(subprocess.check_output(
+            [sys.executable, "-c", PROBE, str(published), json.dumps(FEATURES)],
+            env=environment, text=True, timeout=30))
+        if features != VERSIONS:
+            raise ValueError("private FUSE provider capabilities differ")
         shutil.copytree(build_source, published / "source")  # Retain upstream notices and exact sources.
         shutil.copyfile(PATCH, published / "applied.patch")
         shutil.copyfile(RELAY_PATCH, published / RELAY_PATCH.name)
+        shutil.copyfile(CRYFS_PATCH, published / CRYFS_PATCH.name)
         shutil.copyfile(log, published / "build.log")
         manifest = {"schema": 1, "kind": "netbsd-private-fuse", "os": platform.system(),
                     "release": platform.release(), "architecture": platform.machine(),
                     "upstream": "https://github.com/NetBSD/src", "upstream_commit": REVISION,
                     "patch_sha256": PATCH_SHA256, "relay_patch_sha256": RELAY_PATCH_SHA256,
+                    "cryfs_patch_sha256": FUSE["patches"][CRYFS_PATCH.name],
                     "original_sources": sources, "patched_sources": patched, "features": features,
                     "perfused_sha256": digest(published / "perfused"),
                     "compiler": subprocess.check_output(["/usr/bin/cc", "--version"], text=True).splitlines()[0],

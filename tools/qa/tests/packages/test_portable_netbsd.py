@@ -66,11 +66,13 @@ class ArchiveTests(unittest.TestCase):
                     dep['sha256'] = sha(self.data[dep['path']])
         self.data["share/lurker/sources/netbsd-fuse/fuse-access.patch"] = b"access"
         self.data["share/lurker/sources/netbsd-fuse/perfuse-private.patch"] = b"relay"
+        self.data["share/lurker/sources/netbsd-fuse/cryfs-sync.patch"] = b"sync"
         self.data[reader.NETBSD_PROVIDERS] = json.dumps({
             'original_sources': {}, 'patched_sources': {},
-            'patch_sha256': sha(b"access"), 'relay_patch_sha256': sha(b"relay"),
+            'patch_sha256': sha(b"access"), 'relay_patch_sha256': sha(b"relay"), 'cryfs_patch_sha256': sha(b"sync"),
             'kind': 'netbsd-private-fuse', 'os': 'NetBSD', 'architecture': 'amd64',
-            'features': {'puffs_access_abi_version': 1, 'perfuse_access_cache_version': 1, 'refuse_access_policy_version': 2},
+            'features': {'puffs_access_abi_version': 1, 'perfuse_access_cache_version': 1,
+                         'refuse_access_policy_version': 2, 'refuse_cryfs_sync_version': 1},
             'libraries': {Path(name).name: sha(self.data[name]) for name in reader.PROVIDERS},
             'perfused_sha256': sha(self.data[reader.NETBSD_PRIVATE + 'perfused']),
         }).encode()
@@ -126,6 +128,18 @@ class ArchiveTests(unittest.TestCase):
                 reader.inspect_archive(self.package())
         self.data[reader.NETBSD_PRIVATE + 'librefuse.so.2'] += b'changed'
         with self.assertRaisesRegex(ValueError, 'provider differs'):
+            reader.inspect_archive(self.package())
+
+    def test_rejects_missing_sync_capability_or_patch(self):
+        original = self.data[reader.NETBSD_PROVIDERS]
+        record = json.loads(original)
+        del record['features']['refuse_cryfs_sync_version']
+        self.data[reader.NETBSD_PROVIDERS] = json.dumps(record).encode()
+        with self.assertRaisesRegex(ValueError, "provider metadata"):
+            reader.inspect_archive(self.package())
+        self.data[reader.NETBSD_PROVIDERS] = original
+        del self.data["share/lurker/sources/netbsd-fuse/cryfs-sync.patch"]
+        with self.assertRaisesRegex(ValueError, "packaged sources"):
             reader.inspect_archive(self.package())
 
     def test_rejects_untrusted_manifest_claims(self):
