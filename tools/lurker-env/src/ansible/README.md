@@ -12,8 +12,11 @@ cp -n tools/lurker-env/conf/inventory.example.yml tools/lurker-env/conf/inventor
 
 On a macOS coordinator, set the workspace to `/opt/srv/build/lurker/workspace`.
 Edit the inventory. Use verified SSH aliases, non-root logins with passwordless
-sudo and the target's system Python path. For `./tools/lurker-env/lurker_env.py apply`, keep one
-host per platform group, matching the machine and login in [site.toml](../../conf/site.toml.example).
+sudo and the target's system Python path.
+Use one group per platform. The standalone inventory is independent of Env.
+Env builds a private, single-target inventory from [site.toml](../../conf/site.toml.example)
+for each job, using the same SSH login, port and alias as the machine check.
+It uses the site's `ansible.cfg` when present and the bundled defaults otherwise.
 Git ignores the private copies and `tools/lurker-env/conf/keys/`.
 
 ## Run directly

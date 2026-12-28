@@ -49,10 +49,12 @@ class SSH:
             timeout = min(timeout, self.deadline - time.monotonic())
             if timeout <= 0:
                 raise RemoteTimeout(f"{self.host.id}: SSH deadline expired")
-        command = [
-            *ssh_options(),
-            self.host.ssh, shlex.join(list(map(str, argv))),
-        ]
+        command = ssh_options()
+        if self.host.user:
+            command += ["-l", self.host.user]
+        if self.host.port:
+            command += ["-p", str(self.host.port)]
+        command += [self.host.ssh, shlex.join(list(map(str, argv)))]
         try:
             result = subprocess.run(command, input=data, capture_output=True, timeout=timeout)
         except subprocess.TimeoutExpired as error:
@@ -166,7 +168,7 @@ def parse_identity(host: Host, output: bytes) -> Identity:
     required = {"system", "arch", "release", "uid", "home", "machine", "boot", "sudo", "sudo_uid"}
     if not required <= values.keys() or any(not values[key] for key in required):
         raise ValueError(f"{host.id}: incomplete native identity")
-    system, arch, distribution = NATIVE_IDENTITIES[host.id]
+    system, arch, distribution = NATIVE_IDENTITIES[host.profile_id]
     if values["system"] != system or values["arch"] != arch or (distribution and values.get("ID") != distribution):
         raise ValueError(f"{host.id}: unexpected native OS, distribution, or architecture")
     uid = int(values["uid"])
@@ -176,7 +178,7 @@ def parse_identity(host: Host, output: bytes) -> Identity:
         raise ValueError(f"{host.id}: stable native machine identity unavailable")
     host.resolved_roots(values["home"])
     return Identity(
-        host.id, system, arch, values["release"], values.get("ID", ""), values.get("VERSION_ID", ""),
+        host.profile_id, system, arch, values["release"], values.get("ID", ""), values.get("VERSION_ID", ""),
         uid, values["home"], hashlib.sha256(values["machine"].encode()).hexdigest(),
         values["boot"], values["sudo"],
     )

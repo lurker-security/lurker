@@ -20,12 +20,21 @@ def target_profile(host_id):
     return profile
 
 
+def group_vars(host_id, conf=None):
+    if host_id not in HOST_IDS:
+        raise ValueError(f"unknown host profile {host_id}")
+    relative = "group_vars/" + host_id + ".yml"
+    if conf and (conf / "group_vars").is_dir():
+        return conf / relative
+    return default_site_path().parent / relative
+
+
 def load_profile(host_id, conf=None):
     # Only the coordinator needs PyYAML. Workers receive the resolved profile.
     import yaml
 
     profile = target_profile(host_id)
-    path = (conf or default_site_path().parent) / "group_vars" / (host_id + ".yml")
+    path = group_vars(host_id, conf)
     try:
         groups = yaml.safe_load(path.read_bytes())
     except yaml.YAMLError as error:

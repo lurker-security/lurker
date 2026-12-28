@@ -6,8 +6,11 @@ and [Ansible configuration](../../tools/lurker-env/conf/ansible.cfg.example) exa
 `site.toml`, `inventory.yml` and `ansible.cfg`. Git ignores these copies and
 private keys in `keys/`.
 
-Each Ansible platform group matches one site host ID. Use the same machine and
-login in both files. The SSH alias can change without changing the host ID.
+The standalone Ansible inventory groups hosts by platform. Env generates a
+private inventory with one target from the selected site's connection settings.
+Env accepts a subset of the platforms and multiple machines per platform.
+Use a stable lowercase name beginning with a letter or digit. Hyphens and
+underscores are allowed. The SSH alias can change without changing the ID.
 
 ## Site file
 
@@ -114,13 +117,15 @@ inspection can use a private system temporary directory.
 | --- | --- |
 | `setup_owner` | Optional login name for the build hosts. It must match the SSH account. The default uses each SSH login. |
 | `setup_openbsd_memory_maps` | Optional Boolean. Default false. Permit Apply to set `kern.allowkmem=1` at boot on the [OpenBSD QA guest](HOSTS.md). This does not permit a reboot. |
-| `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Accept 1 to 11 concurrent hosts. |
+| `output_root`, `parallel_hosts` | Resolve the local output path from the site file. Env accepts 1 to 64 concurrent hosts. Build and QA accept 1 to 11. |
 | `keep_builds` | Positive integer. Default 5. Apply to completed release sets on the coordinator and workers. |
 | `keep_test_rounds` | Positive integer. Default 5. Apply separately to completed full rounds on the coordinator and workers. |
 | `hosts.ID.output_root` | Use an absolute remote path or a path beginning with `~/` for the SSH account. |
 | `hosts.ID.test_in_home` | Optional boolean. The default is false. Use `~/.lurker-test/` only for Linux FUSE mount points when host policy requires the login home. Keep the other paths under the output root. |
 | `build_jobs` | Require a positive integer. Use this limit for each native build. Package QA ignores this field and permits its omission. |
-| `hosts.ID.ssh` | Require one SSH alias for each ID in the example. Reject options, whitespace, and duplicate aliases. |
+| `hosts.ID.ssh` | Use an SSH alias, DNS name or IP address. Reject options, whitespace and duplicate endpoints. |
+| `hosts.ID.platform` | Env selects one of the eleven profile IDs. Omit when the ID is a profile name. |
+| `hosts.ID.user`, `hosts.ID.port` | Optional login and port (1–65535). Otherwise use OpenSSH defaults. |
 | `tools` | Accept absolute paths for `git`, `python`, `uv`, `rustup`, `cargo`, `rustc`, `go`, `java`, `maven`, `cmake`, `gpg` and `openssl`. Verify each configured path. |
 | `paths` | Use the names above or override individual names. Reject traversal, nested names and case-insensitive collisions. |
 | `baseline_snapshot` | Optional path to `reports/REVISION/snapshot.json` in a previous verified round. Resolve from the site file. Keep that round available when planning. The new round saves the comparison inputs for offline replay. |

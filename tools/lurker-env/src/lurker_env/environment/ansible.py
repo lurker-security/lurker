@@ -8,27 +8,46 @@ import shlex
 import subprocess
 
 from lurker_env.common.assets import read_test_modules
+from lurker_env.common.inventory import default_site_path
+from lurker_env.common.records import atomic_bytes, atomic_json
 from lurker_env.common.source import private_directory
 from lurker_env.common.transport.ssh import ssh_options
+from .profiles import group_vars
+
+
+def inventory_for(host):
+    """One verified SSH target. The operator's standalone inventory is independent."""
+    import yaml
+
+    path = default_site_path().with_name("inventory.example.yml")
+    try:
+        template = yaml.safe_load(path.read_bytes())["lurker"]
+        group = template["children"][host.profile_id]
+        (example,) = group["hosts"].values()
+        python = example.get("ansible_python_interpreter", template["vars"]["ansible_python_interpreter"])
+    except (yaml.YAMLError, AttributeError, ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"Invalid platform defaults for {host.profile_id} in {path}.") from error
+    target = {"ansible_connection": "ssh", "ansible_python_interpreter": python, "ansible_host": host.ssh}
+    if host.user:
+        target["ansible_user"] = host.user
+    if host.port:
+        target["ansible_port"] = host.port
+    return {"lurker": {"children": {host.profile_id: {"hosts": {"env_target": target}}}}}
 
 
 def install(site, host, roots, manifest, local):
-    import yaml
-
-    conf = site.path.parent
-    inventory = conf / "inventory.yml"
-    config = conf / "ansible.cfg"
+    conf = default_site_path().parent
     playbook = conf.parent / "src/ansible/packages.yml"
-    for path in (inventory, config, playbook):
+    config = site.path.with_name("ansible.cfg")
+    if not config.is_file():
+        config = local / "ansible.cfg"
+        atomic_bytes(config, (conf / "ansible.cfg.example").read_bytes())
+    inventory = local / "target.yml"
+    atomic_json(inventory, inventory_for(host))
+    packages = group_vars(host.profile_id, site.path.parent)
+    for path in (config, packages, playbook):
         if not path.is_file():
             raise ValueError(f"Missing {path}. See tools/lurker-env/src/ansible/README.md.")
-    # Ansible can exit successfully when the inventory contains no hosts.
-    try:
-        hosts = yaml.safe_load(inventory.read_bytes())["lurker"]["children"][host.id]["hosts"]
-    except (yaml.YAMLError, KeyError, TypeError) as error:
-        raise ValueError(f"Invalid inventory for {host.id} in {inventory}.") from error
-    if not isinstance(hosts, dict) or len(hosts) != 1:
-        raise ValueError(f"Apply needs one host in the {host.id} group in {inventory}.")
     options = {
         "lurker_operation": manifest["operation"],
         "lurker_desktop_tests": read_test_modules()["desktop"],
@@ -40,7 +59,8 @@ def install(site, host, roots, manifest, local):
         "upgrade": manifest["upgrade"],
     }
     log = local / "ansible.log"
-    command = ["ansible-playbook", "-i", str(inventory), str(playbook), "--limit", host.id,
+    command = ["ansible-playbook", "-i", str(inventory), str(playbook), "--limit", "env_target",
+               "--extra-vars", "@" + str(packages),
                "--ssh-extra-args", shlex.join(ssh_options()[1:]), "--extra-vars", json.dumps(options)]
     # With a remote TTY, sudo can emit terminal controls alongside the lock owner's JSON.
     scratch = private_directory(site.roots["temp_root"])
@@ -49,7 +69,7 @@ def install(site, host, roots, manifest, local):
                ANSIBLE_SSH_CONTROL_PATH_DIR=str(scratch / "ssh"),
                ANSIBLE_CONFIG=str(config), ANSIBLE_HOST_PATTERN_MISMATCH="error",
                ANSIBLE_INVENTORY_UNPARSED_FAILED="true", ANSIBLE_HOST_KEY_CHECKING="true",
-               ANSIBLE_SSH_USETTY="false", ANSIBLE_NOCOWS="1", ANSIBLE_FORCE_COLOR="0")
+               PYTHONUNBUFFERED="1", ANSIBLE_SSH_USETTY="false", ANSIBLE_NOCOWS="1", ANSIBLE_FORCE_COLOR="0")
     with log.open("a") as output:
         # Concurrent SSH clients can set the coordinator's shared stdin to nonblocking.
         result = subprocess.run(command, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT)

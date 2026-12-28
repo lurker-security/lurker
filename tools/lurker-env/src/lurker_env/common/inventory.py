@@ -1,7 +1,8 @@
 """Validate all site data before making a connection to any host."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
+import ipaddress
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -20,7 +21,7 @@ LAYOUT = {
 TOOL_NAMES = {
     "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
-HOST_FIELDS = {"output_root", "ssh", "build_jobs", "tools", "devices", "test_in_home", "allow_reboot", "allow_hardware_stress_tests",
+HOST_FIELDS = {"platform", "user", "port", "output_root", "ssh", "build_jobs", "tools", "devices", "test_in_home", "allow_reboot", "allow_hardware_stress_tests",
                "allow_physical_device_tests"}
 
 
@@ -36,6 +37,17 @@ class Host:
     allow_hardware_stress_tests: bool = False
     allow_physical_device_tests: bool = False
     test_in_home: bool = False
+    platform: str = ""
+    user: str = ""
+    port: int | None = None
+
+    @property
+    def profile_id(self):
+        return self.platform or self.id
+
+    def native(self):
+        """Native workers and the shared machine lock use the platform identity."""
+        return replace(self, id=self.profile_id)
 
     def resolved_roots(self, home: str) -> dict[str, str]:
         resolved = {
@@ -67,12 +79,39 @@ class Site:
         """Coordinator directories. Only the native workers own checkouts."""
         return {key: self.output_root / name for key, name in self.paths.items() if key != "source_root"}
 
-    def selected(self, host_id: str | None = None) -> tuple[Host, ...]:
-        if host_id is None:
-            return tuple(self.hosts.values())
-        if host_id not in self.hosts:
-            raise ValueError(f"unknown host ID {host_id}")
-        return (self.hosts[host_id],)
+    def selected(self, host_id: str | list[str] | None = None) -> tuple[Host, ...]:
+        names = list(self.hosts) if host_id is None else [host_id] if isinstance(host_id, str) else host_id
+        if not names:
+            raise ValueError("Select at least one host")
+        if len(names) != len(set(names)):
+            raise ValueError("Each host may be selected only once")
+        for name in names:
+            if name not in self.hosts:
+                raise ValueError(f"unknown host ID {name}")
+        return tuple(self.hosts[name] for name in names)
+
+
+def ssh_target(raw, host_id):
+    """Support aliases, DNS names and literal IPs. Never pass an SSH option as a host."""
+    alias = clean_text(raw.get("ssh"), f"hosts.{host_id}.ssh")
+    user = raw.get("user", "")
+    if "@" in alias:
+        if user or alias.startswith("@"):
+            raise ValueError(f"invalid login in hosts.{host_id}.ssh")
+        user, alias = alias.split("@", 1)
+    if not isinstance(user, str) or (user and not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,63}", user)):
+        raise ValueError(f"invalid hosts.{host_id}.user")
+    if ":" in alias:
+        try:
+            alias = str(ipaddress.IPv6Address(alias))
+        except ValueError as error:
+            raise ValueError(f"invalid hosts.{host_id}.ssh") from error
+        if "%" in alias:
+            raise ValueError(f"invalid hosts.{host_id}.ssh")
+    elif not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.+-]{0,252}", alias):
+        raise ValueError(f"invalid hosts.{host_id}.ssh")
+    port = positive_integer(raw["port"], f"hosts.{host_id}.port", 65535) if "port" in raw else None
+    return alias, user, port
 
 
 def table(value, label):
@@ -199,6 +238,11 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
+    return parse_site(path, data, package_qa=package_qa)
+
+
+def parse_site(path, data, *, package_qa=False):
+    """Validate an inventory in memory before publishing it or contacting a machine."""
     known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot",
                         "keep_builds", "keep_test_rounds", "setup_owner", "setup_openbsd_memory_maps", "gnupg"}, "site")
     maps = data.get("setup_openbsd_memory_maps", False)
@@ -211,7 +255,7 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     if "setup_owner" in data and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", clean_text(owner, "setup_owner")):
         raise ValueError("setup_owner must be a login name")
     paths = shared_layout(data.get("paths", {}))
-    parallel = positive_integer(data.get("parallel_hosts"), "parallel_hosts", 11)
+    parallel = positive_integer(data.get("parallel_hosts", 11), "parallel_hosts", 64)
     output = local_path(data.get("output_root"), path.parent, "output_root")
     defaults = data.get("defaults", {})
     if output == Path("/"):
@@ -219,19 +263,21 @@ def load_site(path: Path, *, package_qa=False) -> Site:
     known_fields(defaults, {"output_root", "build_jobs", "tools"}, "defaults")
     default_tools = tools_table(defaults.get("tools", {}), "defaults.tools")
     raw_hosts = table(data.get("hosts"), "hosts")
-    if set(raw_hosts) != set(HOST_IDS):
-        raise ValueError(f"hosts must contain exactly {', '.join(HOST_IDS)}")
     hosts = {}
     aliases = set()
-    for host_id in HOST_IDS:
-        raw = raw_hosts[host_id]
+    for host_id, raw in raw_hosts.items():
+        if (not isinstance(host_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", host_id)
+                or host_id == "coordinator"):
+            raise ValueError("Use a lowercase host ID with letters, digits, hyphens or underscores")
         known_fields(raw, HOST_FIELDS, f"hosts.{host_id}")
-        alias = raw.get("ssh")
-        if not isinstance(alias, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@+-]*", alias):
-            raise ValueError(f"invalid hosts.{host_id}.ssh")
-        if alias in aliases:
+        platform = raw.get("platform", host_id)
+        if platform not in HOST_IDS:
+            raise ValueError(f"unknown platform for {host_id}")
+        alias, user, port = ssh_target(raw, host_id)
+        target = (alias.casefold(), port or 22)
+        if target in aliases:
             raise ValueError(f"duplicate SSH alias {alias}")
-        aliases.add(alias)
+        aliases.add(target)
         merged = dict(defaults, **raw)
         base = remote_path(merged.get("output_root"), f"hosts.{host_id}.output_root")
         roots = {key: str(PurePosixPath(base) / name) for key, name in paths.items()
@@ -241,9 +287,9 @@ def load_site(path: Path, *, package_qa=False) -> Site:
             raise ValueError(f"invalid hosts.{host_id}.test_in_home")
         validate_roots(roots, host_id)
         tools = dict(default_tools, **tools_table(raw.get("tools", {}), f"hosts.{host_id}.tools"))
-        jobs = 1 if package_qa else positive_integer(merged.get("build_jobs"), f"hosts.{host_id}.build_jobs")
+        jobs = 1 if package_qa else positive_integer(merged.get("build_jobs", 2), f"hosts.{host_id}.build_jobs")
         reboot = raw.get("allow_reboot", False)
-        if type(reboot) is not bool or (host_id == "macos" and reboot):
+        if type(reboot) is not bool or (platform == "macos" and reboot):
             raise ValueError(f"invalid hosts.{host_id}.allow_reboot")
         stress = raw.get("allow_hardware_stress_tests", False)
         if type(stress) is not bool:
@@ -252,7 +298,8 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         if type(physical) is not bool:
             raise ValueError(f"invalid hosts.{host_id}.allow_physical_device_tests")
         devices = device_list(raw.get("devices", []), f"hosts.{host_id}.devices")
-        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical, package_qa and in_home)
+        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical, package_qa and in_home,
+                              platform, user, port)
     fixture = output / paths["fixture_cache"]
     baseline = None
     if "baseline_snapshot" in data:

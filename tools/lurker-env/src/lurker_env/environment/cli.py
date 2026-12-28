@@ -49,7 +49,7 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
     def diagnose(host):
         if host.id in errors:
             return {"status": "blocked", "reason": errors[host.id]}
-        profile = load_profile(host.id, site.path.parent)
+        profile = load_profile(host.profile_id, site.path.parent)
         identity = identities[host.id]
         transport = SSH(host)
         tools = {}
@@ -57,7 +57,7 @@ def inspect(site, selected, identities, errors, *, command="inspect", as_json=Tr
             if console.active():
                 console.active().progress(host.id, "Checking installed tools and host requirements")
             host_lock = availability(transport, identity)
-            if host.id == "macos":
+            if host.profile_id == "macos":
                 tools["homebrew"] = homebrew_bootstrap.inspect(transport)
                 tools["xcode"] = xcode_bootstrap.inspect(transport)
             # Invoking Apple's Python stub can open an installation dialog.
@@ -182,7 +182,7 @@ def run_host(site, host, identity, profile, directory, manifest):
                     if console.active():
                         console.active().progress(host.id, "Installing dependencies")
                         console.active().watch(host.id, local / "ansible.log")
-                    if host.id == "macos":
+                    if host.profile_id == "macos":
                         changes = xcode_bootstrap.prepare(transport, identity, local / "xcode-bootstrap.json")
                     ansible.install(site, host, roots, manifest, local)
                 tools = resolve(transport)
@@ -210,7 +210,7 @@ def run_host(site, host, identity, profile, directory, manifest):
                 "inventory_sha256": site.sha256, "source": manifest.get("source"), "bundle_path": bundle_path,
                 "bootstrap_changes": changes, "reserve_bytes": 2 * 1024**3,
             }
-            if host.id == "openbsd":
+            if host.profile_id == "openbsd":
                 request["setup_openbsd_memory_maps"] = site.setup_openbsd_memory_maps
             atomic_json(request_file, request)
         if console.active():
@@ -273,7 +273,7 @@ def run(args, site, selected, identities, errors):
     for host in selected:
         if host.id in errors:
             continue
-        profiles[host.id] = load_profile(host.id, site.path.parent)
+        profiles[host.id] = load_profile(host.profile_id, site.path.parent)
         try:
             check_release(profiles[host.id], identities[host.id])
         except ValueError as error:
@@ -385,7 +385,10 @@ def main(argv=None):
     for name in ("doctor", "inspect", "apply", "verify", "recover", "reboot"):
         command = commands.add_parser(name)
         add_site_argument(command)
-        command.add_argument("--host", required=name in ("recover", "reboot"))
+        if name in ("recover", "reboot"):
+            command.add_argument("--host", required=True)
+        else:
+            command.add_argument("--host", action="append", help="host ID, repeat to select several (default all)")
         if name == "doctor":
             command.add_argument("--json", action="store_true", help="print the full checklist as JSON")
         if name in ("apply", "verify", "reboot"):

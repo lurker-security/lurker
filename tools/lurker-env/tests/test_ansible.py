@@ -20,27 +20,42 @@ class AnsibleTests(unittest.TestCase):
         self.host = self.site.hosts["debian"]
         self.manifest = {"action": "apply", "operation": "setup", "tokens": {"debian": "a" * 32}, "upgrade": True}
 
-        for name in ("conf/ansible.cfg", "src/ansible/packages.yml"):
-            path = self.root / name
-            path.parent.mkdir(exist_ok=True, parents=True)
-            path.touch()
-        self.inventory = self.root / "conf/inventory.yml"
+        self.site.path.parent.mkdir()
+        self.inventory = self.site.path.with_name("inventory.yml")
 
-    def test_empty_or_ambiguous_target_does_not_launch_the_playbook(self):
-        for hosts in ({}, {"first": {}, "second": {}}):
-            self.inventory.write_text(json.dumps({"lurker": {"children": {"debian": {"hosts": hosts}}}}))
-            with patch.object(ansible.subprocess, "run") as run, self.assertRaisesRegex(ValueError, "one host"):
-                ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
-            run.assert_not_called()
+    def test_generated_inventory_uses_only_the_selected_machine_and_platform(self):
+        from lurker_env.common.inventory import HOST_IDS
+
+        for platform in HOST_IDS:
+            with self.subTest(platform=platform):
+                host = replace(self.site.hosts[platform], id="second", user="tester", port=2222)
+                inventory = ansible.inventory_for(host)["lurker"]["children"]
+                self.assertEqual(list(inventory), [platform])
+                self.assertEqual(list(inventory[platform]["hosts"]), ["env_target"])
+                target = inventory[platform]["hosts"]["env_target"]
+                self.assertEqual(target["ansible_host"], host.ssh)
+                self.assertEqual(target["ansible_user"], "tester")
+                self.assertEqual(target["ansible_port"], 2222)
+                self.assertTrue(target["ansible_python_interpreter"])
+
+    def test_standalone_inventory_cannot_redirect_an_env_installation(self):
+        self.inventory.write_text("unrelated: {hosts: {another: {}}}")
+        with patch.object(ansible.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+            ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
+        self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(self.root / "ansible.cfg"))
+        self.assertEqual(json.loads((self.root / "target.yml").read_text()), ansible.inventory_for(self.host))
+        self.assertEqual((self.root / "target.yml").stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(str(self.inventory), run.call_args.args[0])
 
     def test_selected_host_private_inventory_and_upgrade(self):
-        self.inventory.write_bytes((Path(__file__).resolve().parents[1] / "conf/inventory.example.yml").read_bytes())
+        self.site.path.with_name("ansible.cfg").touch()
         with patch.object(ansible.subprocess, "run") as run:
             run.return_value.returncode = 0
             ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
         args = run.call_args.args[0]
-        self.assertEqual(args[:6], ["ansible-playbook", "-i", str(self.root / "conf/inventory.yml"),
-                                    str(self.root / "src/ansible/packages.yml"), "--limit", "debian"])
+        self.assertEqual(args[:6], ["ansible-playbook", "-i", str(self.root / "target.yml"),
+                                    str(Path(__file__).resolve().parents[1] / "src/ansible/packages.yml"),
+                                    "--limit", "env_target"])
         self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(self.root / "conf/ansible.cfg"))
         self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_SSH_USETTY"], "false")
         self.assertEqual(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
@@ -57,7 +72,7 @@ class AnsibleTests(unittest.TestCase):
         self.assertNotIn("a" * 32, str(args))
 
     def test_package_failure_reports_the_task_and_actual_error(self):
-        self.inventory.write_bytes((Path(__file__).resolve().parents[1] / "conf/inventory.example.yml").read_bytes())
+        self.site.path.with_name("ansible.cfg").touch()
 
         def failed(*args, **kwargs):
             kwargs["stdout"].write('TASK [Install native packages]\nfatal: [debian-01]: FAILED! => {"msg":"Package example-package was not found"}\n')

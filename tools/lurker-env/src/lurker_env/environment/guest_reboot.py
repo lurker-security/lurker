@@ -33,7 +33,7 @@ def run(site, host, identity, *, expected_release=None, resume=None, timeout=300
             raise ValueError("guest reboot resume kernel differs from the original operation")
         before = Identity(**manifest["before"])
     else:
-        check_release(target_profile(host.id), identity)
+        check_release(target_profile(host.profile_id), identity)
         transport.shell(PREFLIGHT, [identity.system, expected_release, identity.sudo])
         native_probe = capture(transport, host, identity)
         operation = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]

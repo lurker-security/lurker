@@ -97,7 +97,7 @@ class GuestRebootTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             site, host, before = self.fixture(temporary)
             for target, identity in ((replace(host, allow_reboot=False), before),
-                                     (replace(host, id="macos"), replace(before, system="Darwin"))):
+                                     (replace(host, platform="macos"), replace(before, system="Darwin"))):
                 with self.subTest(target=target.id), patch("lurker_env.environment.guest_reboot.SSH") as ssh:
                     with self.assertRaisesRegex(ValueError, "assigned disposable guest"):
                         run(site, target, identity, expected_release="7.3.7")
@@ -168,9 +168,9 @@ class GuestRebootTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             _, linux_host, linux = self.fixture(temporary)
             freebsd = replace(linux, host_id='freebsd', system='FreeBSD', release='15.1-RELEASE')
-            native = [(linux_host, linux), (replace(linux_host, id='freebsd'), freebsd)]
+            native = [(linux_host, linux), (replace(linux_host, id='example', platform='freebsd'), freebsd)]
             for host_id, system in (('netbsd', 'NetBSD'), ('openbsd', 'OpenBSD'), ('dragonflybsd', 'DragonFly')):
-                native.append((replace(linux_host, id=host_id), replace(linux, host_id=host_id, system=system)))
+                native.append((replace(linux_host, id='example', platform=host_id), replace(linux, host_id=host_id, system=system)))
             for host, before in native:
                 with self.subTest(system=before.system):
                     request_script, confirm_script = HANDOFF_SCRIPTS[before.system]

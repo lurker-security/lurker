@@ -59,7 +59,7 @@ class CheckProgress(list):
 
 
 def execute(request, job):
-    host = Host(**request["host"])
+    host = Host(**request["host"]).native()
     raw = subprocess.check_output(["/bin/sh", "-c", IDENTITY_PROBE])
     identity = parse_identity(host, raw)
     if identity.record() != request["identity"]:

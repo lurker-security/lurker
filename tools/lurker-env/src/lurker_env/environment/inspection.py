@@ -22,7 +22,7 @@ def inspect_native(host, identity, profile, bootstrap, scratch):
     selected = select_tools(profile, host.tools)
     if bootstrap:
         selected.update({name: bootstrap[name] for name in ("python", "git") if bootstrap[name]})
-    native = replace(host, tools=selected)
+    native = replace(host.native(), tools=selected)
     os.environ["PATH"] = tool_environment(native, profile)["PATH"]
     lock, missing = observe(profile)
     installed, optional = lock["packages"], lock["optional_packages"]

@@ -30,10 +30,10 @@ Each dispatched worker uses the files frozen for its operation.
 Copy `tools/lurker-env/conf/site.toml.example` to `tools/lurker-env/conf/site.toml`. Git ignores the private copy.
 The scripts use the site file in their checkout from any directory.
 To select a different file, pass `--config /path/to/checkout/tools/lurker-env/conf/site.toml`.
-Keep the [platform package lists](../../tools/lurker-env/conf/group_vars/) beside the site file.
+Env uses the [platform package lists](../../tools/lurker-env/conf/group_vars/) unless a site supplies its own `group_vars/`.
 For Apply, [configure Ansible](../../tools/lurker-env/src/ansible/README.md) in the same tools checkout.
 Follow the [inventory contract](INVENTORY.md).
-Include all eleven host IDs, even when you select one host for an operation.
+Include the hosts you manage. Give each named host a supported platform.
 Set the SSH aliases, remote roots, tool paths, and build concurrency for your site.
 
 For each host, provide the assigned OS and architecture, a POSIX shell, verified SSH access,
@@ -53,8 +53,8 @@ outside Git. Never assign a shared system disk as scratch storage.
 ./tools/lurker-env/lurker_env.py apply --repo /absolute/lurker --commit HEAD
 ```
 
-Use `--host debian`, or another host ID, to select one host. Without this
-option the tool selects all eleven hosts. Doctor contacts only the selected
+Use `--host debian` to select one host or repeat `--host` to select several.
+Omit the option to select all configured hosts. Doctor contacts only the selected
 hosts. Apply checks the full inventory for duplicate machines before changes.
 
 ### Check the host

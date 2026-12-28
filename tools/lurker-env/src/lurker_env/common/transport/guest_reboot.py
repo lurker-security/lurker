@@ -189,7 +189,7 @@ def owner_record(identity, token, operation):
 
 
 def require_reboot_assignment(host):
-    if host.id == "macos" or host.allow_reboot is not True:
+    if host.profile_id == "macos" or host.allow_reboot is not True:
         raise ValueError("guest reboot requires an assigned disposable guest; macOS is excluded")
 
 
@@ -208,7 +208,7 @@ def launch_locked_reboot(transport, host, before, lock, owner, native_probe, job
     expected = owner_record(before, owner["token"], owner["operation"])
     if handoff:
         expected["boot"] = owner["boot"]
-    if before.host_id != host.id or before.system == "Darwin" or owner != expected or lock.inspect() != owner:
+    if before.host_id != host.profile_id or before.system == "Darwin" or owner != expected or lock.inspect() != owner:
         raise ValueError("the assigned guest no longer holds the original operation lock")
     arguments = [before.sudo, native_probe, owner["token"], json.dumps(owner, sort_keys=True)]
     script = REBOOT
@@ -223,7 +223,7 @@ def launch_locked_reboot(transport, host, before, lock, owner, native_probe, job
 
 def confirm_locked_handoff(transport, host, before, lock, owner, after):
     require_reboot_assignment(host)
-    if (before.system not in HANDOFF_SCRIPTS or not same_machine(before, after) or before.host_id != host.id
+    if (before.system not in HANDOFF_SCRIPTS or not same_machine(before, after) or before.host_id != host.profile_id
             or before.boot == after.boot or before.release != after.release
             or owner != owner_record(before, owner["token"], owner["operation"]) | {"boot": owner["boot"]}
             or lock.inspect() != owner):
