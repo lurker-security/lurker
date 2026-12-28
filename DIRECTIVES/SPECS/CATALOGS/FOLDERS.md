@@ -67,9 +67,15 @@ takes no size, alternate cipher or replacement flag.
   from this native integration.
 - NetBSD CryFS runs as the login user with packaged ReFUSE API 29 and puffs.
   Before creation or mount, Lurker checks puffs access ABI 1, ReFUSE access
-  policy 2, native user mounts and scoped device access. The CLI and desktop
-  report all missing mount permissions together. The installer and applications
-  leave device permissions, groups and the system mount policy unchanged. See
+  policy 2, CryFS sync version 1, native user mounts and scoped device access.
+  Private ReFUSE forwards file and directory sync requests to CryFS with the
+  open node's current path and handle. A shared handle stays live through
+  the last close. Sync errors reach the caller. Whole-filesystem sync and
+  CGD exFAT keep their existing behavior. Crash persistence requires separate
+  [native qualification](../../TEST_SUITES/platforms/NETBSD.md#r03-cryfs-sync).
+  The CLI and desktop report missing mount permissions together.
+  The installer and applications leave device permissions, groups and the
+  system mount policy unchanged. See
   [NetBSD CryFS access](../../../docs/usage.md#netbsd-cryfs-access)
   and [CGD filesystem requirements](FILESYSTEMS.md#netbsd).
   Native fsid and process birth identities govern

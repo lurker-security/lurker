@@ -59,6 +59,15 @@ its own socket pair and releases parent directories on close. Package
 dependencies include `fuse-exfat`, `fuse-ntfs-3g` and `ntfsprogs`.
 See [host settings](../../ENVIRONMENT_SETUP/native/netbsd/README.md).
 
+Base ReFUSE omits the puffs node sync callback. Build applies
+[the CryFS adapter](../../../lurker/native/netbsd/cryfs-sync.patch)
+after the access patch and verifies both sets of output hashes. The
+[callback control](../../../lurker/native/netbsd/cryfs-sync-control.c)
+runs without mounting anything. It checks file and directory dispatch,
+access, shared handles, error returns and exFAT isolation. Staging requires
+the sync marker, patch and final source hashes. The diagnostic LKL build
+uses its own bridge.
+
 The optional HAMMER2 builder verifies the target GENERIC kernel ABI,
 architecture, NetBSD source sets and upstream archive. Build the module
 and tools as an ordinary user. Ship the [package and source](../BUILD.md#select-release-inputs)
