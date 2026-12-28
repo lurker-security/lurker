@@ -95,12 +95,13 @@ def guard_owner(owner, *, allow_confirmed_reboot=False, recovery_boot=None):
 
 
 def administrator_python():
-    from pathlib import Path
+    """Resolve the package alias inside the protected native bin directory."""
     import re
-    from .openbsd_configuration import native_python
-
-    selected = Path(native_python())
+    directory = root_path('/usr/local/bin', directory=True)
+    selected = (directory / 'python3').resolve(strict=True)
     match = re.fullmatch(r'python3\.([0-9]+)', selected.name)
-    if not match or int(match[1]) < 11 or not selected.stat().st_mode & 0o111:
+    if selected.parent != directory or not match or int(match[1]) < 11:
+        raise ValueError('unexpected OpenBSD Python alias')
+    if not root_path(selected, single=True).stat().st_mode & 0o111:
         raise ValueError('OpenBSD native administrator Python is unavailable')
     return str(selected)
