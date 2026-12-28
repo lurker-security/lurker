@@ -174,7 +174,7 @@ class BuildFiles(Popup):
             if selected:
                 self.files[name] = selected
                 self.folder = selected.parent
-                self.populate()
+                self.call_after_refresh(self.populate)
             self.query_one(Table).focus()
 
         self.app.push_screen(PackagePath(host, suffix, path.parent if path else self.folder, path), save)
