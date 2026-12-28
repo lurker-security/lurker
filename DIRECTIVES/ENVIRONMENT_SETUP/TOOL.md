@@ -4,6 +4,9 @@ Use `./tools/lurker-env/lurker_env.py` from the independent Python project at `t
 The tool does not import the Lurker Cargo workspace. The tool revision and the
 product revision can be different.
 
+The [command center](COMMAND_CENTER.md) shares a persistent job queue across
+the CLI, TUI and browser. The foreground commands below run synchronously.
+
 ## Prepare the coordinator
 
 Use the operator account, SSH access and private workspace in the
