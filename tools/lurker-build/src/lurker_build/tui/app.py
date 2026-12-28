@@ -35,7 +35,7 @@ class BuildApp(App):
         ("q", "quit", "Quit"),
         Binding("delete", "remove", "Remove", show=False),
         Binding("ctrl+r", "reload", "Refresh", show=False),
-        Binding("shift+b", "single", "Run host", show=False),
+        Binding("shift+b,B", "single", "Run host", show=False),
     ]
 
     def __init__(self, center):

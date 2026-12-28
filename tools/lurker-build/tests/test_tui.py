@@ -96,6 +96,14 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
             self.center.start.assert_called_with(["fedora"], "release", "validate", expected=version)
             self.assertEqual(self.center.start.call_count, 3)
 
+    async def test_terminal_uppercase_b_launches_highlighted_host_only(self):
+        self.add()
+        version = self.center.snapshot()["config_version"]
+        async with self.app.run_test() as pilot:
+            await pilot.press("h", "space", "down", "B")
+            await pilot.pause()
+            self.center.start.assert_called_once_with(["ubuntu"], "HEAD", "build", expected=version)
+
     async def test_theme_shortcut_and_all_palettes_persist(self):
         async with self.app.run_test() as pilot:
             await pilot.press("t")
@@ -172,6 +180,6 @@ class TerminalTests(unittest.IsolatedAsyncioTestCase):
         async with self.app.run_test() as pilot:
             await pilot.click("#revision")
             self.app.query_one("#revision", Input).value = ""
-            await pilot.press("b", "a", "e", "h", "j", "q")
-            self.assertEqual(self.app.query_one("#revision", Input).value, "baehjq")
+            await pilot.press("b", "B", "a", "e", "h", "j", "q")
+            self.assertEqual(self.app.query_one("#revision", Input).value, "bBaehjq")
             self.center.start.assert_not_called()
