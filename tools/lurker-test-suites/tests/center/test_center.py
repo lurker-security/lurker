@@ -83,6 +83,14 @@ def test_duplicate_native_targets_are_isolated(center, lab):
     assert Run(lab, mirror["round"]).request["jobs"]["mirror"]["ssh"] == "mirror"
 
 
+def test_retry_explains_when_cleanup_keeps_a_failed_host_reserved(center, run):
+    finished = {"debian": {"status": "failed", "recovery_required": True}, "ubuntu": {"status": "passed"}}
+    atomic_json(run.directory / "finished.json", {"revision": 1, "jobs": finished})
+    atomic_json(run.directory / "debian-cases.json", [])
+    with pytest.raises(ValueError, match="Cannot retry.*cleanup.*debian"):
+        center.control(run.id + ".debian", "retry")
+
+
 def test_failed_retry_preserves_one_hosts_exact_assignments_and_original_history(center, run):
     finished = {"revision": 1, "jobs": {"debian": {"status": "failed"}, "ubuntu": {"status": "passed"}}}
     atomic_json(run.directory / "finished.json", finished)

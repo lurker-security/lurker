@@ -311,6 +311,10 @@ class Center:
             run, name = resolve(site, job_id)
             job = decorate(run, run.detail(name))
             if action not in job["actions"]:
+                if action == "retry" and job.get("recovery_required"):
+                    raise ValueError(
+                        f"Cannot retry until native cleanup is verified on {name}. Check the job report."
+                    )
                 raise ValueError(f"Cannot {action} a {job['status']} job.")
             if action == "retry":
                 previous = run.request["jobs"][name]
