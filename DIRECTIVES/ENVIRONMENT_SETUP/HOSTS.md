@@ -85,7 +85,7 @@ for packages, including `patch`. Setup selects `/usr/pkg/bin/gpatch` as `patch`.
 For Linux unprivileged VeraCrypt, prepare [the filesystem helper](native/linux-userspace/HOST_FILESYSTEM.md) for packaging.
 Install the native PC/SC development headers and `libpcsclite` pkg-config metadata for these builds.
 Use `pcsclite` on Arch, `libpcsclite-dev` on Debian and Ubuntu, `pcsc-lite-devel` on Fedora and openSUSE,
-and `sys-apps/pcsc-lite` on Gentoo. List these packages in the [platform files](../../tools/lurker-env/conf/group_vars/).
+and `sys-apps/pcsc-lite` on Gentoo. List these packages in the [platform files](../../tools/lurker-env/ansible/inventory/group_vars/).
 For DragonFly and OpenBSD, use the supported system Rust toolchain. Honor site tool paths on every target.
 Doctor, Setup and Build share the login account's uv and rustup installations.
 Build keeps Cargo dependencies and uv downloads in the workspace.

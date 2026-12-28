@@ -105,10 +105,10 @@ against the new configuration directory, review SSH aliases and compare
 `test-modules.toml` and any local package lists. Build and QA keep their own
 `tools/conf/` settings. Env never imports private settings automatically.
 
-[Lurker Ansible](src/ansible/README.md) runs independently with its own
-`conf/ansible.cfg` and `conf/inventory.yml`. Env generates a private one-host
+[Lurker Ansible](ansible/README.md) runs independently with its own
+`ansible/ansible.cfg` and `ansible/inventory/hosts.yml`. Env generates a private one-host
 inventory from `site.toml` for each job. Both entry points use the same
-`src/ansible/packages.yml` and platform package lists.
+`ansible/playbooks/packages.yml` and [platform package lists](ansible/inventory/group_vars/).
 
 ## Development
 
@@ -120,7 +120,7 @@ prerequisites and standalone utilities live in `src/builders/` and
 The default test suite uses disposable fixtures for the managed SSH flows.
 
 ```sh
-python -m pytest -q tools/lurker-env/tests
+python -m pytest -q tools/lurker-env/tests tools/lurker-env/ansible/tests
 npm --prefix tools/lurker-env/src/web run check
 npm --prefix tools/lurker-env/src/web test
 ```

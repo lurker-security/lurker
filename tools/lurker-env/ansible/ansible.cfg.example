@@ -1,5 +1,5 @@
 [defaults]
-inventory = ./inventory.yml
+inventory = ./inventory/hosts.yml
 host_key_checking = True
 local_tmp = /srv/build/lurker/workspace/tmp/ansible/local
 

@@ -45,7 +45,7 @@ VM configuration and storage capacity to the administrator.
 | Use | What the administrator must provide |
 | --- | --- |
 | Run the scripts | Provide Unix, Git, uv and Python 3.11 or later. [Prepare the coordinator](TOOL.md#prepare-the-coordinator) with the checkout and the dependencies for [Env](../../tools/lurker-env/pyproject.toml), [Build](../../tools/lurker-build/pyproject.toml) or [Test Suites](../../tools/lurker-test-suites/pyproject.toml). |
-| Install or upgrade host packages | Provide `ansible-playbook` and the `community.general` collection. [Standalone Ansible](../../tools/lurker-env/src/ansible/README.md) uses a separate inventory. Env derives playbook targets from its site file. |
+| Install or upgrade host packages | Provide `ansible-playbook` and the `community.general` collection. [Standalone Ansible](../../tools/lurker-env/ansible/README.md) uses a separate inventory. Env derives playbook targets from its site file. |
 | Send a source revision | Supply the selected product commit for Setup operations that provide a clone and for Build. [QA](../TEST_SUITES/SCOPE.md#independent-tools) uses Git on the coordinator to identify the suite. It requires no product source on the test hosts. |
 | Connect to the targets | Install the OpenSSH client. Provide a network route, SSH alias, verified server key, and credentials for each of the eleven hosts. Login must work without a prompt. Each remote login must be a non-root account with passwordless sudo to root. |
 | Keep test times correct | Synchronize the clocks of the coordinator and targets. Before a new test run takes the host lock, it checks the target clock over SSH. If the difference is more than 60 seconds, correct the clocks and run the command again. |

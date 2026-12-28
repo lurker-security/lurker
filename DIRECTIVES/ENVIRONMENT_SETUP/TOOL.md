@@ -21,7 +21,7 @@ uv sync --project tools/lurker-env --locked --extra ansible
 
 Activate the environment in each shell or use direnv. Omit the Ansible
 extra if a suitable `ansible-playbook` already exists on `PATH` or you only
-run Doctor. The [independent playbook](../../tools/lurker-env/src/ansible/README.md)
+run Doctor. The [independent playbook](../../tools/lurker-env/ansible/README.md)
 uses its own inventory when invoked directly.
 
 Commit the tool sources before dispatch. The coordinator records the Git
@@ -34,7 +34,7 @@ Add a host in the command center or copy `tools/lurker-env/conf/site.toml.exampl
 to `tools/lurker-env/conf/site.toml`. Git ignores the private copy.
 The scripts use the site file in their checkout from any directory.
 To select a different file, pass `--config /path/to/checkout/tools/lurker-env/conf/site.toml`.
-Env uses the [platform package lists](../../tools/lurker-env/conf/group_vars/) unless a site supplies its own `group_vars/`.
+Env uses the [platform package lists](../../tools/lurker-env/ansible/inventory/group_vars/) unless a site supplies its own `group_vars/`.
 For Ansible and Apply, Env creates a one-host inventory for each selected target.
 Follow the [inventory contract](INVENTORY.md).
 Include the hosts you manage. Give each named host a supported platform.
@@ -108,10 +108,10 @@ covers the playbook only. Use Doctor to check all prerequisites.
 
 ### Apply missing requirements
 
-Apply checks the live host, takes its lock and runs the [Ansible playbook](../../tools/lurker-env/src/ansible/packages.yml)
+Apply checks the live host, takes its lock and runs the [Ansible playbook](../../tools/lurker-env/ansible/playbooks/packages.yml)
 for the selected platform. It needs no saved Doctor report. By default, install
 missing dependencies and upgrade those below their minimums. With `--upgrade`,
-upgrade all native repository packages first. Both [modes](../../tools/lurker-env/src/ansible/README.md#run-directly)
+upgrade all native repository packages first. Both [modes](../../tools/lurker-env/ansible/README.md#run-directly)
 stay on the targeted stable OS release and leave a current installation unchanged.
 
 The coordinator logs the playbook under `hosts/HOST_ID/ansible.log` in the

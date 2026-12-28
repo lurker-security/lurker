@@ -38,7 +38,7 @@ locate related jobs. A failed host does not stop the other jobs.
 Ansible and setup check the full inventory for duplicate machines before
 changing the selected hosts. Unselected hosts can receive identity probes.
 Each job uses one private Ansible target derived from the SSH settings.
-Standalone [Lurker Ansible](../../tools/lurker-env/src/ansible/README.md)
+Standalone [Lurker Ansible](../../tools/lurker-env/ansible/README.md)
 retains its own inventory. The upgrade option applies to Ansible and setup.
 It requests all native package upgrades on the stable release.
 

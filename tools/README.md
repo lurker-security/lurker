@@ -32,7 +32,7 @@ uv sync --locked --project tools/lurker-test-suites
 ```
 
 For a new environment, [prepare the coordinator](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md#prepare-the-coordinator).
-Package installation and environment setup need [Ansible](lurker-env/src/ansible/README.md).
+Package installation and environment setup need [Ansible](lurker-env/ansible/README.md).
 
 Edit [Env settings](lurker-env/conf/site.toml.example) in `tools/lurker-env/conf/site.toml`.
 Build uses `tools/lurker-build/conf/site.toml` and Test Suites use
@@ -72,7 +72,7 @@ Every run ends with a result for all selected hosts. See
 ./tools/lurker-env/lurker_env.py doctor --host debian --json
 ```
 
-Before the first Apply, [install Ansible](lurker-env/src/ansible/README.md). Apply runs the package
+Before the first Apply, [install Ansible](lurker-env/ansible/README.md). Apply runs the package
 playbook, applies host settings and prepares the development checkout. It preserves
 existing development changes.
 
@@ -82,7 +82,7 @@ existing development changes.
 
 Add `--host debian` to select Debian or `--upgrade` to upgrade all native
 repository packages before normal installation.
-For packages alone, [run Ansible directly](lurker-env/src/ansible/README.md#run-directly).
+For packages alone, [run Ansible directly](lurker-env/ansible/README.md#run-directly).
 
 [Setup guide](../DIRECTIVES/ENVIRONMENT_SETUP/TOOL.md) · [Host requirements](../DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md)
 

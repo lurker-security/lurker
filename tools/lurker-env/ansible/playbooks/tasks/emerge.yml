@@ -23,7 +23,7 @@
       - -I
       - -B
       - -c
-      - "{{ lookup('file', playbook_dir + '/../lurker_env/environment/portage_packages.py') }}"
+      - "{{ lookup('file', playbook_dir + '/../../src/lurker_env/environment/portage_packages.py') }}"
       - "{{ portage_use | combine(desktop_test_use if lurker_desktop_tests else {}) | to_json }}"
       - "{{ upgrade_packages | to_json }}"
   register: use_check

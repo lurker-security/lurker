@@ -3,9 +3,10 @@
 Keep Env settings in [tools/lurker-env/conf/](../../tools/lurker-env/conf/).
 Add hosts in the [command center](COMMAND_CENTER.md) or copy the
 [site example](../../tools/lurker-env/conf/site.toml.example) to `site.toml`.
-For standalone Ansible, copy the [inventory](../../tools/lurker-env/conf/inventory.example.yml)
-and [Ansible configuration](../../tools/lurker-env/conf/ansible.cfg.example) examples to
-`inventory.yml` and `ansible.cfg`. Git ignores these copies and private keys in `keys/`.
+For standalone Ansible, work in [tools/lurker-env/ansible/](../../tools/lurker-env/ansible/).
+Copy the [inventory example](../../tools/lurker-env/ansible/inventory/hosts.example.yml)
+to `inventory/hosts.yml` and the [configuration example](../../tools/lurker-env/ansible/ansible.cfg.example)
+to `ansible.cfg`. Git ignores both private copies and the `keys/` directory.
 
 The standalone Ansible inventory groups hosts by platform. Env generates a
 private inventory with one target from the selected site's connection settings.
@@ -181,9 +182,9 @@ Verify the native machine identity after login. Two aliases for one machine inva
 
 ## Setup recipes
 
-Each [platform YAML file](../../tools/lurker-env/conf/group_vars/) lists the packages for
+Each [platform YAML file](../../tools/lurker-env/ansible/inventory/group_vars/) lists the packages for
 that host by installer. `argo` lists packages also supplied by Argo and
-`additional` lists the rest. The [playbook](../../tools/lurker-env/src/ansible/README.md)
+`additional` lists the rest. The [playbook](../../tools/lurker-env/ansible/README.md)
 uses both lists. Optional ZFS packages require `-e with_optional=true`.
 
 [Target profiles](../../tools/lurker-env/src/lurker_env/environment/profiles/) specify OS releases,

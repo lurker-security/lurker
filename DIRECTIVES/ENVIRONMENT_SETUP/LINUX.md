@@ -54,7 +54,7 @@ so `jlink` can build the private Java runtime.
 
 On Gentoo, Ansible initializes missing Portage profiles with `emerge-webrsync`.
 Before an upgrade, it refreshes the repositories. It reads the effective
-[USE flags](../../tools/lurker-env/conf/group_vars/gentoo.yml) for each required package.
+[USE flags](../../tools/lurker-env/ansible/inventory/group_vars/gentoo.yml) for each required package.
 It adds only missing flags to `/etc/portage/package.use/zz-lurker-lab` or
 to the existing single `package.use` file. It stops for unavailable or masked
 flags. Doctor checks the installed packages through Portage.

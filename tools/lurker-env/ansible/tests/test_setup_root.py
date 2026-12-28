@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-PREPARE_ROOT = (Path(__file__).resolve().parents[1] / "src/ansible/files/workspace.sh").read_text()
+PREPARE_ROOT = (Path(__file__).resolve().parents[1] / "playbooks/files/workspace.sh").read_text()
 
 
 class SetupRootTests(unittest.TestCase):

@@ -6,7 +6,7 @@ import re
 from importlib.resources import files
 
 from lurker_env.common.assets import read_test_modules
-from lurker_env.common.inventory import HOST_IDS, default_site_path
+from lurker_env.common.inventory import HOST_IDS, ansible_root
 from lurker_env.common.records import json_bytes
 
 
@@ -26,7 +26,7 @@ def group_vars(host_id, conf=None):
     relative = "group_vars/" + host_id + ".yml"
     if conf and (conf / "group_vars").is_dir():
         return conf / relative
-    return default_site_path().parent / relative
+    return ansible_root() / "inventory" / relative
 
 
 def load_profile(host_id, conf=None):

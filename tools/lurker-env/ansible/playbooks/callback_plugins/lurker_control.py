@@ -17,7 +17,7 @@ class CallbackModule(CallbackBase):
         root = os.environ.get("LURKER_ENV_CONTROL")
         if not root:
             return
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
         try:
             from lurker_env.common.control import Aborted, Gate
         finally:

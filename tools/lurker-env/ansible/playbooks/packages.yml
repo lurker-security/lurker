@@ -15,8 +15,8 @@
     ansible_ssh_use_tty: false
     upgrade_packages: "{{ upgrade | default(false) | bool }}"
     lurker_desktop_tests: "{{ (lookup('file', playbook_dir + '/../../conf/test-modules.toml') | lurker_from_toml).desktop }}"
-    setup_inputs: "{{ lookup('file', playbook_dir + '/../lurker_env/common/dependencies/setup.json') | from_json }}"
-    target_profile: "{{ lookup('file', playbook_dir + '/../lurker_env/environment/profiles/' + platform + '.json') | from_json }}"
+    setup_inputs: "{{ lookup('file', playbook_dir + '/../../src/lurker_env/common/dependencies/setup.json') | from_json }}"
+    target_profile: "{{ lookup('file', playbook_dir + '/../../src/lurker_env/environment/profiles/' + platform + '.json') | from_json }}"
     package_minimums: "{{ target_profile.get('package_minimums', {}) }}"
     optional: "{{ optional_packages | default({'argo': [], 'additional': []}) }}"
     test_packages: "{{ desktop_test_packages | default([]) if lurker_desktop_tests else [] }}"

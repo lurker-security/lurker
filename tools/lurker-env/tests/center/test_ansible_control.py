@@ -17,7 +17,7 @@ from lurker_env.common.control import Gate
 def test_playbook_waits_for_ack_before_running_a_task(tmp_path, action, status):
     root = Path(__file__).resolve().parents[2]
     config = tmp_path / "ansible.cfg"
-    shutil.copyfile(root / "conf/ansible.cfg.example", config)
+    shutil.copyfile(root / "ansible/ansible.cfg.example", config)
     gate = Gate(tmp_path)
     gate.send("pause", 1)
     env = os.environ | {
@@ -34,8 +34,8 @@ def test_playbook_waits_for_ack_before_running_a_task(tmp_path, action, status):
             [
                 "ansible-playbook",
                 "-i",
-                str(root / "conf/inventory.example.yml"),
-                str(root / "src/ansible/packages.yml"),
+                str(root / "ansible/inventory/hosts.example.yml"),
+                str(root / "ansible/playbooks/packages.yml"),
                 "--tags",
                 "list",
                 "--limit",

@@ -8,6 +8,7 @@ import tomllib
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 HOST_IDS = (
     "archlinux", "debian", "ubuntu", "fedora", "opensuse", "gentoo",
     "freebsd", "netbsd", "openbsd", "dragonflybsd", "macos",
@@ -223,7 +224,11 @@ def shared_layout(config):
 
 
 def default_site_path() -> Path:
-    return Path(__file__).resolve().parents[3] / "conf/site.toml"
+    return PROJECT_ROOT / "conf/site.toml"
+
+
+def ansible_root() -> Path:
+    return PROJECT_ROOT / "ansible"
 
 
 def add_site_argument(parser):

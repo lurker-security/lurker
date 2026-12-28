@@ -54,7 +54,7 @@
   vars:
     cache: "{{ lab_cache }}"
     site: "{{ cache }}/macos-dmg-runtime/ansible/site-packages"
-    wheels: "{{ (lookup('file', playbook_dir + '/../lurker_env/common/macos_dmg_inputs.json') | from_json).packages }}"
+    wheels: "{{ (lookup('file', playbook_dir + '/../../src/lurker_env/common/macos_dmg_inputs.json') | from_json).packages }}"
   block:
     - name: Prepare the private package directory
       ansible.builtin.file:

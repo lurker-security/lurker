@@ -21,7 +21,6 @@ class AnsibleTests(unittest.TestCase):
         self.manifest = {"action": "apply", "operation": "setup", "tokens": {"debian": "a" * 32}, "upgrade": True}
 
         self.site.path.parent.mkdir()
-        self.inventory = self.site.path.with_name("inventory.yml")
 
     def test_generated_inventory_uses_only_the_selected_machine_and_platform(self):
         from lurker_env.common.inventory import HOST_IDS
@@ -39,13 +38,33 @@ class AnsibleTests(unittest.TestCase):
                 self.assertTrue(target["ansible_python_interpreter"])
 
     def test_standalone_inventory_cannot_redirect_an_env_installation(self):
-        self.inventory.write_text("unrelated: {hosts: {another: {}}}")
-        with patch.object(ansible.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+        modules = ansible.default_site_path().with_name("test-modules.toml")
+        (self.root / "conf/test-modules.toml").write_bytes(modules.read_bytes())
+        root = self.root / "ansible"
+        inventory = root / "inventory/hosts.yml"
+        inventory.parent.mkdir(parents=True)
+        inventory.write_text("unrelated: {hosts: {another: {}}}")
+        config = root / "ansible.cfg"
+        config.write_text("[defaults]\ninventory = ./inventory/hosts.yml\n")
+        for name in ("inventory/hosts.example.yml", "inventory/group_vars/debian.yml", "playbooks/packages.yml"):
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((ansible.ansible_root() / name).read_bytes())
+        with (patch("lurker_env.common.inventory.PROJECT_ROOT", self.root),
+              patch.object(ansible.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run):
             ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
-        self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(self.root / "ansible.cfg"))
+        self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(config))
+        self.assertIn("@" + str(root / "inventory/group_vars/debian.yml"), run.call_args.args[0])
         self.assertEqual(json.loads((self.root / "target.yml").read_text()), ansible.inventory_for(self.host))
         self.assertEqual((self.root / "target.yml").stat().st_mode & 0o777, 0o600)
-        self.assertNotIn(str(self.inventory), run.call_args.args[0])
+        self.assertNotIn(str(inventory), run.call_args.args[0])
+
+    def test_external_site_without_config_uses_bundled_defaults(self):
+        with patch.object(ansible.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+            ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
+        config = self.root / "ansible.cfg"
+        self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(config))
+        self.assertEqual(config.read_bytes(), (ansible.ansible_root() / "ansible.cfg.example").read_bytes())
 
     def test_selected_host_private_inventory_and_upgrade(self):
         self.site.path.with_name("ansible.cfg").touch()
@@ -54,7 +73,7 @@ class AnsibleTests(unittest.TestCase):
             ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
         args = run.call_args.args[0]
         self.assertEqual(args[:6], ["ansible-playbook", "-i", str(self.root / "target.yml"),
-                                    str(Path(__file__).resolve().parents[1] / "src/ansible/packages.yml"),
+                                    str(Path(__file__).resolve().parents[1] / "ansible/playbooks/packages.yml"),
                                     "--limit", "env_target"])
         self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_CONFIG"], str(self.root / "conf/ansible.cfg"))
         self.assertEqual(run.call_args.kwargs["env"]["ANSIBLE_SSH_USETTY"], "false")
@@ -83,37 +102,6 @@ class AnsibleTests(unittest.TestCase):
             ansible.install(self.site, self.host, self.host.roots, self.manifest, self.root)
         self.assertIn("Install native packages", str(error.exception))
         self.assertIn("ansible.log", str(error.exception))
-
-    def test_raw_bootstrap_prepares_private_directories_before_module_transfer(self):
-        import os
-        import shlex
-
-        import yaml
-        from jinja2 import Environment
-
-        source = Path(__file__).resolve().parents[1] / "src/ansible"
-        tasks = yaml.safe_load((source / "tasks/bootstrap.yml").read_text())
-        raw = [item["ansible.builtin.raw"] for item in tasks if "ansible.builtin.raw" in item]
-        template = Environment()
-        template.filters.update(quote=shlex.quote, ternary=lambda check, a, b: a if check else b)
-        workspace = self.root / "test area"
-        values = dict(lab_workspace=str(workspace), login_home=str(self.root), ansible_check_mode=False,
-                      lookup=lambda kind, name: (source / "files" / name).read_text(),
-                      lab_tmp=str(workspace / "tmp"), lab_tools=str(workspace / "tools"),
-                      lab_cache=str(workspace / "cache"), lab_results=str(workspace / "results"),
-                      ansible_remote_tmp=str(workspace / "tmp/ansible"))
-        def run(script):
-            return subprocess.run(["/bin/sh", "-c", template.from_string(script).render(values)],
-                                  env={"SUDO_UID": str(os.getuid()), "PATH": "/usr/bin:/bin"},
-                                  capture_output=True, text=True, check=True)
-        run(raw[1])
-        run(raw[2])
-        self.assertEqual((workspace / "tmp/ansible").stat().st_mode & 0o777, 0o700)
-        self.assertFalse(run(raw[2]).stdout)
-        (workspace / "tmp/ansible").rmdir()
-        (workspace / "tmp/ansible").symlink_to(self.root)
-        with self.assertRaises(subprocess.CalledProcessError):
-            run(raw[2])
 
     def test_playbook_failure_stops_before_worker_transfer_and_releases_lock(self):
         lock = Mock()
