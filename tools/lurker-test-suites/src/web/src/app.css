@@ -417,8 +417,23 @@ progress {
 .passed progress {
   --fill: var(--success);
 }
-.attention progress {
+.failed progress {
   --fill: var(--danger);
+}
+.incomplete progress,
+.interrupted progress,
+.paused progress,
+.pausing progress {
+  --fill: var(--warning);
+}
+.aborted progress {
+  --fill: var(--muted);
+}
+.host-outcome small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
 }
 progress::-webkit-progress-bar {
   background: var(--line);

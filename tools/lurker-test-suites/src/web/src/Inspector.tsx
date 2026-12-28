@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import { api } from "./api"
 import { Dialog } from "./Dialog"
-import { Progress, SearchField, Status } from "./Jobs"
+import { JobStatus, Progress, SearchField, Status } from "./Jobs"
 import { variantName } from "./Matrix"
 import { dateText, explain, finished, label, plural } from "./model"
 import type { Action, CaseResult, Detail } from "./model"
@@ -245,7 +245,7 @@ export function Inspector({ id, close, refresh, offline, changed }: Props) {
         <>
           <div className="job-summary">
             <div className="toolbar">
-              <Status status={job.status} />
+              <JobStatus job={job} />
               <span>
                 {job.platform} · {dateText(job.created)}
               </span>

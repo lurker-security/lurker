@@ -44,9 +44,19 @@ export function Status({ status }: { status: string }) {
   )
 }
 
+export function JobStatus({ job }: { job: Job }) {
+  if (!job.host_status) return <Status status={job.status} />
+  return (
+    <div className="host-outcome">
+      <Status status={job.host_status} />
+      <small>Round {job.status}</small>
+    </div>
+  )
+}
+
 export function Progress({ job }: { job: Job }) {
   return (
-    <div className={"progress " + group(job)}>
+    <div className={"progress " + (job.host_status ?? job.status)}>
       <progress value={job.completed} max={job.planned} aria-label={job.host + " progress"} />
       <span>
         {job.completed} / {job.planned}
@@ -95,7 +105,9 @@ export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => 
   const [query, setQuery] = useState("")
   const search = query.trim().toLowerCase()
   const matches = jobs.filter((j) =>
-    [j.id, j.build, j.platform, j.label, j.ssh, j.status].some((part) => part.toLowerCase().includes(search)),
+    [j.id, j.build, j.platform, j.label, j.ssh, j.status, j.host_status ?? ""].some((part) =>
+      part.toLowerCase().includes(search),
+    ),
   )
   const visible = matches.filter((j) => filter === "all" || filter === group(j))
 
@@ -152,7 +164,7 @@ export function Jobs({ jobs, inspect }: { jobs: Job[]; inspect: (id: string) => 
                   </small>
                 </td>
                 <td className="state">
-                  <Status status={job.status} />
+                  <JobStatus job={job} />
                 </td>
                 <td className="metric">
                   <Progress job={job} />

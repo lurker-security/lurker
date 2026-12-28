@@ -73,3 +73,19 @@ test("the inspector follows the coordinator's controls and protects against acci
   await user.click(panel.getByText("Confirm abort"))
   expect(control).toHaveBeenLastCalledWith(running.id, "abort")
 })
+
+test("a checked host report is readable while the rest of the round collects", async () => {
+  const early: Detail = { ...failed, status: "collecting", host_status: "failed", actions: [] }
+  vi.spyOn(api, "overview").mockResolvedValue({ ...dashboard, jobs: [early] })
+  vi.spyOn(api, "job").mockResolvedValue(early)
+  vi.spyOn(api, "log").mockResolvedValue("Verified trace before round publication")
+  const user = userEvent.setup()
+  render(<App />)
+  await screen.findByText("Round collecting")
+  await user.click(await screen.findByRole("button", { name: "Inspect " + failed.id }))
+  const panel = within(screen.getByRole("dialog"))
+  await panel.findByText("Round collecting")
+  expect(panel.queryByText("Retry job")).toBeNull()
+  await user.click(panel.getByRole("button", { name: /View log for/ }))
+  await panel.findByText("Verified trace before round publication")
+})

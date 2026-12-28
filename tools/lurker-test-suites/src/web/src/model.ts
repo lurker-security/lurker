@@ -25,6 +25,7 @@ export type Job = {
   campaign: string
   label: string
   status: string
+  host_status?: string
   build: string
   package: string | null
   suite_commit: string
