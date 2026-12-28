@@ -624,6 +624,24 @@ progress::-moz-progress-bar {
     flex-wrap: wrap;
   }
 }
+@media (max-width: 400px) {
+  .toolbar .filters {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .toolbar .filters button {
+    justify-content: space-between;
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 360px) {
+  nav button svg,
+  .host-picker > button svg:first-child {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
