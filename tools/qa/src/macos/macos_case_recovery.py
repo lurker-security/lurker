@@ -57,7 +57,7 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = set(bundle.json('host.json')['retained'])
     keys = {r['id']: r['key'] for r in target.plan['plan'] if r['host'] == 'macos'
-            and (r['id'] in {'B05', 'B06'} or r['id'] in {'R03', 'V08'} and Path(case_path(r['key'])).stem in retained)}
+            and (r['id'] in {'B05', 'B06'} or r['id'] in {'R03', 'V01', 'V08'} and Path(case_path(r['key'])).stem in retained)}
     if len(keys) != 3:
         raise ValueError('One retained Mac storage case is required.')
     selected, = keys.keys() - {'B05', 'B06'}
@@ -84,6 +84,10 @@ def recovery_inputs(target):
                 or (action != 'probe' or selected != 'R03') and record['candidate_processes'] != []):
             raise ValueError('The original Mac application is unresolved.')
     case = cases[selected]
+    if selected == 'V01':
+        from .macos_zfs_recovery import interrupted_create
+        claim = interrupted_create(target, case, evidence, probe)
+        return python, transaction, probe, claim['before'], claim
     if selected == 'R03':
         from .macos_folder_recovery import retained_mount
         claim = retained_mount(case, evidence, probe)
@@ -176,16 +180,20 @@ def recover_image(root, site):
 
     with target.restore(transaction) as pending:
         if pending:
-            if isinstance(image, dict):
-                from .macos_folder_recovery import check_references, release_mount
-                if 'fence' in image:
-                    check_references(target, transaction, probe, image['binding']['monitor']['pid'])
-                image = release_mount(target, root, image)
-            program = ('import json,sys\n' + getsource(case_directory) + '\n' + getsource(closed_image)
-                       + '\nprint(json.dumps(closed_image(*json.load(sys.stdin))))')
-            request = [str(target.job), image, target.identity.uid, target.identity.sudo]
-            if load_json(query([python, '-I', '-S', '-B', '-c', program], json_bytes(request))) is not True:
-                raise ValueError('The original Mac image still has open references.')
+            if isinstance(image, dict) and image.get('action') == 'recover-apple-zfs':
+                from .macos_zfs_recovery import release_staged_image
+                release_staged_image(target, image)
+            else:
+                if isinstance(image, dict):
+                    from .macos_folder_recovery import check_references, release_mount
+                    if 'fence' in image:
+                        check_references(target, transaction, probe, image['binding']['monitor']['pid'])
+                    image = release_mount(target, root, image)
+                program = ('import json,sys\n' + getsource(case_directory) + '\n' + getsource(closed_image)
+                           + '\nprint(json.dumps(closed_image(*json.load(sys.stdin))))')
+                request = [str(target.job), image, target.identity.uid, target.identity.sudo]
+                if load_json(query([python, '-I', '-S', '-B', '-c', program], json_bytes(request))) is not True:
+                    raise ValueError('The original Mac image still has open references.')
             images = image_inventory(query(['/usr/bin/hdiutil', 'info', '-plist']))
             disks = disk_inventory(query(['/usr/sbin/diskutil', 'list', '-plist']))
             if images != before['images'] or disks != before['disks']:

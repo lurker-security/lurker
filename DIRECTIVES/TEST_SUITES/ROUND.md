@@ -172,6 +172,12 @@ the original formatter handle, boot ID, process ID and start time.
 Require proof that the formatter exited. An active process, a zombie or
 a second process for initialization prevents this release.
 
+On Arch Linux, an INCOMPLETE host result can identify an E09 OpenSSL
+decrypt refusal whose observation timed out. Match the original grant,
+command, withheld logs and late receipt. Require an on-time refusal,
+no prompt, terminal EOF and both original processes gone before restoration.
+Check again before releasing the private files. Keep the script error.
+
 For a retained S03 create, match the original grant and terminal records.
 Check all three process identities before and after native release.
 Require an empty fixture and the original inventory. Do not send a signal
@@ -194,6 +200,14 @@ and no backing file, mount, holder or dependent device.
 For a retired CLI vault, verify the original grant, the closed state,
 the retirement record and the current inventory before restoration.
 Do not repeat a completed close or remove an unrelated mount.
+
+For retained V02 CryFS backings on openSUSE NTFS and OpenBSD UFS2,
+match the completed cleanup command, grant, protected fixture receipt
+and original empty mount directory. Require the session and mounts gone.
+Resume only the reference checks and retirement. OpenBSD requires the
+original vnode idle. Linux checks the original autoclearing loop.
+A remount, reuse or unknown reference keeps the lock and backing image.
+Verify the native inventory before restoration.
 
 For Linux R02, check the original Btrfs backing and the private session.
 Use the runtime directory that the CLI selected. Match both process IDs,
@@ -266,6 +280,25 @@ connection to the private control socket. Check the three private records
 and the socket again before removal. A different file, an active process
 or a mount prevents removal. Keep the failed result. Verify the backing
 filesystem and the final storage inventory before release.
+
+For a FreeBSD R03 Cryptomator crash, match the saved interruption,
+failed close, mount, private journal and boot. Require the worker and
+monitor absent, the ready record, signal 9 and no close acknowledgement.
+Use the login account and the cached mount table. Only a unique writable
+FUSE entry matching source, mountpoint, owner and filesystem ID permits
+an ordinary unmount by that ID. Verify its absence before opening the
+mount directory. Require the original empty directory before removing
+the journal or releasing the UFS2 backing. Keep the crash verdict.
+
+For a timed-out Mac V01 Apple ZFS create before pool identification,
+match the staged image inode, original process records, private registry
+and sole unmounted 512 MiB attachment. The old guardian recorded no
+privileged child identities. Wait for sudo, zpool and diskutil to exit.
+Never signal them by name. Require an empty pool inventory, four absent
+labels, the original mount table and no device references before ordinary
+detach. A partial pool or any ambiguous observation retains the image
+and lock. Verify the original inventory and references again before
+retiring the journal and restoring the package.
 
 For Mac R03, wait for FSKit to remove the test mount. Verify the recorded
 directory method and session, the private CLI and the original APFS image.

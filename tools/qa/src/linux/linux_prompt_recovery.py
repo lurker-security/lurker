@@ -72,7 +72,7 @@ def recovery_inputs(target):
     bundle = target.bundle
     retained = bundle.json('host.json')['retained']
     rows = [r for r in target.plan['plan'] if r['host'] == host and (r['id'] in {'B05', 'B06'}
-            or (r['id'] in {'L02', 'R02', 'V02'}
+            or (target.incomplete_case and r['id'] == 'E09' or r['id'] in {'L02', 'R02', 'V02'}
                 or r['key'] == f'{host}/S03/luks/btrfs/container/file/mixed/cli/passphrase/aes/default'
                 or r['key'] in {f'{host}/L03/luks/btrfs/inner/file/mixed/cli/{method}/aes/default'
                                 for method in ('keyfile', 'passphrase')}
@@ -100,17 +100,26 @@ def recovery_inputs(target):
             or prepared['transaction'] != installed or observation['transaction'] != installed
             or observation['action'] != 'install' or observation['exit'] != 0
             or cases['B06']['status'] != 'FAIL' or [s['id'] for s in cases['B06']['steps']] != ['all-live-resources-closed']
-            or cases[selected]['status'] != 'FAIL' or cases[selected]['steps'][-1]['status'] != 'FAIL'
+            or cases[selected]['status'] != 'FAIL' or target.incomplete_case != (selected == 'E09')
+            or selected != 'E09' and cases[selected]['steps'][-1]['status'] != 'FAIL'
             or set(retained) != {prefix[selected], prefix['B06'], 'package-' + installed,
                                                            'native-process-ownership'}):
         raise ValueError('The retained installation and case records differ.')
+    if selected == 'E09':
+        from .linux_refusal_recovery import late_refusal
+        python, request = late_refusal(target, cases[selected], job, evidence, package)
+        return python, installed, package, None, request, None
     if selected == 'R02':
         from .linux_cryfs_recovery import mount_inputs
         python, request, before = mount_inputs(target.owner, cases[selected], job, evidence, package,
                                                mount_home=target.identity.home if target.test_in_home else None)
         return python, installed, package, None, request, before
     if selected == 'V02':
-        python, request, before = backing_inputs(target.owner, cases[selected], evidence)
+        if host == 'opensuse' and '/cryfs/ntfs/' in cases[selected]['key']:
+            from ..directories.retained_backing import backing_retry
+            python, request, before = backing_retry(target, cases[selected], evidence, package['sha256'])
+        else:
+            python, request, before = backing_inputs(target.owner, cases[selected], evidence)
         return python, installed, package, None, request, before
     if selected == 'L02':
         from .linux_cross_mode_recovery import cross_mode_inputs
@@ -202,20 +211,33 @@ def inventory_program():
 
 def recover_linux(root, site, host):
     with collection_lock(root / 'launch'):
-        target = RetainedHost(root, site, host, allow_failed_install=HOSTS[host] == 'rpm')
+        target = RetainedHost(root, site, host, allow_failed_install=HOSTS[host] == 'rpm',
+                              allow_incomplete_case=host == 'archlinux')
         if target.failed_install:
             from .linux_audit_recovery import release_audit
             if not release_audit(target):
                 raise ValueError('The incomplete RPM job is not a retained initial audit.')
             return target.result
         python, installed, package, expected, result, before = recovery_inputs(target)
-        if expected is None and result['action'] == 'retire':
+        if target.incomplete_case:
+            from .linux_refusal_recovery import confirm_refusal
+            with target.restore(installed, confirmation=(confirm_refusal, result)) as pending:
+                if pending:
+                    restore_package(target, python, installed, package)
+                    atomic_json(target.output / 'restoration.json', dict(restored=True, sha256=package['sha256']))
+            return target.result
+        if expected is None and result['action'] in {'retire', 'resume-ntfs'}:
             from .linux_plain_btrfs import administrator_plain_btrfs_source
             with target.restore(installed) as pending:
                 if pending:
                     backing = result.pop('backing', None)
                     close = result.pop('close', None)
-                    source = administrator_plain_btrfs_source('btrfs' if close else 'zfs')
+                    if result['action'] == 'resume-ntfs':
+                        from ..directories.retained_backing import verify_retirement_grant
+                        verify_retirement_grant(target, result)
+                        source = administrator_plain_btrfs_source('ntfs', native_filesystem='ntfs-3g')
+                    else:
+                        source = administrator_plain_btrfs_source('btrfs' if close else 'zfs')
                     if close:
                         from ..directories.session_program import session_program
                         from .linux_cryfs_recovery import close_folder
