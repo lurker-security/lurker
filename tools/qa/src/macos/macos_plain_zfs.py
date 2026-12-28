@@ -286,7 +286,8 @@ class MacPlainZFSImage:
             self.source_identity = (info.st_dev, info.st_ino)
         self.verify_source()
         self.mountpoint.mkdir(mode=0o700)
-        self.zfs('zfs-backing-format', 'creator', '--file', self.pool, str(self.source))
+        device, inode = self.source_identity
+        self.zfs('zfs-backing-format', 'creator', '--file', self.pool, str(self.source), f'{device}:{inode}:0')
         self.pool_identity = self.inspect_pool('zfs-backing-formatted', mounted=False)
         self.zfs('zfs-backing-mount', 'mount_zfs', '-o', 'rw', self.pool, str(self.mountpoint))
         mount = self.mounted('zfs-backing-ready')

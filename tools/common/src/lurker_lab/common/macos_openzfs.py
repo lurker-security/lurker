@@ -8,7 +8,7 @@ from .formats.mach_o import inspect_macho
 
 PREFIX = Path("/Library/Lurker/OpenZFS")
 IDENTIFIER = "org.lurker.openzfs.create"
-CAPABILITY = b"lurker-zpool-create-v1 zfs-2.4.1-p3\n"
+CAPABILITY = b"lurker-zpool-create-v2 zfs-2.4.1-p3\n"
 VERSIONS = b"zfs-2.4.1-p3\nzfs-kmod-2.4.1-p3\n"
 
 

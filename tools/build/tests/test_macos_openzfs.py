@@ -138,3 +138,52 @@ class CreatorPackage(unittest.TestCase):
             native.update(libraries=[{"name": "/System/Library/Frameworks/Foundation"}], rpaths=["/tmp"])
             with self.assertRaises(ValueError):
                 zfs.check_linkage("zpool")
+
+
+@unittest.skipUnless(os.name == "posix" and shutil.which("cc"), "requires a POSIX C compiler")
+class CreatorEntry(unittest.TestCase):
+    def test_driver_dylib_and_target_identity_gates_before_dispatch(self):
+        from lurker_lab.common.macos_openzfs import CAPABILITY
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "mach-o").mkdir()
+        (root / "mach-o/dyld.h").write_text("""
+static const char *library = "/usr/lib/libSystem.B.dylib";
+static uint32_t _dyld_image_count(void) { return 2; }
+static const char *_dyld_get_image_name(uint32_t i) { return i == 1 ? library : 0; }
+""")
+        (root / "libzfs.h").write_text("""
+#include <string.h>
+static const char *kernel = "2.4.1-p3";
+static char *zfs_version_kernel(void) { return strdup(kernel); }
+static const char *zfs_version_userland(void) { return "zfs-2.4.1-p3"; }
+""")
+        harness = r"""
+#define main create_main
+#include "lurker_create.c"
+#undef main
+int lurker_zpool_main(int argc, char **argv) { abort(); }
+int main(int argc, char **argv) {
+    char *check[] = {"creator", "--check", NULL};
+    const char *pool = "lurker_qa_0123456789abcdef0123456789abcdef";
+    if (create_main(2, check) != 0) return 1;
+    library = "/usr/local/zfs/lib/libzfs.dylib";
+    if (compatible()) return 2;
+    library = "/usr/lib/libSystem.B.dylib";
+    kernel = "2.3.1";
+    if (compatible()) return 3;
+    if (!target(0, pool, argv[1], argv[2])) return 4;
+    if (target(0, pool, argv[1], "0:0:0")) return 5;
+    if (target(1, pool, argv[1], argv[2])) return 6;
+    return 0;
+}
+"""
+        program = root / "creator"
+        subprocess.run(["cc", "-Wall", "-Werror", "-I", root, "-I", NATIVE, "-x", "c", "-", "-o", program],
+                       input=harness, text=True, check=True)
+        backing = root / "backing"
+        with backing.open("wb") as stream:
+            stream.truncate(256 * 1024**2)
+        backing.chmod(0o600)
+        info = backing.stat()
+        output = subprocess.check_output([program, backing, f"{info.st_dev}:{info.st_ino}:0"], timeout=5)
+        self.assertEqual(output, CAPABILITY)

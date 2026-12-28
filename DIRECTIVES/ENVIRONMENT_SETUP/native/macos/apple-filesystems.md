@@ -22,9 +22,10 @@ authorization. Failed checks block creation. Existing pools still use the
 installed native tools for discovery, import, mount, close and export.
 
 Before creation Lurker records the random pool name, authenticated image,
-whole virtual disk and creator identity. The creator stops its own process
-group after 120 seconds or on loss of the login process. Lurker bounds the
-outer authorization and command wait at 180 seconds. A failed command can
+whole virtual disk and creator identity. After authorization the creator
+rechecks the device node identity. It stops its own process group after
+60 seconds or on loss of the login process. Lurker bounds the outer create
+wait at 75 seconds. The suite's plain-file creator has a 20-second limit. A failed command can
 leave a real pool. Recovery requires the original creator to release its
 lock, then checks the exact attachment and unique labels against the intended
 name. Lurker saves both GUIDs before export. Ambiguous or missing proof

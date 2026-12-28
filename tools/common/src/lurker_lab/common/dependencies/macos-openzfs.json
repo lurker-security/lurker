@@ -5,7 +5,7 @@
   "version": "2.4.1-p3",
   "patches": {
     "diskutil.patch": "a59c795ed2a8a1744f9f708c9a0e2cb27ee56549a5dac56a8d7c45b0505f0030",
-    "lurker_create.c": "93a299b8665b064ca7b83180672227d0bb93ff4850da553e4c7bbbc7d91074ba",
+    "lurker_create.c": "86b5c150a4f78a63facf9ac1d1b3aa019882a5d317d265d5150ddc129b33ebec",
     "lurker_diskutil.h": "be050828d0227af16344e8d160bc3881c673b8503d4c7e044cb6eb42810d2a92",
     "supervisor.h": "50abf22e1e5151c0bd5a0cd2e67fea264be2e3998da96f72b0a724642278fd94",
     "zpool.patch": "b829cfca09b681050bf20437e5d48dd0d6b0c6a4d40027e614b6f652b245c882"

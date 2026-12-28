@@ -100,7 +100,7 @@ def build(args, work):
         path.chmod(0o755 if path == program or path.is_dir() else 0o644)
     package = work / "Lurker-OpenZFS.pkg"
     run(work, "/usr/bin/pkgbuild", "--root", destination, "--install-location", PREFIX, "--ownership",
-        "recommended", "--identifier", IDENTIFIER, "--version", "2.4.1.3.1", "--sign",
+        "recommended", "--identifier", IDENTIFIER, "--version", "2.4.1.3.2", "--sign",
         os.environ["INSTALLER_SIGN_IDENTITY"], package)
     run(work, "/usr/sbin/pkgutil", "--check-signature", package)
     with args.output.open("xb") as output, package.open("rb") as archive:

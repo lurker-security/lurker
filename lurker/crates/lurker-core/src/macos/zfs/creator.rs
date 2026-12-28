@@ -6,7 +6,7 @@ use std::os::fd::AsRawFd;
 const PROGRAM: &str = "/Library/Lurker/OpenZFS/zpool-create";
 const RECEIPT: &str = "/Library/Lurker/OpenZFS/release.json";
 const SOURCE: &str = "9e634ba87112897cccf920805221cfe4b36119bb125329b672039a3c5a141a05";
-const CAPABILITY: &[u8] = b"lurker-zpool-create-v1 zfs-2.4.1-p3\n";
+const CAPABILITY: &[u8] = b"lurker-zpool-create-v2 zfs-2.4.1-p3\n";
 const VERSIONS: &[u8] = b"zfs-2.4.1-p3\nzfs-kmod-2.4.1-p3\n";
 
 #[derive(Deserialize)]
@@ -147,11 +147,19 @@ impl CreateIntent {
         let sudo = crate::trusted_privileged_executable(Path::new("/usr/bin/sudo"))?;
         let tty = std::io::stdin().is_terminal() || std::io::stderr().is_terminal();
         let program = Path::new(PROGRAM);
-        let arguments = ["--image".into(), self.name.clone().into(), parent.into()];
+        let disk = std::fs::symlink_metadata(parent)
+            .map_err(|e| AppError::io("Recheck the authenticated virtual disk", e))?;
+        let identity = format!("{}:{}:{}", disk.dev(), disk.ino(), disk.rdev());
+        let arguments = [
+            "--image".into(),
+            self.name.clone().into(),
+            parent.into(),
+            identity.into(),
+        ];
         let mut command = authorized_command(&sudo, program, &arguments, tty);
         // A private empty pipe signals owner death to the privileged supervisor.
         command.stdin(Stdio::piped());
-        let result = process::output(&mut command, Duration::from_secs(180))?;
+        let result = process::output(&mut command, Duration::from_secs(75))?;
         if !result.status.success() {
             return Err(command_error(program, &result));
         }
