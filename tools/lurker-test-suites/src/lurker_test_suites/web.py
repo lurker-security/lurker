@@ -10,8 +10,9 @@ from urllib.parse import parse_qsl, urlsplit
 
 from lurker_lab.common.records import bounded_regular_file, load_json
 
+from .uploads import BODY_LIMIT, uploaded_run
+
 DIST = Path(__file__).resolve().parents[1] / "web/dist"
-BODY_LIMIT = 4 * 1024 * 1024
 TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -28,6 +29,13 @@ def fields(data, *keys):
     if "revision" in data and not isinstance(data["revision"], str):
         raise ValueError("Refresh the page before making changes.")
     return (data[key] for key in keys)
+
+
+def run_args(params):
+    args = fields(params, "build", "campaign", "hosts", "matrix", "revision")
+    if not isinstance(params["hosts"], list) or not params["hosts"]:
+        raise ValueError("Select at least one host.")
+    return args
 
 
 def route(center, method, path, params):
@@ -49,10 +57,7 @@ def route(center, method, path, params):
         if path == "/api/host":
             return center.update_host(*fields(params, "action", "name", "fields", "revision"))
         if path == "/api/run":
-            args = fields(params, "build", "campaign", "hosts", "matrix", "revision")
-            if not isinstance(params["hosts"], list) or not params["hosts"]:
-                raise ValueError("Select at least one host.")
-            return center.submit(*args)
+            return center.submit(*run_args(params))
         if path == "/api/control":
             return center.control(*fields(params, "id", "action"))
     raise ValueError("Unknown command.")
@@ -107,16 +112,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "No such asset."})
         return self.send(200, TYPES[suffix], data)
 
-    def payload(self):
+    def content_length(self):
         if (
-            self.headers.get_all("Content-Type") != ["application/json"]
+            len(self.headers.get_all("Content-Type", [])) != 1
             or "Transfer-Encoding" in self.headers
             or len(self.headers.get_all("Content-Length", [])) != 1
+            or not re.fullmatch("[1-9][0-9]{0,15}", self.headers["Content-Length"])
         ):
-            raise ValueError("Send a JSON request with a content length.")
-        length = int(self.headers["Content-Length"])
-        if not 0 < length <= BODY_LIMIT:
-            raise ValueError("Invalid request size.")
+            raise ValueError("Send a content type and length.")
+        return int(self.headers["Content-Length"])
+
+    def payload(self):
+        length = self.content_length()
+        if self.headers["Content-Type"] != "application/json" or length > BODY_LIMIT:
+            raise ValueError("Send a JSON request within the size limit.")
         data = self.rfile.read(length)
         if len(data) != length:
             raise ValueError("Incomplete request.")
@@ -144,6 +153,15 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 if url.query:
                     raise ValueError("Unexpected query string.")
+                if url.path == "/api/run" and self.headers.get_content_type() == "multipart/form-data":
+                    with uploaded_run(
+                        self.server.center,
+                        self.rfile,
+                        self.headers.get_param("boundary"),
+                        self.content_length(),
+                    ) as (params, paths):
+                        result = self.server.center.submit(*run_args(params), build_files=paths)
+                    return self.reply(200, result)
                 params = self.payload()
             result = route(self.server.center, self.command, url.path, params)
         except (ValueError, TypeError, KeyError, RecursionError) as error:

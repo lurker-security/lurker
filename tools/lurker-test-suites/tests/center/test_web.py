@@ -207,3 +207,101 @@ def test_web_shutdown_drains_accepted_submissions(web):
             finish.set()
         assert response.result(5) == (200, [{"id": "pending"}])
         closing.result(5)
+
+
+def form(selection, files):
+    parts = [
+        b'--boundary\r\nContent-Disposition: form-data; name="selection"\r\n\r\n'
+        + json.dumps(selection).encode()
+    ]
+    for host, content in files:
+        header = f'--boundary\r\nContent-Disposition: form-data; name="{host}"; filename="package"\r\nContent-Type: application/octet-stream\r\n\r\n'
+        parts.append(header.encode() + content)
+    return b"\r\n".join(parts + [b"--boundary--\r\n"])
+
+
+UPLOAD = {"Content-Type": "multipart/form-data; boundary=boundary"}
+
+
+def test_files_upload_once_to_reviewed_hosts_with_their_own_contents(web, lab, version):
+    import hashlib
+
+    from lurker_test_suites.history import Run
+
+    files = {"ubuntu": b"one\x00two" * 200000, "debian": b"second"}
+    details = {host: {"name": "Lurker '12' •.deb", "bytes": len(content)} for host, content in files.items()}
+    payload = {
+        "hosts": list(files),
+        "build": None,
+        "campaign": "commands",
+        "matrix": {"ubuntu": ["S01"], "debian": ["A01"]},
+        "revision": request(web, "/api/overview")[1]["revision"],
+        "build_files": details,
+    }
+    with (
+        patch("lurker_test_suites.center.spawn") as start,
+        patch("lurker_lab.suites.qa_planner.tools_identity", return_value=version),
+    ):
+        code, jobs = request(web, "/api/run", form(payload, list(files.items())), **UPLOAD)
+        assert code == 200, jobs
+        start.assert_called_once()
+    assert len(jobs) == 2
+    for job in jobs:
+        name = job["host"]
+        assert job["build_file"] == details[name]["name"]
+        assert job["package"] == hashlib.sha256(files[name]).hexdigest()
+        root = Run(lab, job["round"]).root
+        assert (root / "manual" / name / job["build_file"]).read_bytes() == files[name]
+    assert not list(lab.roots["test_root"].glob(".upload-*"))
+
+
+def test_web_refuses_paths_invalid_or_partial_file_sets_and_untrusted_requests(web, lab):
+    metadata = {"debian": {"name": "one.deb", "bytes": 3}}
+    payload = {
+        "hosts": ["debian"],
+        "build": BUILD,
+        "campaign": "default",
+        "matrix": None,
+        "revision": request(web, "/api/overview")[1]["revision"],
+        "build_files": metadata,
+    }
+    part = ("debian", b"123")
+    valid = form(payload, [part])
+    with patch.object(web.center, "submit") as submit:
+        assert request(web, "/api/run", payload | {"build_files": {"debian": "/tmp/file.deb"}})[0] == 400
+        assert request(web, "/api/run", valid, auth=False, **UPLOAD)[0] == 401
+        assert request(web, "/api/run", valid, Origin="https://other.invalid", **UPLOAD)[0] == 403
+        assert request(web, "/api/host", valid, **UPLOAD)[0] == 400
+        for invalid in (
+            form(payload, []),
+            form(payload, [part, part]),
+            form(payload, [("ubuntu", b"123")]),
+            form(payload, [("debian", b"1")]),
+            form(payload, [("debian", b"1234")]),
+            form(payload | {"hosts": ["ubuntu"]}, [part]),
+            form(payload | {"revision": "stale"}, [part]),
+            form(payload | {"build_files": {"debian": {"name": "../one.deb", "bytes": 3}}}, [part]),
+            form(payload | {"build_files": {"debian": {"name": "one.rpm", "bytes": 3}}}, [part]),
+            form(payload | {"build_files": {"debian": {"name": "file.deb", "bytes": 0}}}, [part]),
+            valid[:-10],
+            valid.replace(b'filename="package"', b'filename="some.deb"'),
+        ):
+            assert request(web, "/api/run", invalid, **UPLOAD)[0] == 400
+            assert not list(lab.roots["test_root"].glob(".upload-*"))
+        submit.assert_not_called()
+
+
+def test_web_cleans_up_files_when_planning_fails(web, lab):
+    payload = {
+        "hosts": ["debian"],
+        "build": None,
+        "campaign": "default",
+        "matrix": None,
+        "revision": request(web, "/api/overview")[1]["revision"],
+        "build_files": {"debian": {"name": "one.deb", "bytes": 3}},
+    }
+    with patch.object(web.center, "submit", side_effect=ValueError("reserved")) as submit:
+        body = form(payload, [("debian", b"123")])
+        assert request(web, "/api/run", body, **UPLOAD) == (400, {"error": "reserved"})
+        path = submit.call_args.kwargs["build_files"]["debian"]
+        assert not path.exists() and not list(lab.roots["test_root"].glob(".upload-*"))
