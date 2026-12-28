@@ -20,7 +20,7 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[4]
-DEPENDENCIES = ROOT / "tools/common/src/lurker_lab/common/dependencies"
+DEPENDENCIES = ROOT / "tools/lurker-env/src/lurker_env/common/dependencies"
 LKL = json.loads((DEPENDENCIES / "linux-filesystem.json").read_bytes())["lkl"]
 ELF_HEADER = json.loads((DEPENDENCIES / "glibc-elf.json").read_bytes())
 OPENBSD = json.loads((DEPENDENCIES / "openbsd-lkl.json").read_bytes())

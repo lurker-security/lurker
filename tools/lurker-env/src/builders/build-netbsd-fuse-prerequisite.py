@@ -13,7 +13,7 @@ import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[4]
-DEPENDENCIES = ROOT / "tools/common/src/lurker_lab/common/dependencies"
+DEPENDENCIES = ROOT / "tools/lurker-env/src/lurker_env/common/dependencies"
 NETBSD = json.loads((DEPENDENCIES / "netbsd.json").read_bytes())
 FUSE = json.loads((DEPENDENCIES / "netbsd-fuse.json").read_bytes())
 REVISION = FUSE["revision"]

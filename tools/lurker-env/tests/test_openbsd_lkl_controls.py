@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "standalone"
+SCRIPTS = Path(__file__).resolve().parents[1] / "src/standalone"
 
 
 def load_tool(name):

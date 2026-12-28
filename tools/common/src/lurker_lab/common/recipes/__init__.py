@@ -22,9 +22,12 @@ def legacy_scripts(source):
 
 def prerequisite_scripts(source):
     """Read host builders from the selected checkout, including earlier releases."""
-    builders = Path(source) / "tools/environment/src/builders"
+    builders = Path(source) / "tools/lurker-env/src/builders"
     if builders.is_dir():
         return builders
+    previous = Path(source) / "tools/environment/src/builders"
+    if previous.is_dir():
+        return previous
     scripts = Path(source) / "tools/environment/scripts"
     return scripts if scripts.is_dir() else legacy_scripts(source) / "prerequisites"
 
@@ -33,5 +36,6 @@ def script_test_directories(source):
     """Discover only checkout script tests, with their original unqualified IDs."""
     tools = Path(source) / "tools"
     if (tools / "build/tests/scripts").is_dir():
-        return [tools / owner / "tests/scripts" for owner in ("build", "environment", "qa")]
+        env = "lurker-env" if (tools / "lurker-env/tests/scripts").is_dir() else "environment"
+        return [tools / owner / "tests/scripts" for owner in ("build", env, "qa")]
     return [legacy_scripts(source) / "tests"]

@@ -9,9 +9,9 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "common/src"))
-from lurker_lab.common.dependencies import inputs
-from lurker_lab.common.recipes.linux_experimental import prepare_sources, publish
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from lurker_env.common.dependencies import inputs
+from lurker_env.common.recipes.linux_experimental import prepare_sources, publish
 
 
 RECIPE = inputs("linux-experimental")["hammer2"]

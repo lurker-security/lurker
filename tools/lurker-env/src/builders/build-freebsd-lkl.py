@@ -21,7 +21,7 @@ SCRIPT = Path(__file__).resolve()
 BUNDLE = SCRIPT.parent if SCRIPT.parent.name == "sources" else None
 ROOT = BUNDLE or SCRIPT.parents[4] / "lurker"
 RELEASE_FILE = (BUNDLE / "freebsd-guardian.json" if BUNDLE else
-                ROOT.parent / "tools/common/src/lurker_lab/common/dependencies/freebsd-guardian.json")
+                ROOT.parent / "tools/lurker-env/src/lurker_env/common/dependencies/freebsd-guardian.json")
 RELEASE = json.loads(RELEASE_FILE.read_bytes())
 HOST_PATCH = "native/freebsd/lkl/host-io.patch"
 GUARDIAN_PATCH = "native/freebsd/lkl/guardian-io.patch"

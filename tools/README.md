@@ -173,5 +173,5 @@ unit tests are in `tests/`. [Common](common/) supplies shared code.
   define the reports and case catalog.
 
 Independent checks are in [Build](build/standalone/) and
-[Environment](environment/standalone/). Keep operator settings in
+[Environment](lurker-env/src/standalone/). Keep operator settings in
 [conf/](conf/).

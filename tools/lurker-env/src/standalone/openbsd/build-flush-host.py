@@ -15,8 +15,8 @@ import time
 
 
 SCRIPT = Path(__file__).resolve()
-NATIVE = SCRIPT.parents[4] / "lurker/native/openbsd/lkl"
-DEPENDENCIES = SCRIPT.parents[4] / "tools/common/src/lurker_lab/common/dependencies"
+NATIVE = SCRIPT.parents[5] / "lurker/native/openbsd/lkl"
+DEPENDENCIES = SCRIPT.parents[5] / "tools/lurker-env/src/lurker_env/common/dependencies"
 OPENBSD = json.loads((DEPENDENCIES / "openbsd-lkl.json").read_bytes())
 SOURCE = OPENBSD["virtio_blk_sha256"]
 PATCH = OPENBSD["patches"]["flush.patch"]

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[4] / 'lurker'
 
 
 def source_builder():
-    script = ROOT.parent / 'tools/common/src/lurker_lab/common/linux_sources.py'
+    script = ROOT.parent / 'tools/lurker-env/src/lurker_env/common/linux_sources.py'
     return SimpleNamespace(**runpy.run_path(str(script)))
 
 
@@ -123,9 +123,9 @@ def verify_output(output):
 
 def release_sources(output, downloads, destination, offline):
     """Export the compressed upstream inputs and a standalone offline build recipe."""
-    sys.path.insert(0, str(ROOT.parent / 'tools/common/src'))
+    sys.path.insert(0, str(ROOT.parent / 'tools/lurker-env/src'))
     try:
-        from lurker_lab.common.recipes.linux_filesystem import RECIPE, share_lkl_archives
+        from lurker_env.common.recipes.linux_filesystem import RECIPE, share_lkl_archives
     finally:
         sys.path.pop(0)
     if destination.exists() or destination.is_symlink():

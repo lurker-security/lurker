@@ -9,7 +9,7 @@ SCRIPT = Path(__file__).parents[1] / "src/builders/build-linux-apfs.py"
 SPEC = importlib.util.spec_from_file_location("build_linux_apfs", SCRIPT)
 APFS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(APFS)
-from lurker_lab.common.recipes.linux_experimental import check_module
+from lurker_env.common.recipes.linux_experimental import check_module
 
 
 class ApfsBuildTests(unittest.TestCase):

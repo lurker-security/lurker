@@ -16,9 +16,9 @@ import tarfile
 import time
 
 ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "tools/common/src"))
+sys.path.insert(0, str(ROOT / "tools/lurker-env/src"))
 try:
-    from lurker_lab.common.dependencies import inputs
+    from lurker_env.common.dependencies import inputs
 finally:
     sys.path.pop(0)
 

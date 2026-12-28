@@ -207,14 +207,14 @@ def recipe(args, system, selected, artifacts, cache, work, module):
         exported = work / "linux-filesystem"
         installed = module.filesystem_delivery.LINUX_PROGRAM.resolve().parent
         stages.insert(0, ("linux-filesystem", [
-            python, str(ROOT / "tools/environment/src/builders/build-host-filesystem.py"),
+            python, str(ROOT / "tools/lurker-env/src/builders/build-host-filesystem.py"),
             "--verify-output", str(installed), "--source-dir", str(cache.parents[1] / "downloads"),
             "--release-sources", str(exported)]))
         stage += ["--filesystem-sources", str(exported)]
     if system == "NetBSD":
         providers = work / "netbsd-fuse"
         stages.append(("netbsd-providers", [
-            python, str(ROOT / "tools/environment/src/builders/build-netbsd-fuse-prerequisite.py"),
+            python, str(ROOT / "tools/lurker-env/src/builders/build-netbsd-fuse-prerequisite.py"),
             "--private", "--cache", str(cache / "netbsd-sources"), "--output", str(providers)]))
         stage += ["--netbsd-fuse", str(providers)]
     if not args.cli_only:

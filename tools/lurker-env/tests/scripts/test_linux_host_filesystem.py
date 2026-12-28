@@ -71,9 +71,9 @@ class RetainedHostDriver(unittest.TestCase):
 
     def test_export_reuses_compressed_downloads_and_loads_without_the_lab_or_veracrypt(self):
         checkout = self.output / 'checkout'
-        builder = 'tools/environment/src/builders/build-host-filesystem.py'
-        manifest = 'tools/common/src/lurker_lab/common/dependencies/linux-filesystem.json'
-        recipe = {builder, manifest, 'tools/common/src/lurker_lab/common/linux_sources.py',
+        builder = 'tools/lurker-env/src/builders/build-host-filesystem.py'
+        manifest = 'tools/lurker-env/src/lurker_env/common/dependencies/linux-filesystem.json'
+        recipe = {builder, manifest, 'tools/lurker-env/src/lurker_env/common/linux_sources.py',
                   'lurker/native/linux/userspace/patches/lkl.patch',
                   'lurker/native/linux/userspace/patches/host-io-error.patch'}
         for relative in recipe:
