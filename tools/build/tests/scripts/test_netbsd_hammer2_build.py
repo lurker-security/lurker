@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -69,7 +70,14 @@ class Hammer2PackageTests(unittest.TestCase):
             self.assertIn(f"NETBSDSRCDIR={work}/usr/src", flags.call_args.args[0])
 
     def test_package_includes_upstream_source_and_build_inputs(self):
-        with tempfile.TemporaryDirectory() as root, patch.object(builder.subprocess, "run"), \
+        def create_package(argv, *, check):
+            stage = argv[argv.index("-p") + 1]
+            with tarfile.open(argv[-1], "w:gz") as archive:
+                for path in stage.rglob("*"):
+                    if path.is_file():
+                        archive.add(path, arcname=path.relative_to(stage))
+
+        with tempfile.TemporaryDirectory() as root, patch.object(builder.subprocess, "run", create_package), \
                 patch.object(builder.subprocess, "check_output", side_effect=["20250101", "x86_64"]):
             work = Path(root)
             source = work / "source"
