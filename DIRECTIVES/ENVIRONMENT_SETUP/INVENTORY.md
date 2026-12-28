@@ -5,8 +5,8 @@ Add hosts in the [command center](COMMAND_CENTER.md) or copy the
 [site example](../../tools/lurker-env/conf/examples/site.toml) to `tools/lurker-env/conf/site.toml`.
 For standalone Ansible, work in [tools/lurker-env/ansible/](../../tools/lurker-env/ansible/).
 Copy the [inventory example](../../tools/lurker-env/ansible/inventory/hosts.example.yml)
-to `inventory/hosts.yml`. The repository includes [ansible.cfg](../../tools/lurker-env/ansible/ansible.cfg).
-Git ignores the private inventory and the `keys/` directory.
+to `inventory/hosts.yml`. Create `ansible.cfg` using the [setup instructions](../../tools/lurker-env/ansible/README.md).
+Git ignores both private files and the `keys/` directory.
 
 The standalone Ansible inventory groups hosts by platform. Env generates a
 private inventory with one target from the selected site's connection settings.

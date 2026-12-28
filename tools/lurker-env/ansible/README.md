@@ -11,6 +11,14 @@ cd tools/lurker-env/ansible
 cp -n inventory/hosts.example.yml inventory/hosts.yml
 ```
 
+Create a private `ansible.cfg` in this directory if it is missing.
+
+```ini
+[defaults]
+inventory = ./inventory/hosts.yml
+host_key_checking = True
+```
+
 On a macOS coordinator, set the workspace to `/opt/srv/build/lurker/workspace`.
 Edit `inventory/hosts.yml`. Use verified SSH aliases, non-root logins with passwordless
 sudo and the target's system Python path.
@@ -18,12 +26,11 @@ Use one group per platform. The standalone inventory is independent of Env.
 Env builds a private, single-target inventory from `../conf/site.toml`
 for each job, using the same SSH login, port and alias as the machine check.
 The platform profile determines the Python interpreter. The default site uses
-the tracked [ansible.cfg](ansible.cfg). External sites need their own
-`ansible.cfg` next to the site file. Git ignores `inventory/hosts.yml` and `keys/`.
+this directory’s `ansible.cfg`. External sites need their own
+`ansible.cfg` next to the site file. Git ignores `ansible.cfg`, `inventory/hosts.yml` and `keys/`.
 
 When upgrading, move an existing private `../conf/inventory.yml` to
-`inventory/hosts.yml` before copying the inventory example. Keep private
-settings out of the tracked configuration.
+`inventory/hosts.yml` before copying the inventory example.
 
 ## Run directly
 
