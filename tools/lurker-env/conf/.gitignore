@@ -6,3 +6,4 @@
 !/test-modules.toml
 !/group_vars/
 !/group_vars/*.yml
+!/themes.json
