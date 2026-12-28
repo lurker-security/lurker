@@ -877,13 +877,13 @@ mod tests {
             render(&surface);
             let z = w.get_zoom();
             assert!((z * 10. - step as f32).abs() < 0.01, "step {step}, got {z}");
-            let gutter = if 450. * z > 888. { 12. } else { 0. };
-            click(&w, 1280. - gutter - 38. * z, 36. * z);
+            // The plus button spans 24–52 units from the right edge, or 10–38 when narrow.
+            click(&w, 1280. - 31. * z, 36. * z);
         }
         render(&surface);
         assert_eq!(w.get_zoom(), 2.5);
         snapshot(&surface, "zoom");
-        click(&w, 1268. - 78. * 2.5, 90.);
+        click(&w, 1280. - 64. * 2.5, 90.);
         render(&surface);
         assert_eq!(w.get_zoom(), 1.);
         w.hide().unwrap();
@@ -1773,7 +1773,7 @@ mod tests {
             tick();
             assert_eq!(w.get_countdown(), 9);
             match cancel {
-                "button" => click(&w, 710., 608.),
+                "button" => click(&w, 760., 608.),
                 "escape" => w.window().dispatch_event(WindowEvent::KeyPressed {
                     text: slint::platform::Key::Escape.into(),
                 }),
