@@ -675,6 +675,38 @@ mod tests {
     }
 
     #[test]
+    fn pefs_open_and_mount_require_freebsd_native_authorization() {
+        let dir = crate::temporary_fixture().unwrap();
+        let path = dir.path().to_str().unwrap();
+        std::os::unix::fs::symlink("aes256-xts:600000", dir.path().join(".pefs.conf")).unwrap();
+        fs::write(dir.path().join(".pefs.db"), b"verifier").unwrap();
+        for name in ["open", "mount"] {
+            let result = route(&[name, path, "view"]);
+            if !cfg!(target_os = "freebsd") {
+                assert!(result.is_err());
+                continue;
+            }
+            let Route::Storage(CommandAction::Mount(mut mount)) = result.unwrap() else {
+                panic!("Expected a native mount");
+            };
+            assert_eq!(mount.volume_type, VolumeType::Pefs);
+            assert_eq!(mount.privilege_mode, PrivilegeMode::Privileged);
+            assert!(!mount.open_only);
+            assert!(!request_requires_user_session(&CommandAction::Mount(mount.clone())).unwrap());
+            // A helper may receive an unresolved Auto command directly.
+            mount.volume_type = VolumeType::Auto;
+            let auto = CommandAction::Mount(mount);
+            assert!(!request_requires_user_session(&auto).unwrap());
+            assert!(route(&[name, "--no-mount", path]).is_err());
+            let conflict = dir.path().join("cryfs.config");
+            fs::write(&conflict, b"{}").unwrap();
+            assert!(route(&[name, path, "view"]).is_err());
+            assert!(request_requires_user_session(&auto).is_err());
+            fs::remove_file(conflict).unwrap();
+        }
+    }
+
+    #[test]
     fn authority_selection_is_lazy_and_least_privileged() {
         use vault_modes::preferred_file_mode;
         for method in [VolumeType::Luks1, VolumeType::Luks, VolumeType::Apple] {

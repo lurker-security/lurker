@@ -549,29 +549,6 @@ pub fn run(command: CommandAction, output: Output) -> AppResult<()> {
     }
 }
 
-/// PEFS uses the native privileged route even though its source is a directory.
-/// A dangling .pefs.conf symlink is the native profile declaration, so inspect
-/// the directory entry rather than following it with Path::exists().
-pub(crate) fn handles_directory(command: &CommandAction) -> bool {
-    #[cfg(target_os = "freebsd")]
-    match command {
-        CommandAction::Create(c) => c.volume_type == VolumeType::Pefs,
-        CommandAction::Mount(c) => {
-            c.volume_type == VolumeType::Pefs
-                || (c.volume_type == VolumeType::Auto
-                    && fs::symlink_metadata(c.source.join(".pefs.conf")).is_ok()
-                    && c.source.join(".pefs.db").is_file())
-        }
-        CommandAction::Unmount(c) => c.volume_type == VolumeType::Pefs,
-        _ => false,
-    }
-    #[cfg(not(target_os = "freebsd"))]
-    {
-        let _ = command;
-        false
-    }
-}
-
 #[cfg(target_os = "netbsd")]
 fn params_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();

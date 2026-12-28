@@ -16,6 +16,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+mod detect;
+pub(crate) use detect::{detect_type, PEFS_PROFILE};
 #[path = "folder_supervisor.rs"]
 mod supervisor;
 #[cfg(any(target_os = "freebsd", test))]
@@ -61,6 +63,8 @@ const SCHEMA: u32 = 1;
 #[cfg(target_os = "freebsd")]
 const MANAGED_SCHEMA: u32 = 2;
 
+/// Only the portable engines use this lifecycle. FreeBSD PEFS is a directory
+/// format but always goes through the privileged native adapter.
 pub(crate) fn is_folder(kind: VolumeType) -> bool {
     matches!(
         kind,
@@ -104,27 +108,6 @@ pub(crate) fn handles(command: &CommandAction) -> AppResult<bool> {
                 .any(|(_, s)| s.source == target || s.mountpoint == target))
         }
         _ => Ok(false),
-    }
-}
-
-pub(crate) fn detect_type(path: &Path) -> AppResult<VolumeType> {
-    let candidates = [
-        (VolumeType::Gocryptfs, "gocryptfs.conf"),
-        (VolumeType::Cryfs, "cryfs.config"),
-        (VolumeType::Cryptomator, "vault.cryptomator"),
-    ];
-    let found: Vec<_> = candidates
-        .into_iter()
-        .filter(|(_, file)| path.join(file).is_file())
-        .collect();
-    match found.as_slice() {
-        [(kind, _)] => Ok(*kind),
-        [] => Err(AppError::new(
-            "Directory has no recognized encrypted-vault configuration.",
-        )),
-        _ => Err(AppError::new(
-            "Directory contains conflicting encrypted-vault configurations; select --method explicitly.",
-        )),
     }
 }
 
