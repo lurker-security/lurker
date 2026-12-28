@@ -311,6 +311,23 @@ fn run(dir: PathBuf, executable: PathBuf, initializing: bool, descriptor: Option
     send_result
 }
 
+// Only a mounted session can have pending application writes. Startup also
+// checks the exit record, but a failed login must not trigger this warning.
+pub(super) fn check_session_close(
+    dir: &Path,
+    backend: VolumeType,
+    writable_on_freebsd: bool,
+) -> AppResult<()> {
+    check_close(dir, backend).map_err(|mut error| {
+        if writable_on_freebsd && backend == VolumeType::Cryfs {
+            error.message.push_str(
+                " Recent CryFS changes may be missing even after a successful sync. Verify the contents before writing again.",
+            );
+        }
+        error
+    })
+}
+
 pub(super) fn check_close(dir: &Path, backend: VolumeType) -> AppResult<()> {
     let result = read_record::<BackendResult>(dir, "backend-result.json")?.ok_or_else(|| {
         AppError::new(
@@ -482,6 +499,45 @@ mod tests {
         );
         assert!(!diagnostic(b"\x1b[31merror\0".to_vec(), b"secret").contains('\x1b'));
     }
+
+    #[test]
+    fn freebsd_cryfs_warns_about_synced_changes_only_after_an_unclean_writable_close() {
+        let dir = crate::temporary_fixture().unwrap();
+        let missing = check_session_close(dir.path(), VolumeType::Cryfs, true).unwrap_err();
+        assert!(missing.message.contains("Backend exit result is unavailable"));
+        assert!(missing.message.contains("even after a successful sync"));
+        let record = |code, signal| {
+            write_record(
+                dir.path(),
+                "backend-result.json",
+                &BackendResult {
+                    code,
+                    signal,
+                    closed_ack: false,
+                    diagnostic: "private backend output".into(),
+                },
+            )
+            .unwrap();
+        };
+        record(None, Some(libc::SIGKILL));
+        let error = check_session_close(dir.path(), VolumeType::Cryfs, true).unwrap_err();
+        assert_eq!(error.exit_code, 1);
+        assert!(error.message.contains("signal Some(9)"));
+        assert!(error.message.contains("even after a successful sync"));
+        assert!(!error.message.contains("private backend output"));
+        for other in [
+            check_close(dir.path(), VolumeType::Cryfs),
+            check_session_close(dir.path(), VolumeType::Cryfs, false),
+            check_session_close(dir.path(), VolumeType::Gocryptfs, true),
+        ] {
+            let message = other.unwrap_err().message;
+            assert!(message.contains("signal Some(9)"));
+            assert!(!message.contains("successful sync"));
+        }
+        record(Some(0), None);
+        check_session_close(dir.path(), VolumeType::Cryfs, true).unwrap();
+    }
+
     #[test]
     fn missing_or_failed_exit_never_becomes_clean_close() {
         let dir = crate::temporary_directory().unwrap().join(format!("lurker-folder-supervisor-test-{}", nonce()));

@@ -1714,7 +1714,11 @@ fn finish_close(runtime: &Runtime, dir: PathBuf, mut session: Session, output: O
         }
     }
     let close_result = if session.supervisor.is_some() {
-        supervisor::check_close(&dir, session.backend)
+        supervisor::check_session_close(
+            &dir,
+            session.backend,
+            cfg!(target_os = "freebsd") && !session.readonly,
+        )
     } else {
         Err(AppError::new("Legacy backend session has no recorded exit result; a clean close cannot be confirmed."))
     };

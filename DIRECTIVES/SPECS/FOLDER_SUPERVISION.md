@@ -24,4 +24,8 @@ or unavailable exit result produces a nonzero CLI/helper result. Lurker
 reports the failure to the caller and removes the private runtime files.
 A busy close keeps the state needed for retry.
 
+If the monitor cannot confirm a clean close of a writable FreeBSD CryFS
+session, the error also warns that [synced changes may be missing](CATALOGS/FOLDERS.md#backing-filesystem-limits).
+The warning preserves the original exit or signal details.
+
 See the [worker loss and recovery checks](../TEST_SUITES/REGRESSION.md).
