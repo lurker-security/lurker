@@ -19,8 +19,11 @@ def test_command_line_manages_empty_site_without_ssh_or_sample_targets(tmp_path,
     (host,) = invoke("add", "builder", "--platform", "debian", "--ssh", "tester@debian", "--port", "2222")
     assert host["id"] == "builder" and host["user"] == "tester" and host["port"] == 2222
     assert path.stat().st_mode & 0o777 == 0o600
+    assert invoke("edit", "builder", "--ssh", "other")[0]["user"] == "tester"
     assert invoke("edit", "builder", "--user", "developer")[0]["user"] == "developer"
-    assert invoke("list")[0]["ssh"] == "debian"
+    assert invoke("list")[0]["ssh"] == "other"
+    assert invoke("edit", "builder", "--ssh", "alice@dev")[0]["user"] == "alice"
+    assert invoke("edit", "builder", "--user", "")[0]["ssh"] == "dev"
     assert invoke("remove", "builder") == []
     assert invoke("list") == []
 

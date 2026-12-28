@@ -107,7 +107,12 @@ class Workspace:
                 if not exists:
                     hosts[name] = tomlkit.table()
                 entry = hosts[name]
-                if "user" in fields and "ssh" not in fields and "@" in entry.get("ssh", ""):
+                if "ssh" in fields and "user" not in fields:
+                    if "@" in str(fields["ssh"]):
+                        entry.pop("user", None)
+                    elif "@" in entry.get("ssh", ""):
+                        fields["user"] = site.hosts[name].user
+                elif "user" in fields and "ssh" not in fields and "@" in entry.get("ssh", ""):
                     fields["ssh"] = site.hosts[name].ssh
                 for key, value in fields.items():
                     if key in ("user", "port") and value in ("", None):
