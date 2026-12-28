@@ -27,14 +27,16 @@ class RemoteCommandError(RemoteError):
         self.returncode = returncode
 
 
-def ssh_options():
+def ssh_options(host):
     options = ["ssh", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oConnectTimeout=10",
                "-oServerAliveInterval=15", "-oServerAliveCountMax=3"]
-    configured = os.environ.get("LURKER_LAB_SSH_CONFIG")
+    if getattr(host, "port", None) is not None:
+        options += ["-p", str(host.port)]
+    configured = os.environ.get("LURKER_BUILD_SSH_CONFIG") or os.environ.get("LURKER_LAB_SSH_CONFIG")
     if configured:
         path = Path(configured).expanduser().resolve()
         if not path.is_file():
-            raise ValueError("LURKER_LAB_SSH_CONFIG must identify an OpenSSH configuration file")
+            raise ValueError("The SSH override must identify an OpenSSH configuration file")
         options += ["-F", str(path)]
     return options
 
@@ -50,7 +52,7 @@ class SSH:
             if timeout <= 0:
                 raise RemoteTimeout(f"{self.host.id}: SSH deadline expired")
         command = [
-            *ssh_options(),
+            *ssh_options(self.host),
             self.host.ssh, shlex.join(list(map(str, argv))),
         ]
         try:

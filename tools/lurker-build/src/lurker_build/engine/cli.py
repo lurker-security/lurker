@@ -56,11 +56,15 @@ def main(argv=None):
     audit.add_argument("--packages", type=Path, required=True)
     replay = commands.add_parser("report", help="render an existing operation offline")
     replay.add_argument("--results", type=Path, required=True)
+    from ..center.cli import add_commands
+    add_commands(commands)
     args = parser.parse_args(argv)
     code = 64
     previous = None
     output = None
     try:
+        if hasattr(args, "handle"):
+            return args.handle(args)
         if args.command == "verify":
             from lurker_build.common.records import json_bytes
             from .verify import verify

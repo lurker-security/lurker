@@ -20,7 +20,7 @@ LAYOUT = {
 TOOL_NAMES = {
     "git", "python", "uv", "rustup", "cargo", "rustc", "go", "java", "maven", "cmake", "gpg", "openssl",
 }
-HOST_FIELDS = {"output_root", "ssh", "build_jobs", "tools", "devices", "test_in_home", "allow_reboot", "allow_hardware_stress_tests",
+HOST_FIELDS = {"output_root", "ssh", "port", "build_jobs", "tools", "devices", "test_in_home", "allow_reboot", "allow_hardware_stress_tests",
                "allow_physical_device_tests"}
 
 
@@ -36,6 +36,7 @@ class Host:
     allow_hardware_stress_tests: bool = False
     allow_physical_device_tests: bool = False
     test_in_home: bool = False
+    port: int | None = None
 
     def resolved_roots(self, home: str) -> dict[str, str]:
         resolved = {
@@ -210,6 +211,11 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise ValueError(f"invalid site file {path}: {error}") from error
+    return parse_site(path, data, package_qa=package_qa)
+
+
+def parse_site(path: Path, data: dict, *, package_qa=False) -> Site:
+    """Apply the same checks to file reads and proposed inventory changes."""
     known_fields(data, {"output_root", "parallel_hosts", "defaults", "hosts", "paths", "baseline_snapshot",
                         "keep_builds", "keep_test_rounds", "setup_owner", "setup_openbsd_memory_maps", "gnupg"}, "site")
     maps = data.get("setup_openbsd_memory_maps", False)
@@ -240,11 +246,12 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         raw = raw_hosts[host_id]
         known_fields(raw, HOST_FIELDS, f"hosts.{host_id}")
         alias = raw.get("ssh")
-        if not isinstance(alias, str) or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.@+-]*", alias):
+        if not isinstance(alias, str) or not re.fullmatch(r"(?:[a-zA-Z0-9_][a-zA-Z0-9_.+-]*@)?[a-zA-Z0-9_][a-zA-Z0-9_.+-]*", alias):
             raise ValueError(f"invalid hosts.{host_id}.ssh")
-        if alias in aliases:
+        port = positive_integer(raw["port"], f"hosts.{host_id}.port", 65535) if "port" in raw else None
+        if (alias.casefold(), port) in aliases:
             raise ValueError(f"duplicate SSH alias {alias}")
-        aliases.add(alias)
+        aliases.add((alias.casefold(), port))
         merged = dict(defaults, **raw)
         base = remote_path(merged.get("output_root"), f"hosts.{host_id}.output_root")
         roots = {key: str(PurePosixPath(base) / name) for key, name in paths.items()
@@ -265,7 +272,7 @@ def load_site(path: Path, *, package_qa=False) -> Site:
         if type(physical) is not bool:
             raise ValueError(f"invalid hosts.{host_id}.allow_physical_device_tests")
         devices = device_list(raw.get("devices", []), f"hosts.{host_id}.devices")
-        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical, package_qa and in_home)
+        hosts[host_id] = Host(host_id, alias, roots, tools, jobs, devices, reboot, stress, physical, package_qa and in_home, port)
     fixture = output / paths["fixture_cache"]
     baseline = None
     if "baseline_snapshot" in data:

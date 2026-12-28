@@ -60,7 +60,7 @@ def fetch_files(host, files, timeout):
         staged = Path(directory) / "partial"
         with staged.open("xb") as stream:
             try:
-                result = subprocess.run([*ssh_options(), host.ssh, command],
+                result = subprocess.run([*ssh_options(host), host.ssh, command],
                                         stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.PIPE, timeout=timeout)
             except subprocess.TimeoutExpired as error:
                 raise RemoteError("Build file transfer timed out") from error

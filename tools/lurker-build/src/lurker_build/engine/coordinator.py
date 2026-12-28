@@ -39,7 +39,10 @@ def assignment(folder, plan, collecting):
 
 
 def coordinate(root, plan, site, *, collecting=False):
-    hosts = {name: Host(**(plan["hosts"][name] | {"ssh": site.hosts[name].ssh})) for name in ordered_hosts(plan["hosts"])}
+    hosts = {
+        name: Host(**(plan["hosts"][name] | {"ssh": site.hosts[name].ssh, "port": site.hosts[name].port}))
+        for name in ordered_hosts(plan["hosts"])
+    }
     results = {}
     packages = {}
     output = Path(plan["output"]) if plan.get("output") else None
