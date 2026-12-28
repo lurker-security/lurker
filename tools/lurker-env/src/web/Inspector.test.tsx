@@ -1,0 +1,75 @@
+import { afterEach, beforeAll, expect, test, vi } from "vitest"
+import { cleanup, render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { Inspector } from "./Inspector"
+import { fakeClient, job, mockDialogs } from "./fixtures"
+import type { Status } from "./model"
+
+beforeAll(mockDialogs)
+afterEach(cleanup)
+
+function panel(status: Status) {
+  const client = fakeClient()
+  const onChange = vi.fn()
+  const current = { ...job, status }
+  const open = () =>
+    render(
+      <Inspector
+        client={client}
+        job={current}
+        onClose={vi.fn()}
+        onChange={onChange}
+        expanded={false}
+        toggleExpanded={vi.fn()}
+      />,
+    )
+  return { client, onChange, open }
+}
+
+test.each([
+  ["running", "Pause"],
+  ["paused", "Resume"],
+  ["blocked", "Retry"],
+  ["queued", "Abort"],
+] as const)("controls a %s job by ID", async (status, label) => {
+  const { client, onChange, open } = panel(status)
+  const user = userEvent.setup()
+  vi.mocked(client.control).mockResolvedValue({ ...job, id: "updated" })
+  open()
+  await user.click(screen.getByRole("button", { name: label }))
+  if (label === "Retry" || label === "Abort") {
+    expect(client.control).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: label + " job" }))
+  }
+  expect(client.control).toHaveBeenCalledWith(job.id, label.toLowerCase())
+  expect(onChange).toHaveBeenCalledWith("updated")
+})
+
+test("log pages use returned byte offsets and show untrusted output as literal text", async () => {
+  const { client, open } = panel("failed")
+  const user = userEvent.setup()
+  const log = vi.mocked(client.log)
+  log.mockResolvedValueOnce({ text: "<em>late</em>", start: 12, end: 25, more: false })
+  log.mockResolvedValueOnce({ text: "earlier", start: 0, end: 12, more: true })
+  open()
+  expect(await screen.findByText("<em>late</em>")).toBeTruthy()
+  await user.click(screen.getByLabelText("Earlier log page"))
+  expect(await screen.findByText("earlier")).toBeTruthy()
+  expect(log.mock.calls[1][1]).toEqual({ before: 12 })
+  await user.click(screen.getByLabelText("Later log page"))
+  expect(await screen.findByText("ready")).toBeTruthy()
+  expect(log.mock.calls[2][1]).toEqual({ after: 12 })
+  await user.click(screen.getByText("Details"))
+  expect(screen.getByText("Job ID").nextElementSibling?.textContent).toBe(job.id)
+})
+
+test("shows pending checkpoint controls and API errors without optimistic state changes", async () => {
+  const { client, open } = panel("pausing")
+  const user = userEvent.setup()
+  vi.mocked(client.control).mockRejectedValue(new Error("Already finished"))
+  open()
+  expect(screen.getByText(/safe checkpoint/)).toBeTruthy()
+  await user.click(screen.getByText("Resume"))
+  expect((await screen.findByRole("alert")).textContent).toBe("Already finished")
+  expect(screen.getByText("Pausing")).toBeTruthy()
+})
