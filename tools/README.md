@@ -53,9 +53,26 @@ To use another file, pass `--config /path/to/site.toml` after the subcommand.
 See [coordinator requirements](../DIRECTIVES/ENVIRONMENT_SETUP/COMMON.md#coordinator-requirements) and
 [site settings](../DIRECTIVES/ENVIRONMENT_SETUP/INVENTORY.md).
 
+## Local toolchains
+
+After `uv sync`, run any launcher directly. It selects the `.venv` beside the
+script and puts its `bin` directory first on the child process search path.
+This works from the repository root even when another environment is active.
+Without a local `.venv`, the launcher uses the invoking Python and its packages.
+
+For automatic shell activation with direnv, keep `.envrc` files local.
+
+In each tool directory, use the following `.envrc` after syncing dependencies.
+Review the parent file too, since `source_up` loads it directly. Run
+`direnv allow` in the root and each tool directory after review.
+
+```sh
+source_up
+source .venv/bin/activate
+```
+
 ## Environment setup
 
-Activate Env with `. tools/lurker-env/.venv/bin/activate`.
 Open `./tools/lurker-env/lurker_env.py tui` or
 [build the web app](lurker-env/README.md#start-here) and run
 `./tools/lurker-env/lurker_env.py web`. You can also queue a check with
@@ -93,7 +110,6 @@ For packages alone, [run Ansible directly](lurker-env/ansible/README.md#run-dire
 
 Use the [Build command center](lurker-build/README.md) to add SSH hosts and
 follow live jobs. Run `uv sync --locked --project tools/lurker-build` once.
-Activate Build with `. tools/lurker-build/.venv/bin/activate`.
 Launch `./tools/lurker-build/lurker_build.py tui`
 or [build and open the web app](lurker-build/README.md#web-app).
 
@@ -136,13 +152,7 @@ one or more hosts, campaigns, individual cases, progress and job controls.
 For a pilot, [choose a local build file for each host](lurker-test-suites/README.md#choose-build-files-per-host)
 or combine files with a published release.
 
-The direct commands below use the project's Python environment. After setup,
-activate it in each shell that runs Test Suites from the repository root.
-
-```bash
-source tools/lurker-test-suites/.venv/bin/activate
-./tools/lurker-test-suites/lurker_test.py --help
-```
+Run `./tools/lurker-test-suites/lurker_test.py --help` for the full CLI.
 
 For a synchronous round, use the operation ID from Build.
 It runs the enabled CLI cases on all 11 hosts and waits for their reports.

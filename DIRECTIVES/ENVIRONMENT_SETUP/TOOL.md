@@ -11,15 +11,17 @@ the CLI, TUI and browser. The foreground commands below run synchronously.
 
 Use the operator account, SSH access and private workspace in the
 [coordinator requirements](COMMON.md#coordinator-requirements).
-Run the Python scripts directly from the repository root. They use
-`python3` on `PATH`. For a fresh checkout without a Python environment, run
+Run the launchers directly from the repository root. Each starts with
+`python3` on `PATH` and selects the Python environment beside the launcher
+when available. For a fresh checkout, run
 
 ```sh
 uv sync --project tools/lurker-env --locked --extra ansible
-. tools/lurker-env/.venv/bin/activate
 ```
 
-Activate the environment in each shell or use direnv. Omit the Ansible
+The launcher also makes the environment's executables available to child
+processes. See [local toolchains](../../tools/README.md#local-toolchains)
+for optional shell activation with direnv. Omit the Ansible
 extra if a suitable `ansible-playbook` already exists on `PATH` or you only
 run Doctor. The [independent playbook](../../tools/lurker-env/ansible/README.md)
 uses its own inventory when invoked directly.

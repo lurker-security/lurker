@@ -13,13 +13,11 @@ Git, OpenSSH, uv and Python 3.11 or later. Build has its own Python environment.
 ```sh
 uv sync --locked --project tools/lurker-build
 cp -Rn tools/lurker-build/conf/examples/profiles tools/lurker-build/conf/
-. tools/lurker-build/.venv/bin/activate
 ./tools/lurker-build/lurker_build.py tui
 ```
 
-Use `uv run --locked --project tools/lurker-build tools/lurker-build/lurker_build.py tui`
-for a single invocation without activating the environment. Use `--help` or a
-subcommand followed by `--help` for the full CLI.
+The launcher selects [Build's own virtual environment](../README.md#local-toolchains).
+Use `--help` or a subcommand followed by `--help` for the full CLI.
 
 ### SSH hosts
 
@@ -171,11 +169,11 @@ surrounding checkout for the worker sources and defaults to it for the product.
   `conf/profiles/` holds private target profiles. Review the [profile examples](conf/examples/profiles/)
   for changes when updating. Older product commits with tracked profiles use their own versions.
 
-From the repository root with the Build environment active, run the local
-fixtures and client checks. The script fixtures use native tools and skip
-platform-specific checks where unavailable.
+Run the local fixtures and client checks from the repository root. The script
+fixtures use native tools and skip platform-specific checks where unavailable.
 
 ```sh
+. tools/lurker-build/.venv/bin/activate
 PYTHONPATH=tools/lurker-build/src python -B -m unittest discover -s tools/lurker-build/tests
 PYTHONPATH=tools/lurker-build/src python -B -m unittest discover -s tools/lurker-build/tests/scripts
 npm --prefix tools/lurker-build test

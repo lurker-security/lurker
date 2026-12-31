@@ -18,7 +18,6 @@ extra includes the playbook runner and `community.general`.
 ```sh
 uv sync --project tools/lurker-env --locked --extra ansible
 cp -n tools/lurker-env/conf/examples/test-modules.toml tools/lurker-env/conf/examples/themes.json tools/lurker-env/conf/
-. tools/lurker-env/.venv/bin/activate
 ./tools/lurker-env/lurker_env.py tui
 ```
 
@@ -48,7 +47,7 @@ or control that host independently.
 
 ## Use the CLI
 
-The examples assume the Python environment above is active. Substitute your
+The launcher selects [Env's own virtual environment](../README.md#local-toolchains). Substitute your
 own host names and the job ID printed by `run` or `status`.
 
 ```sh
@@ -118,7 +117,7 @@ prerequisites and standalone utilities live in `src/builders/` and
 The default test suite uses disposable fixtures for the managed SSH flows.
 
 ```sh
-python -m pytest -q tools/lurker-env/tests tools/lurker-env/ansible/tests
+tools/lurker-env/.venv/bin/python -m pytest -q tools/lurker-env/tests tools/lurker-env/ansible/tests
 npm --prefix tools/lurker-env/src/web run check
 npm --prefix tools/lurker-env/src/web test
 ```

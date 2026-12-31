@@ -12,6 +12,8 @@ cp -n conf/examples/campaigns.toml conf/examples/test-exclusions.toml conf/examp
 uv sync --locked
 ```
 
+After syncing, run `./lurker_test.py` here or `./tools/lurker-test-suites/lurker_test.py` from the repository root. Both select [this tool's virtual environment](../README.md#local-toolchains).
+
 The project uses the parent Lurker repository and its Git revision. A new worktree has its own working files. Your private, ignored inventory stays in the checkout where you created it.
 
 Choose **one** way to set up this checkout.
