@@ -60,7 +60,21 @@ script and puts its `bin` directory first on the child process search path.
 This works from the repository root even when another environment is active.
 Without a local `.venv`, the launcher uses the invoking Python and its packages.
 
+For web development, run `nvm use` at the root to select the Node.js LTS
+release specified by `.nvmrc`. Use `nvm install` if it is missing. Serving an
+already built client only needs Python. For Rust development, rustup reads
+`rust-toolchain.toml` at the root and selects stable in this checkout.
+
 For automatic shell activation with direnv, keep `.envrc` files local.
+On the coordinator, load nvm before activating any root Python environment.
+For example, include these lines in the root `.envrc` when using nvm.
+
+```sh
+watch_file .nvmrc
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+source "$NVM_DIR/nvm.sh" --no-use
+nvm use --silent
+```
 
 In each tool directory, use the following `.envrc` after syncing dependencies.
 Review the parent file too, since `source_up` loads it directly. Run
